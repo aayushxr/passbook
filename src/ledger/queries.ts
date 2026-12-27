@@ -615,8 +615,8 @@ export interface LedgerStatus {
 }
 
 /**
- * What the ledger knows about its own state. It does not know which packs are loaded.
- * The caller adds that from the packs it loaded.
+ * What the ledger's tables say about its own state. The packs the collector loaded are
+ * under the `packs` key of `meta`, and the caller adds them.
  */
 export function ledgerStatus(db: Database): LedgerStatus {
   return snapshot(db, () => {

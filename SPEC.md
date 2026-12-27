@@ -274,7 +274,8 @@ and from config, and the collector rebuilds the derived tables on every run.
 
 ```
 meta(key, value)
-  schema_version, cursor_rowid, packs_hash, config_hash
+  schema_version, cursor_rowid, packs_hash, config_hash,
+  packs           -- JSON list of { id, name, templates }, templates being a count
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -339,8 +340,20 @@ the HTTP server, so no query logic lives in `src/mcp`.
    (section 10), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
 
+Steps 4 to 7 commit in one transaction, so a crash leaves the ledger as it was before
+the run. The counts cover messages new to the ledger, not ones parsed again.
+
 A second run with no new messages changes nothing. `passbook collect --rebuild` forces
 step 5.
+
+When `packs_hash` or `config_hash` changed, or with `--rebuild`, step 3 reads from the
+start of Messages instead of the cursor and adds what the ledger lacks. A new sender or
+an earlier `since` therefore brings in older messages. A later `since` deletes nothing
+from `messages`, but step 6 leaves out rows older than it.
+
+Only one run works at a time. It holds a lock on `collect.lock` in the data directory,
+which the operating system releases when the process ends. A run that finds it held exits
+zero without touching the ledger.
 
 If Messages cannot be opened, the run row records `ok = 0` and the error name, and the
 derived tables are left as they were.

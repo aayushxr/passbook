@@ -868,6 +868,7 @@ describe("listAccounts", () => {
       cards: [makeCard({ id: "qnb:MDEBIT2", accountId: SAV, linkSource: "config" })],
       availableCreditMinor: null,
       outstandingMinor: null,
+      sharesLimitWith: [],
     });
     expect(current?.cards).toEqual([]);
     expect(current?.balanceMinor).toBeNull();
@@ -882,6 +883,26 @@ describe("listAccounts", () => {
     });
     expect(visa?.cards.map((c) => [c.id, c.linkSource])).toEqual([[VISA, "self"]]);
     expect(visa3).toMatchObject({ availableCreditMinor: 300000, outstandingMinor: null });
+  });
+
+  test("names the other accounts on a shared limit", () => {
+    const own = tempLedger();
+    try {
+      const onLimit = { kind: "credit_card", limitId: "qnb:VISA2" } as const;
+      const accounts = [
+        makeAccount({ id: "qnb:VISA1", ...onLimit }),
+        makeAccount({ id: "qnb:VISA2", ...onLimit }),
+        makeAccount({ id: "qnb:VISA3", kind: "credit_card" }),
+      ];
+      replaceDerived(own.db, { accounts, cards: [], transactions: [] });
+      expect(listAccounts(own.db).map((a) => a.sharesLimitWith)).toEqual([
+        ["qnb:VISA2"],
+        ["qnb:VISA1"],
+        [],
+      ]);
+    } finally {
+      own.cleanup();
+    }
   });
 
   test("an empty ledger has no accounts", () => {

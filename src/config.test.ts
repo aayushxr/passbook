@@ -26,6 +26,9 @@ currency = "QAR"
 nickname = "Visa"
 credit_limit = 20000
 
+[accounts."qnb:VISA1"]
+shares_limit_with = "qnb:VISA2"
+
 [cards."qnb:MDEBIT2"]
 account = "qnb:SAVPLUS1"
 `;
@@ -38,6 +41,7 @@ const SPEC_CONFIG = {
   accounts: {
     "qnb:SAVPLUS1": { nickname: "Savings", currency: "QAR" },
     "qnb:VISA2": { nickname: "Visa", creditLimit: "20000" },
+    "qnb:VISA1": { sharesLimitWith: "qnb:VISA2" },
   },
   cards: { "qnb:MDEBIT2": { account: "qnb:SAVPLUS1" } },
 };
@@ -171,6 +175,20 @@ describe("parseConfig", () => {
         'accounts."qnb:VISA2".credit_limit',
       );
     });
+  });
+
+  test.each([
+    ['[accounts."qnb:VISA1"]\nshares_limit_with = "VISA2"', "shares_limit_with"],
+    ['[accounts."qnb:VISA1"]\nshares_limit_with = "qnb:VISA1"', "shares_limit_with"],
+    ['[accounts."qnb:VISA1"]\nshares_limit_with = "cbq:VISA2"', "shares_limit_with"],
+    [
+      '[accounts."qnb:VISA1"]\nshares_limit_with = "qnb:VISA2"\n' +
+        '[accounts."qnb:VISA2"]\nshares_limit_with = "qnb:VISA3"',
+      "shares_limit_with",
+    ],
+    ['[accounts."qnb:VISA1"]\nshares_limit_with = "qnb:VISA2"\ncredit_limit = 5', "credit_limit"],
+  ])("a shared limit that cannot be right in %j", (toml, key) => {
+    expect(rejectedKey(toml)).toBe(`accounts."qnb:VISA1".${key}`);
   });
 
   describe("errors name the key", () => {

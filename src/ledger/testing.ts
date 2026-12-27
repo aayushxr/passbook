@@ -50,6 +50,7 @@ export function makeAccount(over: Partial<Account> & Pick<Account, "id">): Accou
     currency: "QAR",
     nickname: null,
     creditLimitMinor: null,
+    limitId: null,
     balanceMinor: null,
     balanceAt: null,
     firstSeenAt: "2025-01-01T00:00:00.000Z",

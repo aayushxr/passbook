@@ -51,6 +51,7 @@ export interface AccountRecord {
   currency: string;
   nickname: string | null;
   credit_limit_minor: number | null;
+  limit_id: string | null;
   balance_minor: number | null;
   balance_at: string | null;
   first_seen_at: string;
@@ -66,6 +67,7 @@ export function accountFromRecord(r: AccountRecord): Account {
     currency: r.currency,
     nickname: r.nickname,
     creditLimitMinor: r.credit_limit_minor,
+    limitId: r.limit_id,
     balanceMinor: r.balance_minor,
     balanceAt: r.balance_at,
     firstSeenAt: r.first_seen_at,

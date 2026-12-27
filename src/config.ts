@@ -58,6 +58,10 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 #nickname = "Visa"
 #credit_limit = 20000
 
+# For credit cards that draw on one limit. Set credit_limit on the other card only.
+#[accounts."qnb:VISA1"]
+#shares_limit_with = "qnb:VISA2"
+
 # One table per card, to name the account it draws on when passbook cannot tell. A card the
 # bank names only by its last four digits is "cbq:1234".
 #[cards."qnb:MDEBIT2"]
@@ -68,6 +72,7 @@ type Table = Record<string, unknown>;
 type Path = readonly string[];
 
 const ROOT_KEYS = ["timezone", "include_message_text", "packs", "banks", "accounts", "cards"];
+const ACCOUNT_KEYS = ["nickname", "currency", "credit_limit", "shares_limit_with"];
 const ID_FORM = '"<pack id>:<label>", like "qnb:SAVPLUS1"';
 
 /**
@@ -82,7 +87,7 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
   const packs = root.packs === undefined ? {} : table(root.packs, ["packs"], ["dir"]);
   const dir = optionalString(packs, ["packs", "dir"]);
 
-  return {
+  const config: Config = {
     timezone: readTimezone(root.timezone),
     includeMessageText: optionalBoolean(root, ["include_message_text"]) ?? true,
     packsDir: dir === undefined ? resolve(configDir, "packs") : expandDir(dir, configDir),
@@ -93,7 +98,7 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
       if (defaultAccount !== undefined) bank.defaultAccount = defaultAccount;
       return bank;
     }),
-    accounts: section(root, "accounts", ["nickname", "currency", "credit_limit"], (entry, path) => {
+    accounts: section(root, "accounts", ACCOUNT_KEYS, (entry, path) => {
       requireId(path);
       const account: Config["accounts"][string] = {};
       const nickname = optionalString(entry, [...path, "nickname"]);
@@ -112,6 +117,12 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
           fail(limitPath, `is too large or has more decimal places than ${currency} allows`);
         }
       }
+      const limitPath = [...path, "shares_limit_with"];
+      const shares = optionalString(entry, limitPath);
+      if (shares !== undefined) {
+        if (!isId(shares)) fail(limitPath, `must be an account id, ${ID_FORM}`);
+        account.sharesLimitWith = shares;
+      }
       return account;
     }),
     cards: section(root, "cards", ["account"], (entry, path) => {
@@ -126,6 +137,26 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
     }),
     hash: sha256(tomlText ?? ""),
   };
+  checkSharedLimits(config.accounts);
+  return config;
+}
+
+/** One account holds the limit, and every account that shares it names that one. */
+function checkSharedLimits(accounts: Config["accounts"]): void {
+  for (const [id, { sharesLimitWith, creditLimit }] of Object.entries(accounts)) {
+    if (sharesLimitWith === undefined) continue;
+    const path = ["accounts", id, "shares_limit_with"];
+    if (sharesLimitWith === id) fail(path, "must name another account");
+    if (sharesLimitWith.split(":")[0] !== id.split(":")[0]) {
+      fail(path, "must name an account at the same bank");
+    }
+    if (Object.hasOwn(accounts, sharesLimitWith) && accounts[sharesLimitWith]?.sharesLimitWith) {
+      fail(path, "must name the account that holds the limit, not one that shares it");
+    }
+    if (creditLimit !== undefined) {
+      fail(["accounts", id, "credit_limit"], "belongs on the account named in shares_limit_with");
+    }
+  }
 }
 
 /** Reads `config.toml` from `configDir`. A missing file is an empty config. */

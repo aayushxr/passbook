@@ -69,13 +69,18 @@ export function derive(input: DeriveInput): DeriveOutput {
   }
   markInternal(transactions);
 
+  const shared = new Set(
+    Object.values(config.accounts).flatMap(({ sharesLimitWith }) => sharesLimitWith ?? []),
+  );
+
   // An account exists once an event names it or resolves to it.
   const accounts = new Map<string, Account>();
   const seen = (id: string, row: Row) => {
     const at = row.tx.occurredAt;
     const account = accounts.get(id);
     if (account === undefined) {
-      const latest = chains.get(id)?.latest;
+      const holder = known.limitOf(id);
+      const latest = chains.get(holder)?.latest;
       const currency = known.currencyOf(id, row);
       accounts.set(id, {
         id,
@@ -83,7 +88,8 @@ export function derive(input: DeriveInput): DeriveOutput {
         kind: known.isCreditCardAccount(id) ? "credit_card" : "deposit",
         currency,
         nickname: config.accounts[id]?.nickname ?? null,
-        creditLimitMinor: creditLimit(config, id, currency),
+        creditLimitMinor: creditLimit(config, holder, currency),
+        limitId: shared.has(holder) ? holder : null,
         balanceMinor: latest?.minor ?? null,
         balanceAt: latest?.at ?? null,
         firstSeenAt: at,

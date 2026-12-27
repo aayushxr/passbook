@@ -357,8 +357,8 @@ export function listMatched(db: Database): MatchedMessage[] {
 export function replaceDerived(db: Database, out: DeriveOutput): void {
   const insertAccount = db.query(
     `INSERT INTO accounts (id, bank, label, kind, currency, nickname, credit_limit_minor,
-                           balance_minor, balance_at, first_seen_at, last_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           limit_id, balance_minor, balance_at, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertCard = db.query(
     "INSERT INTO cards (id, bank, label, kind, account_id, link_source) VALUES (?, ?, ?, ?, ?, ?)",
@@ -384,6 +384,7 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         a.currency,
         a.nickname,
         a.creditLimitMinor,
+        a.limitId,
         a.balanceMinor,
         a.balanceAt,
         a.firstSeenAt,

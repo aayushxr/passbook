@@ -97,6 +97,8 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX transactions_by_time ON transactions (occurred_at, position);
   CREATE INDEX transactions_by_account ON transactions (account_id, occurred_at, position);
   `,
+  // 2: credit cards that share a limit. The next rebuild fills it in.
+  "ALTER TABLE accounts ADD COLUMN limit_id TEXT",
 ];
 
 /** The schema this build reads and writes. */

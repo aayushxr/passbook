@@ -304,7 +304,7 @@ messages(guid PK, rowid, sender, received_at, pack_id,
 runs(id, started_at, finished_at, ok, error,
      seen, matched, ignored, unmatched, rejected)
 
-accounts(id, bank, label, kind, currency, nickname, credit_limit_minor,
+accounts(id, bank, label, kind, currency, nickname, credit_limit_minor, limit_id,
          balance_minor, balance_at, first_seen_at, last_seen_at)
 
 cards(id, bank, label, kind, account_id, link_source)
@@ -468,6 +468,11 @@ balance is available credit, so a purchase lowers it the same way.
 
 A balance printed in another currency than the account's is treated as no balance.
 
+Credit cards joined by `shares_limit_with` in config draw on one limit, so they have one
+chain. An event on any of them moves it, the newest stated balance is the balance of all of
+them, and they share a currency and a credit limit. A gap goes on the account of the event it
+comes before. `limit_id` is the account that holds the limit, on every account that uses it.
+
 A carried event that is on the account only by `default` or `sole` may belong elsewhere.
 When the balance holds without such events, the chain holds.
 
@@ -527,6 +532,9 @@ currency = "QAR"
 nickname = "Visa"
 credit_limit = 20000
 
+[accounts."qnb:VISA1"]
+shares_limit_with = "qnb:VISA2"
+
 [cards."qnb:MDEBIT2"]
 account = "qnb:SAVPLUS1"
 ```
@@ -534,7 +542,9 @@ account = "qnb:SAVPLUS1"
 Every key is optional and a missing file is an empty config. `include_message_text` is
 true unless set. When it is false, `get_transaction` leaves out the text of the message.
 `currency` is the currency of the account's balance, for a bank that does not print it.
-`credit_limit` is in major units of the account's currency. An unknown key or a wrong
+`credit_limit` is in major units of the account's currency. `shares_limit_with` names the
+credit card account at the same bank that holds the limit. That account may not share another
+one's, and `credit_limit` goes on it alone. An unknown key or a wrong
 type is an error that names the key. A config entry for an account no message has
 mentioned is not an error.
 
@@ -549,7 +559,7 @@ and end exclusive.
 
 | Tool | Input | Output |
 |---|---|---|
-| `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured |
+| `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured, and the accounts that share the limit |
 | `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant or counterparty), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
 | `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |

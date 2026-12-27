@@ -190,6 +190,7 @@ describe("a credit card account", () => {
         currency: "QAR",
         nickname: "Card",
         creditLimitMinor: 6000_00,
+        limitId: null,
         balanceMinor: 5200_00,
         balanceAt: at("11:00"),
         firstSeenAt: at("09:00"),
@@ -422,5 +423,82 @@ describe("a credit limit", () => {
       });
     expect(limited).toThrow(ConfigError);
     expect(limited).toThrow('accounts."alpha:CC1".credit_limit');
+  });
+});
+
+describe("credit cards on one limit", () => {
+  const use = (
+    time: string,
+    account: string,
+    amountMinor: number,
+    balanceMinor: number,
+  ): Entry => ({
+    at: time,
+    kind: "purchase",
+    card: account,
+    amountMinor,
+    balanceMinor,
+  });
+  const PURCHASES = [
+    use("09:00", "CC1", 100_00, 900_00),
+    use("10:00", "CC2", 50_00, 850_00),
+    use("11:00", "CC1", 25_00, 825_00),
+    use("12:00", "CC2", 5_00, 820_00),
+  ];
+  const SHARED = {
+    accounts: {
+      "alpha:CC1": { sharesLimitWith: "alpha:CC2" },
+      "alpha:CC2": { creditLimit: "1000" },
+    },
+  };
+
+  test("show each other's purchases as gaps until config joins them", () => {
+    expect(gapsOf(run(PURCHASES))).toHaveLength(2);
+    expect(gapsOf(run(PURCHASES, SHARED))).toEqual([]);
+  });
+
+  test("have the newest balance and the limit in common", () => {
+    const out = run(PURCHASES.slice(0, 3), SHARED);
+    for (const id of ["alpha:CC1", "alpha:CC2"]) {
+      expect(account(out, id)).toMatchObject({
+        balanceMinor: 825_00,
+        balanceAt: at("11:00"),
+        creditLimitMinor: 1000_00,
+        limitId: "alpha:CC2",
+      });
+    }
+    expect(out.transactions.map((tx) => tx.accountId)).toEqual([
+      "alpha:CC1",
+      "alpha:CC2",
+      "alpha:CC1",
+    ]);
+  });
+
+  test("still show money that no text explains, on the card whose text showed it", () => {
+    const [gap, ...rest] = gapsOf(run([...PURCHASES, use("13:00", "CC1", 10_00, 800_00)], SHARED));
+    expect(rest).toEqual([]);
+    expect(gap).toMatchObject({ accountId: "alpha:CC1", amountMinor: 10_00, direction: "debit" });
+  });
+
+  test("swap places when their texts arrive out of order", () => {
+    const out = run(
+      [
+        use("09:00", "CC1", 100_00, 900_00),
+        use("10:00:00", "CC2", 5_00, 845_00),
+        use("10:00:20", "CC1", 50_00, 850_00),
+      ],
+      SHARED,
+    );
+    expect(gapsOf(out)).toEqual([]);
+    expect(account(out, "alpha:CC2").balanceMinor).toBe(845_00);
+  });
+
+  test("leave other accounts without a limit id", () => {
+    expect(account(run(PURCHASES), "alpha:CC1").limitId).toBeNull();
+  });
+
+  test("cannot include a deposit account", () => {
+    const accounts = { "alpha:CC1": { sharesLimitWith: "alpha:SAV1" } };
+    expect(() => run(PURCHASES, { accounts })).toThrow(ConfigError);
   });
 });

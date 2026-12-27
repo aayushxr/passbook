@@ -223,6 +223,27 @@ export interface DeriveOutput {
   transactions: Transaction[];
 }
 
+// ---------------------------------------------------------------- Ledger rows
+
+/** One row of the `messages` table, the ingest log (SPEC 8.1). */
+export interface MessageRow {
+  guid: string;
+  rowId: number;
+  sender: string;
+  /** UTC ISO. */
+  receivedAt: string;
+  /** Null when no pack claims the sender, which the collector never inserts today. */
+  packId: string | null;
+  outcome: Outcome;
+  templateId: string | null;
+  /** Null when the message had no readable text. */
+  shapeHash: string | null;
+  /** Set only when `outcome` is `matched`. */
+  rawText: string | null;
+  /** Set only when `outcome` is `matched`. */
+  parsed: ParsedEvent | null;
+}
+
 // ---------------------------------------------------------------- Runs
 
 export interface RunCounts {

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
 import type { CommandOutput, System } from "../setup/system.ts";
-import { type Exposure, publicHost } from "./state.ts";
+import { type Exposure, publicHost, targetOf } from "./state.ts";
 
 const APP = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 /** Funnel accepts no others. */
@@ -39,8 +39,6 @@ export interface Device {
   /** The login of the person it belongs to, or null for a tagged device. */
   login: string | null;
 }
-
-const targetOf = ({ targetPort }: Exposure): string => `http://127.0.0.1:${targetPort}`;
 
 export type Mapping = "free" | "ours" | "taken";
 

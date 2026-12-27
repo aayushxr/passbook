@@ -32,7 +32,8 @@ These are how passbook works today, not vulnerabilities:
 - A program already running as your user can borrow passbook's Full Disk Access. The executable is built with Bun, which runs other code when it is started with the environment variables `BUN_BE_BUN=1` or `BUN_OPTIONS`. Bun has no build option that turns this off.
 - While `passbook serve` runs, any program or user account on this Mac can read the ledger through it, without a password. It is off until you install it.
 - `passbook serve` is the same executable as the collector, so it holds Full Disk Access too, though it never uses it. A flaw that let someone run code in it would reach further than the ledger.
-- Any program running as your user can read the token for `passbook expose funnel` from the Keychain.
+- Any program running as your user can read the token for public access from the Keychain, and the credentials of the Cloudflare tunnel from the data directory.
+- With `passbook expose cloudflare`, Cloudflare decrypts the traffic on its way through and can see it.
 - MCP clients can read the original text of a matched message unless `include_message_text` is false in the config, and normally send what they read to their model provider.
 - passbook trusts the sender name on a text. Sender names can be faked, so a fake text that copies the bank's exact wording is recorded as a transaction.
 

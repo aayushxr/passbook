@@ -3,7 +3,13 @@
 
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { LAUNCH_AGENT_LABEL, type Paths, resolvePaths, SERVER_AGENT_LABEL } from "../paths.ts";
+import {
+  LAUNCH_AGENT_LABEL,
+  type Paths,
+  resolvePaths,
+  SERVER_AGENT_LABEL,
+  TUNNEL_AGENT_LABEL,
+} from "../paths.ts";
 import type { CommandResult, System } from "./system.ts";
 
 /** Runs the collector when nothing in Messages has changed. */
@@ -25,6 +31,7 @@ export interface Agent {
 
 export const COLLECTOR: Agent = { label: LAUNCH_AGENT_LABEL, name: "background collector" };
 export const SERVER: Agent = { label: SERVER_AGENT_LABEL, name: "local server" };
+export const TUNNEL: Agent = { label: TUNNEL_AGENT_LABEL, name: "Cloudflare tunnel" };
 
 /** The plist of an agent that runs `<binary> collect`. */
 export function agentPlist(binary: string, paths: Paths): string {
@@ -52,6 +59,32 @@ export function serverPlist(binary: string, paths: Paths): string {
     ThrottleInterval: THROTTLE_SECONDS,
     StandardOutPath: paths.serverLog,
     StandardErrorPath: paths.serverLog,
+  });
+}
+
+/** The plist of an agent that keeps `<cloudflared> tunnel run` running. */
+export function tunnelPlist(cloudflared: string, paths: Paths): string {
+  return plistFile({
+    Label: TUNNEL.label,
+    ProgramArguments: [
+      cloudflared,
+      "tunnel",
+      "--config",
+      resolve(paths.tunnelConfig),
+      "--pidfile",
+      resolve(paths.tunnelPid),
+      // Homebrew updates it.
+      "--no-autoupdate",
+      // Its errors quote the whole address of a request, filters included (SPEC 2, rule 3).
+      "--loglevel",
+      "fatal",
+      "run",
+    ],
+    RunAtLoad: true,
+    KeepAlive: true,
+    ThrottleInterval: THROTTLE_SECONDS,
+    StandardOutPath: paths.tunnelLog,
+    StandardErrorPath: paths.tunnelLog,
   });
 }
 

@@ -17,10 +17,19 @@ export interface Paths {
   serverAgentPlist: string;
   /** What `passbook expose` set up. */
   exposeFile: string;
+  tunnelAgentPlist: string;
+  tunnelLog: string;
+  /** cloudflared's config for passbook's own tunnel. */
+  tunnelConfig: string;
+  /** What lets cloudflared run that tunnel. A secret. */
+  tunnelCredentials: string;
+  /** Exists once cloudflared has connected. */
+  tunnelPid: string;
 }
 
 export const LAUNCH_AGENT_LABEL = "io.github.aayushxr.passbook.collect";
 export const SERVER_AGENT_LABEL = "io.github.aayushxr.passbook.serve";
+export const TUNNEL_AGENT_LABEL = "io.github.aayushxr.passbook.tunnel";
 export const CODE_SIGN_IDENTIFIER = "io.github.aayushxr.passbook";
 
 export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
@@ -40,5 +49,10 @@ export function resolvePaths(env: Record<string, string | undefined> = process.e
     serverLog: join(logDir, "serve.log"),
     serverAgentPlist: join(home, "Library", "LaunchAgents", `${SERVER_AGENT_LABEL}.plist`),
     exposeFile: join(dataDir, "expose.json"),
+    tunnelAgentPlist: join(home, "Library", "LaunchAgents", `${TUNNEL_AGENT_LABEL}.plist`),
+    tunnelLog: join(logDir, "tunnel.log"),
+    tunnelConfig: join(dataDir, "cloudflared.yml"),
+    tunnelCredentials: join(dataDir, "cloudflared-credentials.json"),
+    tunnelPid: join(dataDir, "cloudflared.pid"),
   };
 }

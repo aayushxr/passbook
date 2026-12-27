@@ -23,6 +23,7 @@ const USAGE = `passbook <command>
   expose [status]                     whether other devices can reach the server
   expose tailscale | funnel           let your own Tailscale devices reach it, or anyone with
        [--port <n>]                   the token. HTTPS port 443, 8443 or 10000, default 443
+  expose cloudflare <host name>       the same with a token, at a name on your own domain
   expose off                          stop that
   expose token [--new]                print the token, or replace it
   status                              what the ledger holds and when it last ran

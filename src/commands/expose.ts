@@ -1,12 +1,14 @@
 // `passbook expose`: who beyond this Mac can reach the server (SPEC 17.4).
 
 import { resolvePaths } from "../paths.ts";
+import { parseHostname } from "../serve/cloudflare.ts";
 import { expose, exposeOff, exposeStatus, showToken } from "../serve/expose.ts";
 import { HTTPS_PORTS } from "../serve/tailscale.ts";
 import { compiledBinary, realSystem, type System } from "../setup/system.ts";
 
 const USAGE =
-  "usage: passbook expose [status | tailscale | funnel | off | token [--new]] [--port <n>]";
+  "usage: passbook expose [status | tailscale [--port <n>] | funnel [--port <n>] | " +
+  "cloudflare <host name> | off | token [--new]]";
 
 export async function run(args: string[], system: System = realSystem): Promise<number> {
   const [action = "status", ...rest] = args;
@@ -17,7 +19,9 @@ export async function run(args: string[], system: System = realSystem): Promise<
     print: (line: string) => void process.stdout.write(`${line}\n`),
   };
   if (action === "tailscale" || action === "funnel") {
-    await expose(action, httpsPort(rest), options);
+    await expose({ mode: action, httpsPort: httpsPort(rest) }, options);
+  } else if (action === "cloudflare" && rest.length === 1) {
+    await expose({ mode: action, host: parseHostname(rest[0] ?? "") }, options);
   } else if (action === "token" && (rest.length === 0 || rest.join() === "--new")) {
     await showToken(rest.length > 0, options);
   } else if (action === "off" && rest.length === 0) {

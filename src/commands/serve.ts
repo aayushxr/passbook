@@ -5,7 +5,7 @@ import { resolvePaths } from "../paths.ts";
 import { removeServer } from "../serve/expose.ts";
 import { startServer } from "../serve/index.ts";
 import { installServer } from "../serve/install.ts";
-import { readExposure } from "../serve/state.ts";
+import { needsToken, readExposure } from "../serve/state.ts";
 import { readToken } from "../serve/token.ts";
 import { compiledBinary, realSystem, type System } from "../setup/system.ts";
 
@@ -33,7 +33,7 @@ export async function run(args: string[], system: System = realSystem): Promise<
     paths,
     port: loadConfig(paths.configDir).serverPort,
     exposure,
-    token: exposure?.mode === "funnel" ? await readToken(system) : null,
+    token: exposure && needsToken(exposure) ? await readToken(system) : null,
     log: (line) => print(`${new Date().toISOString()} ${line}`),
   });
   await new Promise<void>((resolve) => {

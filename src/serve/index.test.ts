@@ -24,16 +24,24 @@ const FUNNEL: Exposure = {
   httpsPort: 8443,
   targetPort: 7278,
 };
+const CLOUDFLARE: Exposure = {
+  mode: "cloudflare",
+  host: "passbook.example.com",
+  httpsPort: 443,
+  targetPort: 7278,
+};
 const POLICIES = {
   local: { kind: "local", port: 7277 },
   tailscale: { kind: "remote", exposure: TAILSCALE, token: null },
   funnel: { kind: "remote", exposure: FUNNEL, token: TOKEN },
+  cloudflare: { kind: "remote", exposure: CLOUDFLARE, token: TOKEN },
 } satisfies Record<string, Policy>;
 
 const GOOD: Record<keyof typeof POLICIES, Record<string, string>> = {
   local: { host: "127.0.0.1:7277" },
   tailscale: { host: "mac.example.ts.net", "tailscale-user-login": "owner@example.com" },
   funnel: { host: "mac.example.ts.net:8443", authorization: `Bearer ${TOKEN}` },
+  cloudflare: { host: "passbook.example.com", authorization: `Bearer ${TOKEN}` },
 };
 
 const { home, paths } = setupHome();
@@ -71,9 +79,12 @@ async function call(
 const ACCOUNTS = "/api/v1/accounts";
 
 describe("who may connect", () => {
-  test.each(["local", "tailscale", "funnel"] as const)("%s lets its own callers in", async (as) => {
-    expect((await call(as, ACCOUNTS)).status).toBe(200);
-  });
+  test.each(["local", "tailscale", "funnel", "cloudflare"] as const)(
+    "%s lets its own callers in",
+    async (as) => {
+      expect((await call(as, ACCOUNTS)).status).toBe(200);
+    },
+  );
 
   test.each([
     ["local", "another host name", { host: "evil.example" }, 403],
@@ -94,6 +105,14 @@ describe("who may connect", () => {
     ["funnel", "a wrong token", { ...GOOD.funnel, authorization: `Bearer ${TOKEN}x` }, 401],
     ["funnel", "an empty token", { ...GOOD.funnel, authorization: "Bearer " }, 401],
     ["funnel", "a login but no token", { ...GOOD.tailscale, host: "mac.example.ts.net:8443" }, 401],
+    ["cloudflare", "no token", { host: "passbook.example.com" }, 401],
+    [
+      "cloudflare",
+      "a made-up Tailscale login",
+      { host: "passbook.example.com", "tailscale-user-login": "owner@example.com" },
+      401,
+    ],
+    ["cloudflare", "another host name", { ...GOOD.cloudflare, host: "evil.example" }, 403],
     ["funnel", "another host name", { ...GOOD.funnel, host: "evil.example" }, 403],
   ] as const)("%s refuses %s", async (as, _what, headers, status) => {
     for (const [path, method] of [
@@ -191,7 +210,7 @@ describe("message text", () => {
     home.writeConfig("include_message_text = true\n");
     const path = `/api/v1/transactions/${id("a")}`;
     expect(JSON.stringify((await call("local", path)).body)).toContain(TEXT_MARK);
-    for (const as of ["tailscale", "funnel"] as const) {
+    for (const as of ["tailscale", "funnel", "cloudflare"] as const) {
       const answer = await call(as, path);
       expect(answer.status).toBe(200);
       expect(JSON.stringify(answer.body)).not.toContain(TEXT_MARK);

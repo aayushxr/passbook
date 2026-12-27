@@ -16,6 +16,8 @@ export function setupHome(): { home: TestHome; paths: Paths } {
     launchAgentPlist: join(home.dir, "LaunchAgents", "agent.plist"),
     serverLog: join(logDir, "serve.log"),
     serverAgentPlist: join(home.dir, "LaunchAgents", "server.plist"),
+    tunnelLog: join(logDir, "tunnel.log"),
+    tunnelAgentPlist: join(home.dir, "LaunchAgents", "tunnel.plist"),
   };
   return { home, paths };
 }
@@ -27,6 +29,8 @@ export interface FakeSystem extends System {
   loaded: boolean;
   /** Whether the server is. */
   serverLoaded: boolean;
+  /** Whether the Cloudflare tunnel is. */
+  tunnelLoaded: boolean;
   /** Every `launchctl` verb but `print`, and every `open`, in order. */
   calls: string[];
   /** Milliseconds slept. */
@@ -39,6 +43,8 @@ export interface FakeOptions {
   uid?: number;
   /** What the agent does when it is started. */
   onStart?: () => unknown;
+  /** What any agent does when it is loaded. */
+  onLoad?: (agent: AgentKey) => void;
   /** Called on each sleep, with the milliseconds slept so far. */
   onSleep?: (clock: number) => unknown;
   /** Milliseconds between `bootout` and the agent being gone. */
@@ -51,14 +57,23 @@ export interface FakeOptions {
   failing?: Record<string, CommandResult>;
 }
 
+type AgentKey = "loaded" | "serverLoaded" | "tunnelLoaded";
+
+/** The agent that a launchd target or the path of a plist names. */
+function agentKey(name: string): AgentKey {
+  if (/serve(r\.plist)?$/.test(name)) return "serverLoaded";
+  return /tunnel(\.plist)?$/.test(name) ? "tunnelLoaded" : "loaded";
+}
+
 export function fakeSystem(options: FakeOptions = {}): FakeSystem {
   let gone = Number.POSITIVE_INFINITY;
-  let goneKey: "loaded" | "serverLoaded" = "loaded";
+  let goneKey: AgentKey = "loaded";
   const system: FakeSystem = {
     platform: options.platform ?? "darwin",
     uid: options.uid ?? 501,
     loaded: options.loaded ?? false,
     serverLoaded: false,
+    tunnelLoaded: false,
     calls: [],
     clock: 0,
     now: () => system.clock,
@@ -75,7 +90,7 @@ export function fakeSystem(options: FakeOptions = {}): FakeSystem {
     },
     async launchctl(args) {
       const verb = args[0] ?? "";
-      const key = /serve(r\.plist)?$/.test(args.at(-1) ?? "") ? "serverLoaded" : "loaded";
+      const key = agentKey(args.at(-1) ?? "");
       if (system.clock >= gone) {
         system[goneKey] = false;
         gone = Number.POSITIVE_INFINITY;
@@ -88,7 +103,10 @@ export function fakeSystem(options: FakeOptions = {}): FakeSystem {
         goneKey = key;
         gone = system.clock + (options.stopsAfter ?? 0);
       }
-      if (verb === "bootstrap") system[key] = true;
+      if (verb === "bootstrap") {
+        system[key] = true;
+        options.onLoad?.(key);
+      }
       if (verb === "kickstart") await options.onStart?.();
       return OK;
     },

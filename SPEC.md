@@ -11,13 +11,13 @@ leave the machine.
 
 ## 1. Scope
 
-This spec covers milestone 1, and the part of milestone 2 in section 17. The rest is listed
-so that nothing built now blocks it.
+This spec covers milestones 1 and 2. Section 17 holds milestone 2. The third is listed so
+that nothing built now blocks it.
 
 | Milestone | Contents |
 |---|---|
 | 1 | Collector, bank packs for QNB and Commercial Bank, the ledger, the stdio MCP server, the CLI, setup under launchd |
-| 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel. Section 17 covers all but Cloudflare Tunnel |
+| 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
 | 3 | A statement importer that replaces gap rows with real ones and settles pending amounts |
 
 Out of scope for all three: writing to a bank, scraping internet banking, storing bank
@@ -66,6 +66,8 @@ Three processes share one SQLite file.
 | `~/.config/passbook/packs/<id>/pack.yaml` | local packs, override built-in ones with the same id | `packs.dir` in config |
 | `~/Library/Logs/passbook/collect.log` | collector log | none |
 | `~/Library/Logs/passbook/serve.log` | server log | none |
+| `~/Library/Logs/passbook/tunnel.log` | cloudflared's fatal errors | none |
+| `~/Library/Application Support/passbook/cloudflared*` | config, credentials and pid of passbook's own Cloudflare tunnel (section 17.5) | `PASSBOOK_DATA_DIR` (directory) |
 | `~/Library/Application Support/passbook/expose.json` | what is exposed (section 17.4) | `PASSBOOK_DATA_DIR` (directory) |
 
 The data directory has mode 0700 and the ledger file 0600. The ledger uses WAL mode so
@@ -598,14 +600,15 @@ without a text, not a transaction the bank reported.
 | `passbook expose [status]` | whether the server is running and who can reach it |
 | `passbook expose tailscale [--port <n>]` | lets the owner's own Tailscale devices reach it |
 | `passbook expose funnel [--port <n>]` | lets anyone with the token reach it |
-| `passbook expose off` | ends either |
+| `passbook expose cloudflare <host name>` | the same, at a name on the owner's own domain |
+| `passbook expose off` | ends any of them |
 | `passbook expose token [--new]` | prints the token, or replaces it |
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
 | `passbook pack test <dir>` | runs a pack's fixtures |
 | `passbook mask --sender <name> --out <file> [--redact <word>]... [--min-count <n>] [--samples <n>]` | writes masked fixtures for a sender |
 | `passbook setup` | installs the launchd agent and checks permission |
-| `passbook uninstall` | removes both launchd agents and ends any exposure. Leaves the ledger and config |
+| `passbook uninstall` | removes every launchd agent and ends any exposure. Leaves the ledger and config |
 
 Every command exits non-zero on failure and prints one line that names the problem.
 
@@ -712,7 +715,7 @@ Every request is checked in this order, and the first failure ends it.
 |---|---|
 | local | No `Origin` header, or the server's own |
 | remote, `tailscale` | The same, and `Tailscale-User-Login` must be the login that owns this Mac. Tailscale Serve sets that header and drops one the caller sent. Funnel never sets it |
-| remote, `funnel` | `Authorization: Bearer <token>` |
+| remote, `funnel` or `cloudflare` | `Authorization: Bearer <token>` |
 
 The remote listener always leaves out message text. `GET /healthz` skips the second check
 and tells a remote caller only that something is there.
@@ -750,5 +753,25 @@ before the new one starts. If any step fails, nothing is left exposed.
 does not validate exposes nothing. Ending an exposure closes the remote listener first, so
 it takes effect even when Tailscale cannot be reached.
 
-claude.ai connects from Anthropic's servers and only to port 443, so it needs `funnel` on the
-default port, with the token as an `Authorization` header.
+claude.ai connects from Anthropic's servers and only to port 443, so it needs `cloudflare`, or
+`funnel` on the default port, with the token as an `Authorization` header.
+
+### 17.5 Cloudflare Tunnel
+
+`passbook expose cloudflare <host name>` needs `cloudflared` installed and signed in with
+`cloudflared tunnel login`.
+
+1. Make a tunnel named `passbook-<random>`, unless there is one from before. Its credentials
+   go in the data directory. The user's other tunnels and `~/.cloudflared/config.yml` are
+   never read or changed.
+2. Point the host name at it with `cloudflared tunnel route dns`. An existing DNS record is
+   never replaced. cloudflared makes the wrong record when it is signed in to another domain,
+   so the name it reports must be the one asked for.
+3. End the old exposure, then run cloudflared with a third launchd agent,
+   `io.github.aayushxr.passbook.tunnel`. Its config forwards that one host name to the remote
+   listener and answers 404 for any other.
+4. Wait for the pid file, which cloudflared writes once it is connected.
+
+cloudflared logs only fatal errors, because its other errors quote the address of a request
+with its query. Ending the exposure stops the agent. The tunnel and its DNS record stay,
+because cloudflared cannot delete the record, and the command says so.

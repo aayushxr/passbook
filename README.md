@@ -113,21 +113,37 @@ curl "http://127.0.0.1:7277/api/v1/spending?start_date=2026-12-01&group_by=merch
 
 The same server speaks MCP at `http://127.0.0.1:7277/mcp`. The [spec](SPEC.md#173-addresses) lists every address.
 
-To reach it from other devices, install [Tailscale](https://tailscale.com) and pick one:
+To reach it from other devices, pick one:
 
 | Command | Who can reach it |
 |---|---|
 | `passbook expose tailscale` | Your own Tailscale devices. Other people on your tailnet are turned away |
 | `passbook expose funnel` | Anyone on the internet who has your token |
+| `passbook expose cloudflare passbook.example.com` | The same, at a name on your own domain |
 | `passbook expose off` | Only this Mac |
 
-Each prints the address to use. Your Mac has to be awake. Message texts are never sent to other devices.
+The first two need [Tailscale](https://tailscale.com). Only one is active at a time. Each prints the address to use. Your Mac has to be awake. Message texts are never sent to other devices.
+
+### Your own domain
+
+The domain has to be on Cloudflare. Once:
+
+```sh
+brew install cloudflared
+cloudflared tunnel login        # opens a browser, choose the domain
+```
+
+Then run `passbook expose cloudflare` with a name that has no DNS record yet. Use one level below the domain, because Cloudflare's free certificate covers no deeper. passbook makes a tunnel of its own and leaves any others alone.
+
+Cloudflare decrypts the traffic on its way through, so it can see what is sent. With Tailscale, only your Mac and the device at the other end can.
+
+If a client gets a Cloudflare page instead of an answer, a bot protection setting on the domain may be blocking it.
 
 ### claude.ai and the Claude mobile app
 
-These connect from Anthropic's servers, so they need `passbook expose funnel`.
+These connect from Anthropic's servers, so they need `passbook expose funnel` or `passbook expose cloudflare`.
 
-1. Run `passbook expose funnel`, then `passbook expose token`.
+1. Run one of those, then `passbook expose token`.
 2. In Claude, add a custom connector with the address that ends in `/mcp`.
 3. Choose a request header for authentication, pick `Authorization: Bearer`, and paste the token.
 
@@ -158,7 +174,7 @@ Spending covers purchases, cash withdrawals, outgoing transfers, fees and other 
 | `passbook collect [--rebuild]` | Runs the collector once. `--rebuild` parses every stored message again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
 | `passbook serve [install \| uninstall]` | Runs the web server, or installs it in the background |
-| `passbook expose [tailscale \| funnel \| off \| token]` | Shows or changes who can reach the web server |
+| `passbook expose [tailscale \| funnel \| cloudflare <name> \| off \| token]` | Shows or changes who can reach the web server |
 | `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack. `--redact <word>` replaces a word everywhere, such as your name |
 | `passbook pack test <dir>` | Checks a pack against its sample messages |
 | `passbook uninstall` | Removes the background collector and the web server. Keeps the ledger and config |

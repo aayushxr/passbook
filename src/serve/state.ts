@@ -27,6 +27,11 @@ const exposureSchema = z.discriminatedUnion("mode", [
     mode: z.literal("funnel"),
     ...common,
   }),
+  z.strictObject({
+    /** The same, at the user's own host name. */
+    mode: z.literal("cloudflare"),
+    ...common,
+  }),
 ]);
 
 export type Exposure = z.infer<typeof exposureSchema>;
@@ -46,6 +51,14 @@ export function writeExposure(path: string, exposure: Exposure): void {
 export function clearExposure(path: string): void {
   rmSync(path, { force: true });
 }
+
+/** Whether callers show a token. If not, Tailscale says who they are. */
+export function needsToken({ mode }: Exposure): boolean {
+  return mode !== "tailscale";
+}
+
+/** Where a tunnel forwards to. */
+export const targetOf = ({ targetPort }: Exposure): string => `http://127.0.0.1:${targetPort}`;
 
 /** The Host header of a request to the exposed address. */
 export function publicHost({ host, httpsPort }: Exposure): string {

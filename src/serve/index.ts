@@ -14,7 +14,7 @@ import { createTools, type ServerDeps } from "../mcp/tools.ts";
 import type { Paths } from "../paths.ts";
 import { checkAddress, checkCaller, type Policy } from "./access.ts";
 import { apiCall, callerError } from "./api.ts";
-import type { Exposure } from "./state.ts";
+import { type Exposure, needsToken } from "./state.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -40,7 +40,7 @@ export function startServer(options: ServeOptions): Running {
   const { port, exposure, token, log } = options;
   const listeners = [listen(port, { kind: "local", port }, options)];
   let remote: Exposure["mode"] | null = null;
-  if (exposure?.mode === "funnel" && token === null) {
+  if (exposure !== null && needsToken(exposure) && token === null) {
     log("the token is missing from the Keychain, so nothing is exposed. Run `passbook expose`");
   } else if (exposure !== null) {
     try {

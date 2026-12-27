@@ -103,7 +103,7 @@ const options = () => ({
 
 describe("expose tailscale", () => {
   test("lets in the owner of this Mac and nobody else", async () => {
-    await expose("tailscale", 443, options());
+    await expose({ mode: "tailscale", httpsPort: 443 }, options());
     expect(readExposure(paths.exposeFile)).toEqual({
       mode: "tailscale",
       host: HOST,
@@ -121,21 +121,23 @@ describe("expose tailscale", () => {
 
   test("leaves a port that something else uses alone", async () => {
     ports["443"] = { proxy: "http://127.0.0.1:3000", isPublic: false };
-    expect(expose("tailscale", 443, options())).rejects.toThrow("already uses HTTPS port 443");
-    await expose("tailscale", 8443, options());
+    expect(expose({ mode: "tailscale", httpsPort: 443 }, options())).rejects.toThrow(
+      "already uses HTTPS port 443",
+    );
+    await expose({ mode: "tailscale", httpsPort: 8443 }, options());
     expect(ports["443"]?.proxy).toBe("http://127.0.0.1:3000");
     expect(lines.join("\n")).toContain(`https://${HOST}:8443/mcp`);
   });
 
   test("needs a device that belongs to a person", async () => {
     tags = ["tag:server"];
-    expect(expose("tailscale", 443, options())).rejects.toThrow("tagged");
+    expect(expose({ mode: "tailscale", httpsPort: 443 }, options())).rejects.toThrow("tagged");
   });
 });
 
 describe("expose funnel", () => {
   test("makes a token, and keeps it off the command line and the screen", async () => {
-    await expose("funnel", 443, options());
+    await expose({ mode: "funnel", httpsPort: 443 }, options());
     expect(token).toMatch(/^pb_[\w-]{43}$/);
     expect(ports["443"]?.isPublic).toBe(true);
     expect(changes.join("\n")).not.toContain(token ?? "?");
@@ -145,7 +147,9 @@ describe("expose funnel", () => {
 
   test("a failure exposes nothing and passes on the page to visit", async () => {
     refusal = "Funnel is not enabled. Visit: https://login.tailscale.com/f/funnel?node=x";
-    const failed = await expose("funnel", 443, options()).catch((e: Error) => e.message);
+    const failed = await expose({ mode: "funnel", httpsPort: 443 }, options()).catch(
+      (e: Error) => e.message,
+    );
     expect(failed).toContain("https://login.tailscale.com/f/funnel?node=x");
     expect(readExposure(paths.exposeFile)).toBeNull();
     expect(ports).toEqual({});
@@ -153,16 +157,16 @@ describe("expose funnel", () => {
 });
 
 test("going from public to private ends the public address first", async () => {
-  await expose("funnel", 8443, options());
+  await expose({ mode: "funnel", httpsPort: 8443 }, options());
   changes = [];
-  await expose("tailscale", 443, options());
+  await expose({ mode: "tailscale", httpsPort: 443 }, options());
   expect(changes).toEqual(["funnel --https=8443 off", `serve --bg --https=443 ${TARGET}`]);
   expect(ports).toEqual({ "443": { proxy: TARGET, isPublic: false } });
 });
 
 describe("expose off", () => {
   test("removes the address and keeps the server", async () => {
-    await expose("funnel", 443, options());
+    await expose({ mode: "funnel", httpsPort: 443 }, options());
     await exposeOff(options());
     expect(ports).toEqual({});
     expect(existsSync(paths.exposeFile)).toBe(false);
@@ -172,21 +176,21 @@ describe("expose off", () => {
   });
 
   test("removes the address made before the port in the config changed", async () => {
-    await expose("tailscale", 443, options());
+    await expose({ mode: "tailscale", httpsPort: 443 }, options());
     home.writeConfig("[server]\nport = 9000\n");
     await exposeOff(options());
     expect(ports).toEqual({});
   });
 
   test("does not touch an address that is no longer passbook's", async () => {
-    await expose("tailscale", 443, options());
+    await expose({ mode: "tailscale", httpsPort: 443 }, options());
     ports["443"] = { proxy: "http://127.0.0.1:3000", isPublic: false };
     await exposeOff(options());
     expect(ports["443"]?.proxy).toBe("http://127.0.0.1:3000");
   });
 
   test("closes the server's side even when Tailscale is gone", async () => {
-    await expose("funnel", 443, options());
+    await expose({ mode: "funnel", httpsPort: 443 }, options());
     system.run = async () => ({ code: 1, problem: "not running", stdout: "" });
     expect(exposeOff(options())).rejects.toThrow("not running");
     await Bun.sleep(0);
@@ -195,7 +199,7 @@ describe("expose off", () => {
 });
 
 test("removing the server ends the exposure too", async () => {
-  await expose("tailscale", 443, options());
+  await expose({ mode: "tailscale", httpsPort: 443 }, options());
   await removeServer({ paths, system, print: options().print });
   expect(ports).toEqual({});
   expect(system.serverLoaded).toBe(false);
@@ -204,7 +208,7 @@ test("removing the server ends the exposure too", async () => {
 
 test("the token can be shown and replaced", async () => {
   expect(showToken(false, options())).rejects.toThrow("no token yet");
-  await expose("funnel", 443, options());
+  await expose({ mode: "funnel", httpsPort: 443 }, options());
   const first = token;
   await showToken(false, options());
   expect(lines.at(-1)).toBe(first ?? "?");
@@ -217,7 +221,7 @@ test("status says what is running and who can reach it", async () => {
   await exposeStatus(options());
   expect(lines[0]).toContain("not running");
   await installServer(options());
-  await expose("tailscale", 443, options());
+  await expose({ mode: "tailscale", httpsPort: 443 }, options());
   lines = [];
   await exposeStatus(options());
   expect(lines[0]).toContain("http://127.0.0.1:7277");

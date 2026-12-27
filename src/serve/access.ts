@@ -1,7 +1,7 @@
 // Who may talk to each listener (SPEC 17.2). Every request passes here first.
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import { type Exposure, publicHost, publicUrl } from "./state.ts";
+import { type Exposure, needsToken, publicHost, publicUrl } from "./state.ts";
 
 export type Policy =
   | { kind: "local"; port: number }
@@ -32,7 +32,7 @@ export function checkAddress(request: Request, policy: Policy): Refusal | null {
 
 /** Whether the caller may read the ledger. Assumes `checkAddress` passed. */
 export function checkCaller(request: Request, policy: Policy): Refusal | null {
-  if (policy.kind === "remote" && policy.exposure.mode === "funnel") {
+  if (policy.kind === "remote" && needsToken(policy.exposure)) {
     return hasToken(request, policy.token)
       ? null
       : { status: 401, error: "send the passbook token as `Authorization: Bearer <token>`" };

@@ -15,6 +15,11 @@ struct Pictures {
             model.page = page
             try await shoot(page.rawValue, MainWindow(), model)
         }
+        model.showTransactions(picked: model.overview?.recent.first?.id)
+        try await shoot("transactions-detail", MainWindow(), model)
+        model.picked = nil
+        model.page = .overview
+        try await shoot("overview-narrow", MainWindow(), model, width: 760)
         model.page = .statements
         await model.importer.open(demo.statement)
         try await shoot("import-1-password", MainWindow(), model)
@@ -48,7 +53,7 @@ struct Pictures {
     }
 
     private func shoot(
-        _ name: String, _ view: some View, _ model: AppModel, width: CGFloat = 980, height: CGFloat = 700
+        _ name: String, _ view: some View, _ model: AppModel, width: CGFloat = 1080, height: CGFloat = 720
     ) async throws {
         let dir = URL(filePath: ProcessInfo.processInfo.environment["PASSBOOK_PICTURES"] ?? "")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

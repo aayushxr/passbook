@@ -103,6 +103,20 @@ import Testing
         #expect(!model.money(-12.5, "QAR").contains("12"))
     }
 
+    @Test func namesAndFigures() async throws {
+        #expect(readable("PALM GROCERY DOHA") == "Palm Grocery Doha")
+        #expect(readable("AL RAYYAN ATM 12") == "Al Rayyan ATM 12")
+        #expect(readable("QNB RIDE APP") == "QNB Ride App")
+        #expect(readable("SHOP.EXAMPLE/BILL") == "SHOP.EXAMPLE/BILL")
+        #expect(readable("iStore") == "iStore")
+        let model = try await Demo().model()
+        #expect(model.mainCurrency == "QAR")
+        #expect(model.digits(1204.5, "QAR") == Decimal(1204.5).formatted(.number.precision(.fractionLength(2))))
+        #expect(minorDigits("KWD") == 3)
+        model.hideAmounts = true
+        #expect(model.digits(1204.5, "QAR") == "••••")
+    }
+
     @Test func months() {
         #expect(previousMonth("2026-01-09") == "2025-12")
         #expect(previousMonth("2026-12-09") == "2026-11")

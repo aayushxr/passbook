@@ -44,23 +44,22 @@ public struct MenuPanel: View {
         ForEach(AccountGroup.groups(of: overview.accounts)) { group in
             let account = group.first
             line(
-                Text(group.name),
-                (account.isCard ? account.availableCredit : account.balance).map { model.money($0, account.currency) } ?? "–")
+                Text(group.name), account.isCard ? account.availableCredit : account.balance, account.currency)
         }
         Divider()
         ForEach(overview.spending, id: \.currency) { spending in
-            line(Text("Spent in \(monthText(overview.today))"), model.money(spending.total, spending.currency))
+            line(Text("Spent in \(monthText(overview.today))"), spending.total, spending.currency)
                 .fontWeight(.semibold)
         }
         if !overview.spending.isEmpty { Divider() }
-        ForEach(overview.recent) { TransactionRow(row: $0, compact: true) }
+        ForEach(overview.recent) { ShortLine(row: $0) }
     }
 
-    private func line(_ title: Text, _ amount: String) -> some View {
+    private func line(_ title: Text, _ amount: Decimal?, _ currency: String) -> some View {
         HStack {
             title.lineLimit(1)
             Spacer()
-            Text(amount).monospacedDigit()
+            Printed(amount: amount, currency: currency).fixedSize()
         }
     }
 
@@ -71,15 +70,14 @@ public struct MenuPanel: View {
     }
 }
 
-/// The book, with a dot when something is wrong. No amounts: others can see the menu bar.
+/// The mark, with a dot when something is wrong. No amounts: others can see the menu bar.
 public struct MenuIcon: View {
     @Environment(AppModel.self) private var model
 
     public init() {}
 
     public var body: some View {
-        Image(systemName: model.problem == nil ? "book.closed" : "book.closed.fill")
+        Image(nsImage: BookMark.menuImage(dot: model.problem != nil))
             .accessibilityLabel(model.problem.map { Text($0.title) } ?? Text(verbatim: "passbook"))
-        if model.problem != nil { Text(verbatim: "!") }
     }
 }

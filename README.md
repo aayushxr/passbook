@@ -1,4 +1,9 @@
-# passbook
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="passbook" height="56">
+  </picture>
+</h1>
 
 passbook reads the bank texts that arrive on your Mac, turns them into a ledger, and lets an AI assistant query that ledger over [MCP](https://modelcontextprotocol.io). It is built for banks in Qatar.
 

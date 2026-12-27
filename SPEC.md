@@ -956,6 +956,13 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
 - With no ledger it shows the setup, which waits for permission, runs `setup` and offers
   `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
   offers to take over.
+- It looks like a bank book. The overview is two pages with a spine, and the transactions are ruled
+  lines with a column each for money out, money in and the balance. A gap is drawn as a hatched
+  hole in the page. The currency stands beside a figure in a column only when it is not that of the
+  first account.
+- A name the bank printed in capitals is shown in small letters. The original text keeps them.
+- Controls have the user's accent colour. Only the mark is oxblood. Its outline is in
+  `app/Resources/AppIcon.icon`, `BookMark.swift` and `docs/images`, and the three change together.
 - With no window open it lives in the menu bar only. The menu bar itself never shows an amount.
 - It notifies once when a problem starts: no permission, no Messages, no collector, a failed run,
   or no run for an hour while the Mac was awake. A notification holds no amount.

@@ -66,6 +66,9 @@ public final class AppModel {
 
     var page: Page? = .overview
     var filter = TransactionFilter()
+    var search = ""
+    /// The transaction whose details are open.
+    var picked: String?
     let importer: ImportModel
     /// The setup sheet, for someone who has a ledger from the command line already.
     var isTakingOver = false
@@ -228,6 +231,24 @@ public final class AppModel {
         if hideAmounts { return "\(currency) ••••" }
         guard let amount else { return String(localized: "No amount") }
         return amount.money(currency, signed: signed)
+    }
+
+    /// The figure alone, for columns.
+    func digits(_ amount: Decimal?, _ currency: String) -> String {
+        if hideAmounts { return "••••" }
+        guard let amount else { return "–" }
+        return amount.formatted(.number.precision(.fractionLength(minorDigits(currency))))
+    }
+
+    /// What a figure is in when nothing else is said.
+    var mainCurrency: String { overview?.accounts.first?.currency ?? "QAR" }
+
+    /// Opens the transactions with only these on the page.
+    func showTransactions(_ filter: TransactionFilter = .init(), search: String = "", picked: String? = nil) {
+        self.filter = filter
+        self.search = search
+        self.picked = picked
+        page = .transactions
     }
 
     // MARK: Lock

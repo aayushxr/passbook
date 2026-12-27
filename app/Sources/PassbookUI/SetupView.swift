@@ -14,8 +14,7 @@ struct SetupView: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            Image(systemName: step == .done ? "checkmark.circle.fill" : "book.closed.fill")
-                .font(.system(size: 46)).foregroundStyle(.tint).accessibilityHidden(true)
+            Cover()
             switch step {
             case .permission: permission
             case .installing: installing

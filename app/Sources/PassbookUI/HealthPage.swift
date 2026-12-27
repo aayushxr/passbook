@@ -39,8 +39,7 @@ struct HealthPage: View {
                             detail: Text("Money moved and no text said why.")
                         ) {
                             Button("Show") {
-                                model.filter = TransactionFilter(show: .gaps)
-                                model.page = .transactions
+                                model.showTransactions(TransactionFilter(show: .gaps))
                             }
                         }
                     }

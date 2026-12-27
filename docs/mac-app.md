@@ -33,7 +33,7 @@ Then choose **Use this app** for Claude Code and for the `passbook` command, so 
 | Sharing | Connect Claude, and let other devices read the ledger |
 | Health | Whether passbook works, and texts it did not recognise |
 
-The menu bar icon shows balances, this month's spending and the last five transactions. It gets an exclamation mark when something is wrong. passbook also sends one notification when it stops being able to read your texts.
+The menu bar icon shows balances, this month's spending and the last five transactions. It gets a dot when something is wrong. passbook also sends one notification when it stops being able to read your texts.
 
 Settings (⌘,) has names for accounts, credit limits, cards that share a limit, and the privacy switches.
 

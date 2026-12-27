@@ -15,7 +15,7 @@ public struct PassbookApp: App {
                 // With no window left it is a menu bar app.
                 .onDisappear { NSApp.setActivationPolicy(.accessory) }
         }
-        .defaultSize(width: 980, height: 700)
+        .defaultSize(width: 1080, height: 720)
         .defaultLaunchBehavior(delegate.openedAtLogin ? .suppressed : .presented)
         .commands {
             CommandGroup(after: .appInfo) {

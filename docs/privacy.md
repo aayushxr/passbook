@@ -4,13 +4,23 @@ passbook handles bank messages, so this page says what it reads, what it keeps a
 
 ## Your MCP client sends data to its model provider
 
-passbook itself makes no network connections. Your MCP client probably does.
+passbook sends your data nowhere by itself. Your MCP client probably does.
 
 When an assistant calls a passbook tool, the result goes to the MCP client. The client normally sends it to the company that runs the model. That can include balances, amounts, merchants, the names of people you exchange money with, and, through `get_transaction`, the full text of a bank message.
 
 To keep the text of messages out of this, put `include_message_text = false` at the top of `~/.config/passbook/config.toml` and restart the MCP client. `get_transaction` then returns the values passbook read, such as the amount and the merchant, without the message itself.
 
 What happens to the data at the provider depends on that provider's terms and your settings. If you do not want your transactions to reach a model provider, do not connect a client that uses one.
+
+## The web server
+
+`passbook serve` is off until you install it. It answers only programs on this Mac, and any program or user account on the Mac can use it.
+
+`passbook expose tailscale` also answers your own Tailscale devices. `passbook expose funnel` and `passbook expose cloudflare` answer anyone on the internet who has your token. None of them ever sends the text of a message. With `funnel`, your Mac's Tailscale name becomes public. Tailscale carries the traffic encrypted, and your Mac decrypts it.
+
+With `cloudflare`, Cloudflare decrypts the traffic on its way through. It can see your token and everything passbook sends, including balances and merchants.
+
+`passbook expose` then loads its own address once to check that it works.
 
 ## What passbook reads
 
@@ -49,6 +59,10 @@ If a pack changes and a stored message is now ignored or rejected, passbook remo
 | `~/.config/passbook/config.toml` | Your settings, including account nicknames and credit limits |
 | `~/.config/passbook/packs/` | Bank packs you added |
 | `~/Library/Logs/passbook/collect.log` | Times, message counts and errors. No message text, amounts, merchants or balances |
+| `~/Library/Application Support/passbook/expose.json` | Whether the server is exposed, its address, and your Tailscale login |
+| `~/Library/Application Support/passbook/cloudflared*` | The config and the secret of passbook's Cloudflare tunnel, if you made one |
+| `~/Library/Logs/passbook/serve.log` | Which addresses other devices asked for and when. No filters, ids, amounts or merchants |
+| `~/Library/LaunchAgents/io.github.aayushxr.passbook.serve.plist` | Keeps the web server running, once you install it |
 | `~/Library/LaunchAgents/io.github.aayushxr.passbook.collect.plist` | Tells macOS when to run the collector |
 
 The ledger is not encrypted. Its file permissions stop other user accounts on the Mac from reading it, but any program running as you can. Turn on FileVault to protect it when the Mac is off. Backups of your home folder, such as Time Machine, may include it.
@@ -71,5 +85,7 @@ rm -r ~/Library/Application\ Support/passbook
 rm -r ~/.config/passbook
 rm -r ~/Library/Logs/passbook
 ```
+
+If you used `passbook expose funnel` or `cloudflare`, also delete the token: `security delete-generic-password -s io.github.aayushxr.passbook -a remote-token`. For `cloudflare`, delete the tunnel and its DNS record in your Cloudflare account too.
 
 This also deletes any packs you keep in `~/.config/passbook/packs`. Afterwards, remove passbook from Full Disk Access in System Settings and from your MCP client. Copies in your backups, and anything already sent to a model provider, are not affected.

@@ -9,6 +9,7 @@ import { isIsoDate, isTimezone } from "./time.ts";
 import type { Config } from "./types.ts";
 
 export const DEFAULT_TIMEZONE = "Asia/Qatar";
+export const DEFAULT_SERVER_PORT = 7277;
 
 /**
  * A config file passbook cannot use. `key` is the dotted path of the key at fault, such as
@@ -39,6 +40,10 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 # Where your own bank packs live. A pack here replaces a built-in pack with the same id.
 #[packs]
 #dir = "~/.config/passbook/packs"
+
+# The port \`passbook serve\` listens on. It also uses the next one up.
+#[server]
+#port = 7277
 
 # One table per bank, named by pack id.
 # since: leave out messages from before this date.
@@ -71,7 +76,15 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 type Table = Record<string, unknown>;
 type Path = readonly string[];
 
-const ROOT_KEYS = ["timezone", "include_message_text", "packs", "banks", "accounts", "cards"];
+const ROOT_KEYS = [
+  "timezone",
+  "include_message_text",
+  "packs",
+  "server",
+  "banks",
+  "accounts",
+  "cards",
+];
 const ACCOUNT_KEYS = ["nickname", "currency", "credit_limit", "shares_limit_with"];
 const ID_FORM = '"<pack id>:<label>", like "qnb:SAVPLUS1"';
 
@@ -87,10 +100,13 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
   const packs = root.packs === undefined ? {} : table(root.packs, ["packs"], ["dir"]);
   const dir = optionalString(packs, ["packs", "dir"]);
 
+  const server = root.server === undefined ? {} : table(root.server, ["server"], ["port"]);
+
   const config: Config = {
     timezone: readTimezone(root.timezone),
     includeMessageText: optionalBoolean(root, ["include_message_text"]) ?? true,
     packsDir: dir === undefined ? resolve(configDir, "packs") : expandDir(dir, configDir),
+    serverPort: readPort(server.port),
     banks: section(root, "banks", ["since", "default_account"], (entry, path) => {
       const bank: Config["banks"][string] = {};
       if (entry.since !== undefined) bank.since = readDate(entry.since, [...path, "since"]);
@@ -249,6 +265,15 @@ function readTimezone(value: unknown): string {
   if (value === undefined) return DEFAULT_TIMEZONE;
   if (typeof value === "string" && isTimezone(value)) return value;
   return fail(["timezone"], `must be an IANA time zone, like "${DEFAULT_TIMEZONE}"`);
+}
+
+function readPort(value: unknown): number {
+  if (value === undefined) return DEFAULT_SERVER_PORT;
+  // The next port up is used too.
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1024 && value < 65535) {
+    return value;
+  }
+  return fail(["server", "port"], "must be a whole number from 1024 to 65534");
 }
 
 function readDate(value: unknown, path: Path): string {

@@ -1,8 +1,7 @@
 // `passbook setup` and `passbook uninstall` (SPEC 13, 15).
 
 import type { Database } from "bun:sqlite";
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { EXAMPLE_CONFIG, loadConfig } from "../config.ts";
 import {
   type FinishedRun,
@@ -14,6 +13,8 @@ import {
   schemaVersion,
 } from "../ledger/index.ts";
 import type { Paths } from "../paths.ts";
+import { removeServer } from "../serve/expose.ts";
+import { installServer } from "../serve/install.ts";
 import {
   agentPlist,
   agentTarget,
@@ -21,6 +22,7 @@ import {
   pathOverrides,
   startAgent,
   unloadAgent,
+  writePlist,
 } from "./agent.ts";
 import type { System } from "./system.ts";
 
@@ -71,10 +73,7 @@ export async function setup({ paths, binary, system, print }: SetupOptions): Pro
     const schema = schemaVersion(ledger);
     if (schema > SCHEMA_VERSION) throw new LedgerTooNewError(schema, SCHEMA_VERSION);
 
-    mkdirSync(dirname(paths.launchAgentPlist), { recursive: true });
-    // launchd refuses a plist that others can write.
-    writeFileSync(paths.launchAgentPlist, agentPlist(binary, paths));
-    chmodSync(paths.launchAgentPlist, 0o644);
+    writePlist(paths.launchAgentPlist, agentPlist(binary, paths));
 
     // Read the newest run after the old agent is gone, or a last run of the old agent
     // would pass for one of the new.
@@ -92,6 +91,12 @@ export async function setup({ paths, binary, system, print }: SetupOptions): Pro
     print(`It can read Messages. New messages in that run: ${run.seen}`);
   } finally {
     ledger.close();
+  }
+
+  // A running server is still the old build.
+  if (existsSync(paths.serverAgentPlist)) {
+    await installServer({ paths, binary, system });
+    print("Restarted the local server");
   }
 
   print("");
@@ -180,13 +185,14 @@ async function failForRun(
 
 // ---------------------------------------------------------------- uninstall
 
-/** Removes the agent and its plist, and nothing else. Safe to repeat. */
+/** Removes the agents and their plists and ends any exposure, and nothing else. Safe to repeat. */
 export async function uninstall({
   paths,
   system,
   print,
 }: Omit<SetupOptions, "binary">): Promise<void> {
   requireMac(system, "uninstall");
+  await removeServer({ paths, system, print });
   const wasLoaded = await unloadAgent(system);
   const hadPlist = existsSync(paths.launchAgentPlist);
   rmSync(paths.launchAgentPlist, { force: true });

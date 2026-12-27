@@ -1,63 +1,25 @@
-// The stdio MCP server and its six read-only tools (SPEC 12). Every tool calls a function
-// in src/ledger/queries.ts and presents the result. This module holds no SQL and never
-// opens the Messages database.
+// The MCP server with its six read-only tools (SPEC 12), and how it is served on stdio.
+// It never opens the Messages database.
 
 import type { Database } from "bun:sqlite";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { loadConfig } from "../config.ts";
-import {
-  assertSchemaSupported,
-  ledgerProblem,
-  openLedger,
-  recordedPacks,
-} from "../ledger/index.ts";
-import {
-  balanceHistory,
-  getTransaction,
-  ledgerStatus,
-  listAccounts,
-  listTransactions,
-  QueryError,
-  spendingSummary,
-} from "../ledger/queries.ts";
+import { assertSchemaSupported, ledgerProblem, openLedger } from "../ledger/index.ts";
+import { QueryError } from "../ledger/queries.ts";
 import type { Paths } from "../paths.ts";
-import type { Config } from "../types.ts";
 import {
-  presentAccount,
-  presentBalanceHistory,
-  presentDetail,
-  presentPage,
-  presentSpending,
-  presentStatus,
-} from "./present.ts";
-
-export interface ServerDeps {
-  /** An open ledger. The server only reads it. */
-  db: Database;
-  config: Config;
-}
+  createTools,
+  getBalanceHistoryInput,
+  getSpendingSummaryInput,
+  getTransactionInput,
+  listTransactionsInput,
+  type ServerDeps,
+} from "./tools.ts";
 
 // ---------------------------------------------------------------- descriptions
-
-const KINDS = [
-  "purchase",
-  "cash_withdrawal",
-  "transfer_out",
-  "transfer_in",
-  "salary",
-  "debit",
-  "credit",
-  "refund",
-  "fee",
-  "card_payment",
-  "gap",
-] as const;
-
-const STATUSES = ["posted", "pending", "declined", "inferred"] as const;
 
 const SPENDING_RULE =
   "A row counts as spending when it is a debit, its status is `posted` or `pending`, its kind " +
@@ -236,108 +198,12 @@ const READ_ONLY: ToolAnnotations = {
   openWorldHint: false,
 };
 
-// ---------------------------------------------------------------- inputs
-
-const dateInput = (which: string) =>
-  z.string().optional().describe(`${which}, as a calendar date YYYY-MM-DD in the user's timezone`);
-
-const START = "First day to include";
-const END = "The day after the last day to include";
-
-const accountIdsInput = z
-  .array(z.string().min(1))
-  .optional()
-  .describe("Keep only these accounts. Ids come from list_accounts, like `qnb:SAVPLUS1`");
-
-const amountInput = (meaning: string) =>
-  z
-    .number()
-    .min(0)
-    .optional()
-    .describe(
-      `${meaning}, in major units, like 250 or 12.5. It is compared with each row's amount in ` +
-        "that row's own currency",
-    );
-
-const listTransactionsInput = z.strictObject({
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .optional()
-    .describe("Rows per page, 1 to 100. Default 25"),
-  cursor: z
-    .string()
-    .optional()
-    .describe(
-      "`next_cursor` of the page before. It carries that page's sort, so keep the filters and " +
-        "the sort the same on every page",
-    ),
-  type: z
-    .enum(["debit", "credit"])
-    .optional()
-    .describe("Keep only money out (`debit`) or only money in (`credit`)"),
-  start_date: dateInput(START),
-  end_date: dateInput(END),
-  account_ids: accountIdsInput,
-  banks: z
-    .array(z.string().min(1))
-    .optional()
-    .describe("Keep only these banks, by pack id, like `qnb`"),
-  kinds: z.array(z.enum(KINDS)).optional().describe("Keep only these kinds of transaction"),
-  statuses: z
-    .array(z.enum(STATUSES))
-    .optional()
-    .describe(
-      "Keep only these statuses. Default `posted`, `pending` and `inferred`; `declined` rows " +
-        "appear only when named here",
-    ),
-  min_amount: amountInput("Smallest amount to include"),
-  max_amount: amountInput("Largest amount to include"),
-  amount: amountInput("Exact amount to find. Cannot be combined with `min_amount` or `max_amount`"),
-  query: z
-    .string()
-    .optional()
-    .describe("Text to find in the merchant or the counterparty, ignoring case"),
-  spending_only: z.boolean().optional().describe("True keeps only rows that count as spending"),
-  sort_by: z
-    .enum(["date", "amount"])
-    .optional()
-    .describe("Sort by time (`date`, the default) or by amount"),
-  sort_order: z
-    .enum(["asc", "desc"])
-    .optional()
-    .describe("`desc` (the default) is newest or largest first"),
-});
-
-const getTransactionInput = z.strictObject({
-  id: z.string().min(1).describe("A transaction id from list_transactions, like `tx_…` or `gap_…`"),
-});
-
-const getSpendingSummaryInput = z.strictObject({
-  start_date: dateInput(START),
-  end_date: dateInput(END),
-  group_by: z
-    .enum(["merchant", "account", "day", "month", "kind"])
-    .optional()
-    .describe("How to split each currency's total. Default `merchant`"),
-  account_ids: accountIdsInput,
-});
-
-const getBalanceHistoryInput = z.strictObject({
-  account_id: z.string().min(1).describe("An account id from list_accounts, like `qnb:SAVPLUS1`"),
-  start_date: dateInput(START),
-  end_date: dateInput(END),
-});
-
 // ---------------------------------------------------------------- server
 
 /** An MCP server with the six tools of SPEC 12 over the ledger in `deps.db`. */
 export function createServer(deps: ServerDeps): McpServer {
-  const { db, config } = deps;
-  // Only `get_transaction` ever returns message text.
-  const { timezone, includeMessageText } = config;
+  const tools = createTools(deps);
+  const { timezone, includeMessageText } = deps.config;
 
   const server = new McpServer(
     { name: "passbook", version: packageJson.version },
@@ -349,12 +215,10 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "List accounts",
       description: listAccountsDescription(timezone),
+
       annotations: READ_ONLY,
     },
-    () =>
-      answer(() => ({
-        accounts: listAccounts(db).map((account) => presentAccount(account, timezone)),
-      })),
+    () => answer(() => tools.listAccounts()),
   );
 
   server.registerTool(
@@ -365,29 +229,7 @@ export function createServer(deps: ServerDeps): McpServer {
       inputSchema: listTransactionsInput,
       annotations: READ_ONLY,
     },
-    (input) =>
-      answer(() => {
-        const page = listTransactions(db, {
-          timezone,
-          limit: input.limit,
-          cursor: input.cursor,
-          type: input.type,
-          startDate: input.start_date,
-          endDate: input.end_date,
-          accountIds: input.account_ids,
-          banks: input.banks,
-          kinds: input.kinds,
-          statuses: input.statuses,
-          minAmount: input.min_amount,
-          maxAmount: input.max_amount,
-          amount: input.amount,
-          query: input.query,
-          spendingOnly: input.spending_only,
-          sortBy: input.sort_by,
-          sortOrder: input.sort_order,
-        });
-        return presentPage(page, timezone);
-      }),
+    (input) => answer(() => tools.listTransactions(input)),
   );
 
   server.registerTool(
@@ -398,16 +240,7 @@ export function createServer(deps: ServerDeps): McpServer {
       inputSchema: getTransactionInput,
       annotations: READ_ONLY,
     },
-    ({ id }) =>
-      answer(() => {
-        const detail = getTransaction(db, id, { includeText: includeMessageText });
-        if (!detail) {
-          throw new QueryError(
-            `no transaction has the id "${id}". Ids come from list_transactions`,
-          );
-        }
-        return presentDetail(detail, timezone);
-      }),
+    (input) => answer(() => tools.getTransaction(input)),
   );
 
   server.registerTool(
@@ -418,17 +251,7 @@ export function createServer(deps: ServerDeps): McpServer {
       inputSchema: getSpendingSummaryInput,
       annotations: READ_ONLY,
     },
-    (input) =>
-      answer(() => {
-        const range = { startDate: input.start_date, endDate: input.end_date };
-        const summary = spendingSummary(db, {
-          timezone,
-          ...range,
-          groupBy: input.group_by,
-          accountIds: input.account_ids,
-        });
-        return presentSpending(summary, range);
-      }),
+    (input) => answer(() => tools.getSpendingSummary(input)),
   );
 
   server.registerTool(
@@ -439,21 +262,7 @@ export function createServer(deps: ServerDeps): McpServer {
       inputSchema: getBalanceHistoryInput,
       annotations: READ_ONLY,
     },
-    (input) =>
-      answer(() => {
-        const history = balanceHistory(db, {
-          accountId: input.account_id,
-          timezone,
-          startDate: input.start_date,
-          endDate: input.end_date,
-        });
-        if (!history) {
-          throw new QueryError(
-            `no account has the id "${input.account_id}". Ids come from list_accounts`,
-          );
-        }
-        return presentBalanceHistory(history, timezone);
-      }),
+    (input) => answer(() => tools.getBalanceHistory(input)),
   );
 
   server.registerTool(
@@ -461,9 +270,10 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "Get status",
       description: getStatusDescription(timezone),
+
       annotations: READ_ONLY,
     },
-    () => answer(() => presentStatus(ledgerStatus(db), recordedPacks(db), timezone)),
+    () => answer(() => tools.getStatus()),
   );
 
   return server;
@@ -471,7 +281,7 @@ export function createServer(deps: ServerDeps): McpServer {
 
 // ---------------------------------------------------------------- stdio
 
-function openForServing(path: string): Database {
+export function openForServing(path: string): Database {
   const db = openLedger(path, { readonly: true });
   try {
     assertSchemaSupported(db);

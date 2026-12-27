@@ -14,6 +14,9 @@ include_message_text = true
 [packs]
 dir = "~/.config/passbook/packs"
 
+[server]
+port = 7277
+
 [banks.qnb]
 since = "2025-01-01"
 default_account = "SAVPLUS1"
@@ -37,6 +40,7 @@ const SPEC_CONFIG = {
   timezone: "Asia/Qatar",
   includeMessageText: true,
   packsDir: join(homedir(), ".config", "passbook", "packs"),
+  serverPort: 7277,
   banks: { qnb: { since: "2025-01-01", defaultAccount: "SAVPLUS1" } },
   accounts: {
     "qnb:SAVPLUS1": { nickname: "Savings", currency: "QAR" },
@@ -72,6 +76,7 @@ describe("parseConfig", () => {
       timezone: "Asia/Qatar",
       includeMessageText: true,
       packsDir: join(DIR, "packs"),
+      serverPort: 7277,
       banks: {},
       accounts: {},
       cards: {},
@@ -221,6 +226,9 @@ describe("parseConfig", () => {
       ['[banks.qnb]\nsince = "2025-02-30"', "banks.qnb.since"],
       ["[banks.qnb]\nsince = 2025-01-01T00:00:00Z", "banks.qnb.since"],
       ["[banks.qnb]\ndefault_account = 1", "banks.qnb.default_account"],
+      ["[server]\nport = 80", "server.port"],
+      ["[server]\nport = 65535", "server.port"],
+      ['[server]\nport = "7277"', "server.port"],
       ["accounts = 1", "accounts"],
       ['[accounts."qnb:VISA2"]\ncurrency = "riyal"', 'accounts."qnb:VISA2".currency'],
       ['[accounts."qnb:VISA2"]\ncurrency = 1', 'accounts."qnb:VISA2".currency'],

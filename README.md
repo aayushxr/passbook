@@ -50,6 +50,8 @@ Read [Limits](#limits) and [Privacy](docs/privacy.md) first. In particular, what
 
 ## Install
 
+There are two ways to run passbook. The [Mac app](docs/mac-app.md) needs macOS 26 and does everything in windows, from setup to importing statements. The rest of this page is about the command line.
+
 Build from source:
 
 ```sh
@@ -264,6 +266,7 @@ This leaves your ledger and config in place. [Privacy](docs/privacy.md#deleting-
 
 ## More
 
+- [The Mac app](docs/mac-app.md)
 - [Privacy](docs/privacy.md)
 - [Writing a bank pack](docs/writing-a-pack.md)
 - [Contributing](CONTRIBUTING.md)

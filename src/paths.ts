@@ -31,9 +31,12 @@ export const LAUNCH_AGENT_LABEL = "io.github.aayushxr.passbook.collect";
 export const SERVER_AGENT_LABEL = "io.github.aayushxr.passbook.serve";
 export const TUNNEL_AGENT_LABEL = "io.github.aayushxr.passbook.tunnel";
 export const CODE_SIGN_IDENTIFIER = "io.github.aayushxr.passbook";
+/** The Mac app's. */
+export const APP_BUNDLE_ID = "io.github.aayushxr.passbook.app";
 
 export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
-  const home = homedir();
+  // Bun reads HOME once, so a test or the demo that names another home has to be heard here.
+  const home = env.HOME || homedir();
   const dataDir = env.PASSBOOK_DATA_DIR ?? join(home, "Library", "Application Support", "passbook");
   const configDir = env.PASSBOOK_CONFIG_DIR ?? join(home, ".config", "passbook");
   const logDir = join(home, "Library", "Logs", "passbook");

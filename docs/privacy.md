@@ -4,7 +4,7 @@ passbook handles bank messages, so this page says what it reads, what it keeps a
 
 ## Your MCP client sends data to its model provider
 
-passbook sends your data nowhere by itself. Your MCP client probably does.
+passbook sends your data nowhere by itself. Your MCP client probably does. The Mac app can ask GitHub whether there is a newer version, when you tell it to, and sends nothing about you.
 
 When an assistant calls a passbook tool, the result goes to the MCP client. The client normally sends it to the company that runs the model. That can include balances, amounts, merchants, the names of people you exchange money with, and, through `get_transaction`, the full text of a bank message.
 
@@ -26,7 +26,7 @@ With `cloudflare`, Cloudflare decrypts the traffic on its way through. It can se
 
 The collector opens the Messages database read-only. It loads messages only from the senders listed in your bank packs.
 
-macOS has no permission for a single sender. Full Disk Access lets the `passbook` executable read any file your user account can read, including all of your messages. passbook does not use it for anything else, but you are trusting the code you built.
+macOS has no permission for a single sender. Full Disk Access lets the `passbook` executable, or the Mac app that contains it, read any file your user account can read, including all of your messages. passbook does not use it for anything else, but you are trusting the code you built.
 
 Another program could borrow that access. passbook is built with Bun, and an executable built that way runs other code when it is started with certain environment variables, `BUN_BE_BUN` and `BUN_OPTIONS`. The build has no switch to turn this off. A program that already runs as you could therefore start `passbook` in that way and read what passbook may read. If you do not accept that, do not give passbook Full Disk Access.
 
@@ -57,7 +57,7 @@ It does not keep the file, its password, your IBAN, your card numbers or the res
 
 To recognise the account next time, it keeps the last four digits of the account number and a fingerprint of the whole number. An account number is short, so someone who has your ledger could work it out from the fingerprint.
 
-An assistant sees imported transactions like any others, but it cannot import a file. That works only in a terminal on your Mac.
+An assistant sees imported transactions like any others, but no tool lets it import a file. Importing works only in a terminal or the passbook app on your Mac.
 
 ## Files on disk
 

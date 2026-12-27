@@ -1,9 +1,10 @@
 // The launchd agents that run the collector (SPEC 15) and the server (SPEC 17): their plists
 // and the launchctl calls.
 
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
+  APP_BUNDLE_ID,
   LAUNCH_AGENT_LABEL,
   type Paths,
   resolvePaths,
@@ -39,6 +40,7 @@ export function agentPlist(binary: string, paths: Paths): string {
   return plistFile({
     Label: COLLECTOR.label,
     ProgramArguments: [binary, "collect"],
+    ...owningApp(binary),
     ...environment(paths),
     WatchPaths: [messagesDb, `${messagesDb}-wal`],
     StartInterval: FALLBACK_SECONDS,
@@ -53,6 +55,7 @@ export function serverPlist(binary: string, paths: Paths): string {
   return plistFile({
     Label: SERVER.label,
     ProgramArguments: [binary, "serve"],
+    ...owningApp(binary),
     ...environment(paths),
     RunAtLoad: true,
     KeepAlive: true,
@@ -86,6 +89,28 @@ export function tunnelPlist(cloudflared: string, paths: Paths): string {
     StandardOutPath: paths.tunnelLog,
     StandardErrorPath: paths.tunnelLog,
   });
+}
+
+/**
+ * Ties an agent to the Mac app when it runs the app's own passbook, so that one Full Disk
+ * Access switch covers both and System Settings lists the agent under the app's name.
+ */
+function owningApp(binary: string): { AssociatedBundleIdentifiers?: string[] } {
+  return binary.includes(".app/Contents/") ? { AssociatedBundleIdentifiers: [APP_BUNDLE_ID] } : {};
+}
+
+/** The program an installed agent runs, or null when there is no plist. */
+export function agentProgram(plist: string): string | null {
+  let xml: string;
+  try {
+    xml = readFileSync(plist, "utf8");
+  } catch {
+    return null;
+  }
+  const program = /<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/.exec(
+    xml,
+  )?.[1];
+  return program?.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&") ?? null;
 }
 
 /** Writes a plist where launchd will take it, which is one that others cannot write. */

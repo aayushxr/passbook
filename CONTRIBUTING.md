@@ -46,6 +46,28 @@ Tests build their own databases in temporary directories and never touch your re
 
 If your change makes the spec or the docs wrong, update them in the same pull request.
 
+## The Mac app
+
+The app is in `app/`, a Swift package that needs macOS 26 and Xcode 27. It asks the `passbook` program for everything, so a new figure starts in `src/app/`. [SPEC.md](SPEC.md) section 19 describes both.
+
+Work on it with made-up data:
+
+```sh
+bun scripts/demo.ts /tmp/passbook-demo
+cd app
+PASSBOOK_BINARY=/tmp/passbook-demo/passbook swift run Passbook
+```
+
+The demo cannot reach your real ledger or background jobs. The exception is **Open at login**, which belongs to macOS.
+
+Run the tests with `swift test` in `app/`. They run on your Mac and not in CI, so say in the pull request that they pass. To draw every window to a file, in light and dark:
+
+```sh
+PASSBOOK_PICTURES=/tmp/pictures swift test --filter Pictures
+```
+
+Those pictures leave the sidebar blank, because macOS does not draw it off screen.
+
 ## Bank packs
 
 [Writing a bank pack](docs/writing-a-pack.md) covers the whole process. To propose a pack:

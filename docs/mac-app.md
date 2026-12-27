@@ -1,0 +1,107 @@
+# The Mac app
+
+passbook.app sets up passbook, shows your accounts and transactions, imports statements and shares the ledger. It needs macOS 26 and contains the whole program, so there is nothing else to install.
+
+There is no download yet. [Build it](#build-it) from source.
+
+## Set it up
+
+1. Check that Messages on this Mac receives your bank's texts. If not, turn on Text Message Forwarding on your iPhone: Settings, Apps, Messages.
+2. Move passbook to Applications and open it.
+3. Click **Open System Settings** and switch passbook on under Full Disk Access. macOS protects Messages, and has no permission for a single sender.
+4. Go back to passbook. It reads your bank's texts and shows the ledger.
+
+If passbook keeps waiting after you switched it on, click **I switched it on and nothing happens**. That opens it again, which some versions of macOS need.
+
+The last step offers to connect Claude Code and to add the `passbook` command to `~/.local/bin`. Both are also in Settings, General.
+
+passbook goes on reading new texts when the app is closed.
+
+### If you already use passbook in the terminal
+
+Open the app and click **Take over…**. The app's own passbook then does the background work. Your ledger, settings, address and token stay as they are. The app has a permission of its own, so you switch on Full Disk Access once more, for the app.
+
+Then choose **Use this app** for Claude Code and for the `passbook` command, so that you have one version to update.
+
+## Use it
+
+| Page | What it is for |
+|---|---|
+| Overview | Balances and available credit, and what you spent this month compared with the same days last month |
+| Transactions | Everything passbook knows, with search and a filter. Click a row for its details |
+| Statements | Import a statement, undo an import, and see which months have gaps |
+| Sharing | Connect Claude, and let other devices read the ledger |
+| Health | Whether passbook works, and texts it did not recognise |
+
+The menu bar icon shows balances, this month's spending and the last five transactions. It gets an exclamation mark when something is wrong. passbook also sends one notification when it stops being able to read your texts.
+
+Settings (⌘,) has names for accounts, credit limits, cards that share a limit, and the privacy switches.
+
+### Import a statement
+
+1. Drop the PDF on the Statements page, or click **Choose file…**.
+2. Type its password, if it has one. passbook uses the password once and does not keep it.
+3. The first time, say which account the statement is for.
+4. Look at what would change. If a line could be more than one text, pick the right one.
+5. Click **Save**. You can undo it later.
+
+So far passbook reads savings account statements from QNB.
+
+### Connect Claude
+
+On the Sharing page, click **Connect** beside Claude Code. Sessions that are already open see passbook after you restart them.
+
+For another app that can start an MCP server, click **Copy setup** and paste the result into that app's MCP settings.
+
+What the assistant reads goes to the company that runs its model. See [Privacy](privacy.md).
+
+### Share with other devices
+
+Choose who can reach passbook on the Sharing page:
+
+- **My Tailscale devices.** Only devices signed in to Tailscale as you.
+- **Anyone with the token, at my own domain.** Uses Cloudflare and needs a domain there.
+- **Anyone with the token, through Tailscale.** Uses Tailscale Funnel.
+
+Then copy the address, and the token if there is one, into the other app. The [README](../README.md#use-it-from-other-apps-and-devices) says what each one needs. Other devices can only read, and never get the original texts.
+
+If somebody else may have seen the token, click **Replace…**. Apps with the old token stop working until you give them the new one.
+
+## Keep it private
+
+- **Hide amounts** covers every amount in the app and the menu bar.
+- **Lock with Touch ID or password** locks the app when it opens, when the Mac sleeps and when the screen locks. It covers the app's windows. The ledger file is not encrypted.
+- **Assistants can read original texts** decides whether an assistant on this Mac can see the wording of a message.
+
+The app contacts the internet itself only to check for updates, when you click the button or turn on the daily check. It asks GitHub for the newest version.
+
+## Fix a problem
+
+| What you see | What to do |
+|---|---|
+| passbook may not read Messages | Switch passbook off and on again in System Settings, Privacy & Security, Full Disk Access |
+| Messages is not set up on this Mac | Sign in to Messages and turn on Text Message Forwarding on your iPhone |
+| passbook has not checked for new texts lately | In System Settings, General, Login Items, allow passbook in the background. Then click **Check now** |
+| The last check failed | Click **Check now**. If it keeps failing, restart the Mac |
+| A text is missing | Check that Messages on this Mac has it. Then look on the Health page under texts passbook did not recognise. The bank may have new wording, and [a pack fix](writing-a-pack.md) is welcome |
+| A gap | Money moved and no text said why. Import that month's statement |
+
+## Remove it
+
+1. In Settings, General, click **Remove…** beside Background jobs. This also stops sharing.
+2. Quit passbook and move it to the Trash.
+
+Your ledger and settings stay. [Privacy](privacy.md#deleting-your-data) says how to delete them.
+
+## Build it
+
+You need Xcode 27 and [Bun](https://bun.sh).
+
+```sh
+bun install
+scripts/build-app.sh
+```
+
+This writes `dist/passbook.app`. macOS ties Full Disk Access to the app's signature, and by default each build gets a new one. To keep the permission, set `PASSBOOK_SIGN_IDENTITY` to the name of a code signing identity in your keychain.
+
+[Contributing](../CONTRIBUTING.md#the-mac-app) explains how to work on the app with made-up data.

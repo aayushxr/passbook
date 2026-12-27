@@ -11,16 +11,17 @@ leave the machine.
 
 ## 1. Scope
 
-This spec covers all three milestones. Section 17 holds milestone 2 and section 18 what is
-built of milestone 3: savings account statements from QNB. Credit card statements are next.
+Section 17 holds milestone 2 and section 18 what is built of milestone 3: savings account
+statements from QNB. Credit card statements are next. Section 19 holds milestone 4.
 
 | Milestone | Contents |
 |---|---|
 | 1 | Collector, bank packs for QNB and Commercial Bank, the ledger, the stdio MCP server, the CLI, setup under launchd |
 | 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
 | 3 | A statement importer that replaces gap rows with real ones and settles pending amounts |
+| 4 | A Mac app to set passbook up, look at the ledger, import statements and choose what is shared |
 
-Out of scope for all three: writing to a bank, scraping internet banking, storing bank
+Out of scope for all of them: writing to a bank, scraping internet banking, storing bank
 credentials, categories and notes.
 
 ## 2. Privacy rules
@@ -40,23 +41,25 @@ These hold everywhere in the code. A change that breaks one is a bug.
    `passbook serve` listens on 127.0.0.1 only and connects to nothing. Only `passbook
    expose`, which the user runs, lets another device in.
 5. Only `passbook unmatched --show` and `passbook mask` print text from unmatched
-   messages, and only to the terminal or a file the user names.
+   messages, and only to the terminal or a file the user names. The Mac app shows it in a
+   window, when the user asks for it, and stores it nowhere.
 6. Fixtures in the repository are masked. No real amount, balance, card number, phone
    number, reference, alias, merchant or person name is committed.
 7. The ledger keeps no statement file, password, IBAN, account number or card number, and
    not the text a statement prints about a line. Section 18.1 lists what it does keep.
-   Importing works only in a terminal on this Mac, never through MCP or HTTP.
+   Importing works only in a terminal or the app on this Mac, never through MCP or HTTP.
 8. The text of a message never leaves this Mac through `passbook serve`, whatever
    `include_message_text` says. Programs on this Mac still get it unless that is false.
 
 ## 3. Processes and files
 
-Three processes share one SQLite file.
+Four processes share one SQLite file.
 
 | Process | Started by | Reads | Writes | Needs Full Disk Access |
 |---|---|---|---|---|
 | `passbook collect` | launchd, when Messages writes | Messages database, config, packs | ledger | yes |
 | `passbook mcp` | the MCP client, over stdio | ledger, config | nothing | no |
+| `passbook app` | the Mac app, over stdio (section 19) | everything the others do | ledger, config, what `setup`, `import` and `expose` write | for unmatched messages |
 | `passbook serve` | launchd, once installed | ledger, config, `expose.json`, its Keychain item | nothing | no |
 
 `passbook import`, which the user runs, reads one statement file and writes the ledger too.
@@ -91,6 +94,8 @@ src/cli.ts                  argument parsing, one function call per subcommand
 src/types.ts                types shared across modules (section 5)
 src/paths.ts                resolves the paths in section 3
 src/config.ts               loads and validates config.toml
+src/config-edit.ts          changes one setting in it
+src/app/                    what the Mac app asks for, over stdio
 src/text.ts                 normalise(), shapeHash(), senderKey(), first-words grouping
 src/money.ts                decimal places of currencies, printed amounts to minor units
 src/time.ts                 timezone conversion and formatting, calendar dates
@@ -678,6 +683,10 @@ a Full Disk Access grant to the signature, so a stable identity keeps the grant 
 rebuilds. Without the variable the build is signed ad hoc and the grant is lost on each
 rebuild.
 
+When the binary is the one inside the Mac app, the agents also name the app in
+`AssociatedBundleIdentifiers`. macOS then treats the app and its collector as one, so a single
+Full Disk Access switch, named after the app, covers both.
+
 ## 16. Testing and done
 
 Unit tests cover the template compiler and each field type, the Messages reader against
@@ -883,3 +892,89 @@ can be anywhere from the day before it was posted to the end of that day.
 
 `passbook import undo <id>` deletes the statement and rebuilds, which gives back every row as it
 was.
+
+## 19. The Mac app
+
+The app is a window onto passbook. It contains the compiled binary and asks it for everything,
+so nothing about money, texts or statements is written twice.
+
+### 19.1 `passbook app`
+
+The app starts `passbook app` and keeps it running. Each line on stdin is a request,
+`{"id": 1, "method": "overview", "params": {}}`, and each line on stdout an answer with the same
+`id` and a `result` or an `error` with a `code` and a `message` the app shows as it is. Answers
+come in whatever order they finish. The command ends when stdin does. It listens on no port, and
+it is left out of `passbook help`.
+
+A password travels on stdin only. It is never an argument, which every program on the Mac could
+read, and an answer never repeats what a request held.
+
+Methods that change something run one after the other. The rest do not wait.
+
+### 19.2 Methods
+
+| Method | Does |
+|---|---|
+| `state` | whether there is a ledger, whether Messages can be read, which program the collector, the server, the `passbook` command and Claude Code run and whether it is the app's own, and what is shared |
+| `overview` | the facts of `get_status`, the accounts, this month's spending by merchant, that of the same days of the month before, the five newest rows, and the months with gaps that a statement would close |
+| `transactions`, `transaction` | as `list_transactions` and `get_transaction`. The text of the message is always there, because `include_message_text` is about assistants |
+| `unmatched` | the messages no template matched, by sender |
+| `collect` | one collector run |
+| `setup`, `uninstall` | as the commands. `setup` answers with the name of the run's error and does not open System Settings, which the app does itself |
+| `command.link` | makes `~/.local/bin/passbook` a link to the app's binary. It replaces an older passbook once the app's own collector is installed, and never another program |
+| `claude.connect` | registers the app's binary with Claude Code |
+| `statements`, `import.*` | section 19.4 |
+| `settings`, `settings.set` | section 19.3 |
+| `sharing.set` | as `passbook expose` with `tailscale`, `funnel`, `cloudflare` or `off` |
+| `token`, `token.new` | reads or replaces the token |
+
+### 19.3 Settings
+
+The app changes an account's `nickname`, `credit_limit` and `shares_limit_with`, a bank's
+`default_account`, and `include_message_text`. It edits that one line of `config.toml` and leaves
+the rest of the file, comments included. The edit is read back before it is saved: a file laid out
+in a way the editor does not follow, or a value the config does not accept, is refused and the file
+stays as it was. A collector run follows, so that the change shows at once.
+
+### 19.4 Importing
+
+`import.open` reads a file. It answers that the file is locked, or with what the file is and the
+accounts it could be for. The password is used once and not kept. `import.preview` takes the
+account and what the user picked for unclear lines, and gives what would change. `import.save`
+makes the same checks again and saves. The opened statement stays in memory between the calls and
+goes with `import.close`, the next file or the end of the command. `import.undo` takes a statement
+out.
+
+### 19.5 The interface
+
+`app/` is a Swift package for macOS 26. `PassbookKit` holds the client of 19.1 and the types it
+answers with, `PassbookUI` every window, and `Passbook` only starts it.
+
+- The app holds no rules about money. A figure on screen comes from an answer. The app only
+  formats it, and subtracts last month's spending from this month's.
+- It loads `state`, `overview` and `settings` when it opens, after each change and once a minute.
+- With no ledger it shows the setup, which waits for permission, runs `setup` and offers
+  `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
+  offers to take over.
+- With no window open it lives in the menu bar only. The menu bar itself never shows an amount.
+- It notifies once when a problem starts: no permission, no Messages, no collector, a failed run,
+  or no run for an hour while the Mac was awake. A notification holds no amount.
+- Hiding amounts also hides the text of a message. The lock is a cover for the windows and does
+  not encrypt anything.
+- A password is dropped from the interface as soon as it is sent.
+- The only request it makes itself is to GitHub for the newest release, on a click or once a day
+  if the user turned that on.
+- Text on screen goes through Swift's localisation, in English for now.
+
+`scripts/demo.ts` makes a home with invented texts and a `passbook` that answers the app without
+launchd, the network or other programs. The app's tests and work on the app use it. It refuses any
+path outside its own directory.
+
+### 19.6 The bundle
+
+`scripts/build-app.sh` writes `dist/passbook.app`. The program is at `Contents/Helpers/passbook`.
+macOS counts it as part of the app, both when the app starts it and when launchd does, because the
+agents name the app in `AssociatedBundleIdentifiers`. One Full Disk Access switch covers both.
+
+The program is signed first, with its entitlements (section 15), and the app around it after that,
+with the hardened runtime and none.

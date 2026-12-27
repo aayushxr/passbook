@@ -40,6 +40,19 @@ export interface SetupOptions {
   system: System;
   /** Receives each line of progress. */
   print: (line: string) => void;
+  /** False leaves System Settings closed when a permission is missing. Default true. */
+  openSettings?: boolean;
+}
+
+/** The agent ran and failed. `reason` is the error's name, as the ledger recorded it. */
+export class CollectorRunError extends Error {
+  override name = "CollectorRunError";
+  readonly reason: string | null;
+
+  constructor(reason: string | null, message: string) {
+    super(message);
+    this.reason = reason;
+  }
 }
 
 /**
@@ -47,7 +60,13 @@ export interface SetupOptions {
  * replaced, and an existing config or ledger is kept. Throws an error with a one-line
  * message when anything is wrong, including a run that failed.
  */
-export async function setup({ paths, binary, system, print }: SetupOptions): Promise<void> {
+export async function setup({
+  paths,
+  binary,
+  system,
+  print,
+  openSettings = true,
+}: SetupOptions): Promise<void> {
   requireMac(system, "setup");
   if (binary === null) {
     throw new Error(
@@ -87,7 +106,13 @@ export async function setup({ paths, binary, system, print }: SetupOptions): Pro
     await startAgent(system);
     print("Waiting for its first run");
     const run = await waitForRun(ledger, previousRun, paths, system);
-    if (!run.ok) await failForRun(run.error, binary, paths, system);
+    if (!run.ok) {
+      // When it does not open, the message still says where to go.
+      if (openSettings && run.error === "MessagesPermissionError") {
+        await system.open(FULL_DISK_ACCESS_PANE);
+      }
+      throw runError(run.error, binary, paths);
+    }
     print(`It can read Messages. New messages in that run: ${run.seen}`);
   } finally {
     ledger.close();
@@ -157,27 +182,23 @@ async function waitForRun(
   );
 }
 
-async function failForRun(
-  error: string | null,
-  binary: string,
-  paths: Paths,
-  system: System,
-): Promise<never> {
+function runError(error: string | null, binary: string, paths: Paths): CollectorRunError {
   if (error === "MessagesPermissionError") {
-    // When it does not open, the message still says where to go.
-    await system.open(FULL_DISK_ACCESS_PANE);
-    throw new Error(
+    return new CollectorRunError(
+      error,
       "the background collector may not read Messages. In System Settings, Privacy & Security, " +
         `Full Disk Access, add and turn on ${binary}, then run \`passbook setup\` again`,
     );
   }
   if (error === "MessagesNotFoundError") {
-    throw new Error(
+    return new CollectorRunError(
+      error,
       `there is no Messages database at ${paths.messagesDb}. Turn on Messages on this Mac, then ` +
         "run `passbook setup` again",
     );
   }
-  throw new Error(
+  return new CollectorRunError(
+    error,
     `the background collector failed with ${error ?? "an unnamed error"}. See ` +
       `${paths.collectLog}, then run \`passbook setup\` again`,
   );

@@ -78,7 +78,8 @@ export async function run(args: string[]): Promise<number> {
   const options = parseArgs(args);
   const paths = resolvePaths();
   // The labels of a pack that lists the sender are kept, so the fixtures stay usable.
-  const packs = await loadPacks({ localDir: loadConfig(paths.configDir).packsDir });
+  const { packs, skipped } = await loadPacks({ localDir: loadConfig(paths.configDir).packsDir });
+  for (const { error } of skipped) process.stderr.write(`passbook: skipped ${error}\n`);
   const summary = writeMaskedFixtures({ messagesDb: paths.messagesDb, ...options, packs });
 
   const lines = [

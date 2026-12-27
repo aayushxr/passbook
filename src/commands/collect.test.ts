@@ -37,6 +37,15 @@ test("prints counts, then that there is nothing new", async () => {
   }
 });
 
+test("names a pack it skipped and still succeeds", async () => {
+  createMessagesDb(home.paths.messagesDb, []);
+  home.writePack("dunebank", "id: dunebank\n");
+  const result = await passbookCollect();
+  expect(result.code).toBe(0);
+  expect(result.stdout).toMatch(/^\S+Z no new messages\n$/);
+  expect(result.stderr).toMatch(/^passbook: \S+Z skipped pack dunebank: name is missing\n$/);
+});
+
 test("exits non-zero with one line when it fails", async () => {
   const missing = await passbookCollect();
   expect(missing).toMatchObject({ stdout: "", code: 1 });

@@ -21,6 +21,10 @@ export function statusText(db: Database, timezone: string): string {
       "Packs",
       status.packs.map((pack) => `${pack.id} (${pack.templates} templates)`).join(", ") || "none",
     ],
+    ...status.skipped_packs.map(({ error }): [string, string] => [
+      "Skipped pack",
+      error.replace(/^pack /, ""),
+    ]),
     ["Timezone", status.timezone],
   ];
   const width = Math.max(...rows.map(([name]) => name.length)) + 2;

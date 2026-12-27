@@ -111,7 +111,7 @@ All six tools are read-only.
 | `get_transaction` | One transaction, including the original text message unless you turn that off |
 | `get_spending_summary` | Spending per currency, grouped by merchant, account, day, month or kind |
 | `get_balance_history` | The balances that texts reported for one account over time |
-| `get_status` | When the collector last ran, how many texts matched, and which packs are loaded |
+| `get_status` | When the collector last ran, how many texts matched, which packs are loaded and which were skipped |
 
 Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments and gap rows. Refunds are not subtracted.
 

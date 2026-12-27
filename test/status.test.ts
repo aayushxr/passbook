@@ -64,6 +64,15 @@ Timezone            Asia/Qatar
     );
   });
 
+  test("names each pack it skipped and why", async () => {
+    createMessagesDb(home.paths.messagesDb, []);
+    home.writePack("dunebank", "id: dunebank\n");
+    await collectAt("09:00:00");
+    expect((await passbook("status")).stdout).toContain(
+      "\nSkipped pack        dunebank: name is missing\n",
+    );
+  });
+
   test("shows a last run that failed, had nothing to do or did not finish", async () => {
     const lastRun = async () => (await passbook("status")).stdout.match(/^Last run +(.*)$/m)?.[1];
     await collectAt("09:00:00");

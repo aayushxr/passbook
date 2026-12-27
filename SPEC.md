@@ -5,7 +5,9 @@ ledger to an AI assistant over MCP. Qatar has no account aggregator, so the text
 only machine-readable record a customer gets in real time.
 
 Each person runs their own copy on their own Mac. There is no hosted service and no
-account. Nothing leaves the machine.
+account. passbook itself sends nothing anywhere. An MCP client that reads the ledger
+normally sends what it reads to its model provider, so connecting one is what lets data
+leave the machine.
 
 ## 1. Scope
 
@@ -53,6 +55,7 @@ Two processes share one SQLite file.
 |---|---|---|
 | `~/Library/Messages/chat.db` | Messages database, opened read-only | `PASSBOOK_MESSAGES_DB` |
 | `~/Library/Application Support/passbook/ledger.db` | the ledger | `PASSBOOK_DATA_DIR` (directory) |
+| `~/Library/Application Support/passbook/collect.lock` | empty file that keeps two runs from overlapping (section 9) | `PASSBOOK_DATA_DIR` (directory) |
 | `~/.config/passbook/config.toml` | settings | `PASSBOOK_CONFIG_DIR` (directory) |
 | `~/.config/passbook/packs/<id>/pack.yaml` | local packs, override built-in ones with the same id | `packs.dir` in config |
 | `~/Library/Logs/passbook/collect.log` | collector log | none |
@@ -73,7 +76,10 @@ src/cli.ts                  argument parsing, one function call per subcommand
 src/types.ts                types shared across modules (section 5)
 src/paths.ts                resolves the paths in section 3
 src/config.ts               loads and validates config.toml
-src/text.ts                 normalise(), shapeHash(), senderKey()
+src/text.ts                 normalise(), shapeHash(), senderKey(), first-words grouping
+src/money.ts                decimal places of currencies, printed amounts to minor units
+src/time.ts                 timezone conversion and formatting, calendar dates
+src/commands/               one file per subcommand: its arguments and its output
 src/packs/                  pack loader, template compiler, matcher, field parsers
 src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
@@ -81,7 +87,7 @@ src/derive/                 account resolution, balance chain, gaps, internal tr
 src/collect/                one collector run, end to end
 src/mcp/                    stdio server and tools
 src/mask/                   fixture masking
-src/setup/                  launchd agent, permission check, status and unmatched commands
+src/setup/                  launchd agent, permission check, text of status and unmatched
 scripts/build.sh            compile and sign
 test/                       cross-module tests; unit tests sit next to the code as *.test.ts
 ```
@@ -110,11 +116,14 @@ changes to it are called out in the pull request. The main shapes:
 - `MatchResult`: `matched` with `templateId` and `event`, or `ignored` with
   `templateId`, or `unmatched`, or `rejected` with a reason.
 - `Transaction`, `Account`, `Card`: the derived rows of section 8.
+- `PackSummary`, `SkippedPack`, `KnownPack`: what the ledger records about packs.
 
 ## 6. Bank packs
 
 A pack teaches passbook one bank. It is data, not code. A person who holds an account
-at a bank can write its pack without knowing TypeScript.
+at a bank can write its pack, and use it from the local packs directory, without knowing
+TypeScript. Adding a pack to the built-in ones also takes two lines in
+`src/packs/builtin.ts`: an import, and its name in the list.
 
 ### 6.1 Pack file
 
@@ -283,6 +292,8 @@ and from config, and the collector rebuilds the derived tables on every run.
 meta(key, value)
   schema_version, cursor_rowid, packs_hash, config_hash,
   packs           -- JSON list of { id, name, templates }, templates being a count
+  skipped_packs   -- JSON list of { dir, error }, local packs that did not load
+  known_packs     -- JSON list of { id, currency, labels, dir }, every pack that ever loaded
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -320,11 +331,12 @@ transactions(id, message_guid, bank, account_id, card_id,
 - `status` is `posted`, `pending`, `declined` or `inferred`. Only gap rows are
   `inferred`.
 - `shape_hash` is the first 16 hex characters of the SHA-256 of the normalised text with
-  every digit, of any script, replaced by `#`. It lets `passbook status` say how many distinct unknown
-  messages arrived without keeping any of them.
+  every digit, of any script, replaced by `#`. It lets `passbook status` say how many
+  distinct unknown messages arrived without keeping any of them.
 
 Migrations are numbered SQL steps applied in order inside a transaction. The collector
-runs them. The MCP server refuses to start on a ledger newer than it understands.
+runs them. The MCP server, `status` and `unmatched` refuse a ledger that is newer than they
+understand, or that the collector has yet to migrate.
 
 ### 8.2 Queries
 
@@ -338,18 +350,27 @@ the HTTP server, so no query logic lives in `src/mcp`.
 
 1. Open the ledger, apply migrations, insert a `runs` row.
 2. Load built-in packs and local packs, and the config. Compute `packs_hash` and
-   `config_hash`.
+   `config_hash`. A local pack that is wrong is skipped, and recorded with its directory and
+   its error. A built-in pack that is wrong fails the run.
 3. Read messages above `cursor_rowid` for every pack sender. Skip a message older than
    its bank's `since`.
 4. For each message, run the matcher and insert a `messages` row. A matched message
    keeps its text and parsed event. Any other outcome keeps neither.
 5. If `packs_hash` changed, parse everything again. Matched rows are parsed from their
    stored text. Every other row is read again from Messages by guid, where it still
-   exists. A row that now matches gains text and a parsed event, and a row that no
-   longer matches loses them.
+   exists. A row that now matches gains text and a parsed event. A matched row that is now
+   `ignored` or `rejected` loses them. One that is now `unmatched` loses them only if
+   Messages still has the message. If the message is gone from there, the row keeps its old
+   text, event and template, because nothing could bring the transaction back.
 6. Rebuild `accounts`, `cards` and `transactions` from the matched rows and the config
    (section 10), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
+
+While a local pack is skipped, step 5 leaves its stored rows as they are, whatever their
+outcome. The pack is recognised by the id its directory had when it last loaded, by the
+`id` in the file, or by the name of the directory. New messages from its senders wait until
+it loads again, unless another pack lists the sender. When a local pack that replaces a
+built-in one is skipped, the built-in one reads new messages in its place.
 
 Steps 4 to 7 commit in one transaction, so a crash leaves the ledger as it was before
 the run. The counts cover messages new to the ledger, not ones parsed again.
@@ -371,8 +392,8 @@ derived tables are left as they were.
 
 ## 10. Deriving transactions
 
-`src/derive` is a pure function from matched events, pack labels and config to accounts,
-cards and transactions. It does no I/O, which keeps it easy to test.
+`src/derive` is a pure function from matched events, pack labels and currencies, and config
+to accounts, cards and transactions. It does no I/O, which keeps it easy to test.
 
 Events are ordered by `received_at`, then `rowid`, except where section 10.2 swaps two.
 
@@ -533,7 +554,7 @@ and end exclusive.
 | `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
 | `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
-| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts |
+| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts, local packs skipped with their directory and error |
 
 `list_transactions` returns `posted`, `pending` and `inferred` rows by default. Declined
 rows appear only when `statuses` asks for them. `amount` cannot be combined with
@@ -548,7 +569,7 @@ without a text, not a transaction the bank reported.
 
 | Command | Does |
 |---|---|
-| `passbook collect [--rebuild]` | one collector run |
+| `passbook collect [--rebuild]` | one collector run. Prints its counts and each pack it skipped |
 | `passbook mcp` | the stdio MCP server |
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |

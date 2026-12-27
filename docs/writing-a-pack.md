@@ -226,7 +226,7 @@ The test also fails when:
 
 ## 5. Use the pack
 
-Copy the pack into your local packs directory, but only once it passes. A local pack that does not load stops the collector for every bank until you fix or remove it.
+Copy the pack into your local packs directory once it passes. passbook skips a local pack that does not load and carries on with the other banks. `passbook status` then names the pack and the problem. Messages it had already read are kept, and new ones are read once you correct the pack.
 
 ```sh
 mkdir -p ~/.config/passbook/packs

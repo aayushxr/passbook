@@ -2,6 +2,6 @@
 
 export { PackError } from "./errors.ts";
 export { testPack } from "./fixtures.ts";
-export { loadPacks } from "./load.ts";
+export { type LoadedPacks, loadPacks } from "./load.ts";
 export { matchMessage } from "./match.ts";
 export { parsePack } from "./parse.ts";

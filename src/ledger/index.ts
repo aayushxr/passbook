@@ -6,12 +6,14 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import type {
   DeriveOutput,
+  KnownPack,
   MatchedMessage,
   MessageRow,
   Outcome,
   PackSummary,
   ParsedEvent,
   RunSummary,
+  SkippedPack,
 } from "../types.ts";
 import { type MessageRecord, messageFromRecord } from "./rows.ts";
 import { MIGRATIONS, SCHEMA_VERSION } from "./schema.ts";
@@ -180,13 +182,26 @@ export function setMeta(db: Database, key: string, value: string): void {
   ).run(key, value);
 }
 
-/** The packs the last good collector run loaded. None when no run has recorded them. */
-export function recordedPacks(db: Database): PackSummary[] {
-  return JSON.parse(getMeta(db, "packs") ?? "[]") as PackSummary[];
+/** What the last good collector run found out about the packs. */
+export interface RecordedPacks {
+  /** The packs it used. */
+  loaded: PackSummary[];
+  /** The local packs it could not use. */
+  skipped: SkippedPack[];
+  /** Every pack a stored message may have been matched by, loaded or not. */
+  known: KnownPack[];
 }
 
-export function recordPacks(db: Database, packs: PackSummary[]): void {
-  setMeta(db, "packs", JSON.stringify(packs));
+/** Empty lists when no run has recorded any. */
+export function recordedPacks(db: Database): RecordedPacks {
+  const read = (key: string) => JSON.parse(getMeta(db, key) ?? "[]");
+  return { loaded: read("packs"), skipped: read("skipped_packs"), known: read("known_packs") };
+}
+
+export function recordPacks(db: Database, packs: RecordedPacks): void {
+  setMeta(db, "packs", JSON.stringify(packs.loaded));
+  setMeta(db, "skipped_packs", JSON.stringify(packs.skipped));
+  setMeta(db, "known_packs", JSON.stringify(packs.known));
 }
 
 // ---------------------------------------------------------------- runs

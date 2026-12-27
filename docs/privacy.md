@@ -37,7 +37,7 @@ For messages without text, the ledger still records the sender, the time, the ou
 
 One-time passcodes and PINs stay out of the ledger because they arrive in messages that are ignored or unmatched. This depends on the packs. A badly written pack could treat a passcode message as a transaction, and its text would then be stored. `passbook pack test` fails when a sample message that should be a transaction mentions a passcode or PIN, but it sees only the samples. Check for this in any pack you write or install.
 
-If a pack changes and a stored message no longer matches, passbook removes its text.
+If a pack changes and a stored message is now ignored or rejected, passbook removes its text. If no template fits the message any more, passbook removes the text only while Messages still has the message. Once you have deleted it from Messages, the ledger holds the only copy, so passbook keeps the text and the transaction.
 
 ## Files on disk
 

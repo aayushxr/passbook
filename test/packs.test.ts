@@ -33,7 +33,7 @@ test("every pack in packs/ is embedded through src/packs/builtin.ts, and no othe
 });
 
 test("a credit card payment that names no card puts no limit on the only account", async () => {
-  const [pack] = (await loadPacks({})).filter(({ id }) => id === "cbq");
+  const [pack] = (await loadPacks({})).packs.filter(({ id }) => id === "cbq");
   if (!pack) throw new Error("the Commercial Bank pack did not load");
   const texts = [
     "CUR1 debited with QAR 100.00 for Cheque Paid at 10:00, 01-Mar-25.CUR1 Balance: QAR 900.00.\nEnquiries 44490000.",
@@ -64,6 +64,6 @@ test("a credit card payment that names no card puts no limit on the only account
 });
 
 test("the built-in packs load together", async () => {
-  const loaded = await loadPacks({});
+  const { packs: loaded } = await loadPacks({});
   expect(loaded).toHaveLength(packs.length);
 });

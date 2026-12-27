@@ -1,6 +1,7 @@
 // Turns query results into what a tool returns: snake_case names, every amount in both
 // major and minor units with its currency, and times in the config's timezone (SPEC 12).
 
+import type { RecordedPacks } from "../ledger/index.ts";
 import {
   type AccountSummary,
   type BalanceHistory,
@@ -11,7 +12,7 @@ import {
   type TransactionPage,
 } from "../ledger/queries.ts";
 import { localTime, localTimeOrNull } from "../time.ts";
-import type { PackSummary, Transaction } from "../types.ts";
+import type { Transaction } from "../types.ts";
 import { toMajor, toMajorOrNull } from "./money.ts";
 
 export function presentAccount(account: AccountSummary, timezone: string) {
@@ -135,11 +136,7 @@ export function presentBalanceHistory(history: BalanceHistory, timezone: string)
   };
 }
 
-export function presentStatus(
-  status: LedgerStatus,
-  packs: readonly PackSummary[],
-  timezone: string,
-) {
+export function presentStatus(status: LedgerStatus, packs: RecordedPacks, timezone: string) {
   const run = status.lastRun;
   return {
     timezone,
@@ -162,6 +159,11 @@ export function presentStatus(
     transactions: status.transactions,
     transactions_without_account: status.transactionsWithoutAccount,
     gaps: status.gaps,
-    packs: packs.map((pack) => ({ id: pack.id, name: pack.name, templates: pack.templates })),
+    packs: packs.loaded.map((pack) => ({
+      id: pack.id,
+      name: pack.name,
+      templates: pack.templates,
+    })),
+    skipped_packs: packs.skipped.map(({ dir, error }) => ({ dir, error })),
   };
 }

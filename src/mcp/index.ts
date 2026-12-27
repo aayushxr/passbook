@@ -197,7 +197,9 @@ const getStatusDescription = (timezone: string): string =>
       "have), `accounts`, `transactions` (every row, gap rows included), " +
       "`transactions_without_account`, `gaps` (rows that stand for money that moved without " +
       "a text), `packs` (the bank packs loaded, each with `id`, `name` and `templates`, its " +
-      "template count) and `timezone`.",
+      "template count), `skipped_packs` (bank packs the user added that could not be used, " +
+      "each with `dir`, its directory, and `error`, what is wrong with it: messages from that " +
+      "bank may be missing until it is corrected) and `timezone`.",
     timeRule(timezone),
   ].join("\n\n");
 

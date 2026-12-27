@@ -713,6 +713,7 @@ describe("get_status", () => {
       transactions_without_account: 1,
       gaps: 1,
       packs: [],
+      skipped_packs: [],
     });
   });
 
@@ -721,11 +722,13 @@ describe("get_status", () => {
       { id: "qnb", name: "Qatar National Bank", templates: 14 },
       { id: "cbq", name: "Commercial Bank", templates: 9 },
     ];
-    recordPacks(ledger.db, packs);
+    const skipped = [{ dir: "dunebank", error: "pack dunebank: name is missing" }];
+    recordPacks(ledger.db, { loaded: packs, skipped, known: [] });
     try {
-      expect((await session.call("get_status")).data.packs).toEqual(packs);
+      const { data } = await session.call("get_status");
+      expect(data).toMatchObject({ packs, skipped_packs: skipped });
     } finally {
-      recordPacks(ledger.db, []);
+      recordPacks(ledger.db, { loaded: [], skipped: [], known: [] });
     }
   });
 

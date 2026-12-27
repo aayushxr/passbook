@@ -155,7 +155,7 @@ function parseTemplate(entry: unknown, fail: Fail): PackTemplate {
 }
 
 /**
- * Reads a pack file. `sourceName` is how errors name the pack, usually its path.
+ * Reads a pack file. `sourceName` is how errors name the pack, its path or its directory.
  * Throws `PackError` with a message that names the pack, the template and the problem.
  */
 export function parsePack(yamlText: string, sourceName: string): Pack {

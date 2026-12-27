@@ -93,6 +93,14 @@ export interface PackSummary {
   templates: number;
 }
 
+/** A local pack that could not be used, as the ledger records it and `get_status` reports it. */
+export interface SkippedPack {
+  /** Its directory under the packs directory, which is all that is certain about it. */
+  dir: string;
+  /** One line that names the pack and what is wrong with it. */
+  error: string;
+}
+
 /**
  * The named values a template captured, in the vocabulary of SPEC 6.3.
  * Money is in minor units. This is what a fixture's `expect.fields` is compared with.
@@ -247,6 +255,12 @@ export interface MatchedMessage {
 
 /** What the derivation needs to know about a pack. */
 export type PackFacts = Pick<Pack, "id" | "currency" | "labels">;
+
+/** `PackFacts` kept in the ledger, for messages whose pack does not load or is gone. */
+export interface KnownPack extends PackFacts {
+  /** The local pack's directory. Null for a built-in pack. */
+  dir: string | null;
+}
 
 export interface DeriveInput {
   messages: MatchedMessage[];

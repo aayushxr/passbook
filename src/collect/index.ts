@@ -12,6 +12,7 @@ import {
   listMessages,
   migrate,
   openLedger,
+  recordedPacks,
   recordPacks,
   replaceDerived,
   setMeta,
@@ -19,19 +20,21 @@ import {
   upsertMessages,
 } from "../ledger/index.ts";
 import { type MessagesDb, openMessages, readByGuids, readMessages } from "../messages/index.ts";
-import { loadPacks, matchMessage } from "../packs/index.ts";
+import { type LoadedPacks, loadPacks, matchMessage } from "../packs/index.ts";
 import type { Paths } from "../paths.ts";
 import { sha256, shapeHash } from "../text.ts";
 import { startOfDayUtc } from "../time.ts";
 import type {
   Config,
   IncomingMessage,
+  KnownPack,
   MatchResult,
   MessageRow,
   Pack,
   PackSummary,
   RunCounts,
   RunSummary,
+  SkippedPack,
 } from "../types.ts";
 import { takeLock } from "./lock.ts";
 import { describeProblem, errorName } from "./problem.ts";
@@ -49,6 +52,8 @@ export interface CollectResult extends RunSummary {
   skipped: boolean;
   /** Stored messages that parsing again changed. */
   reparsed: number;
+  /** Local packs this run could not use. Their stored messages were left as they were. */
+  skippedPacks: SkippedPack[];
   /** When `ok` is false, one line that says what to do. It is safe to log. */
   problem: string | null;
 }
@@ -61,7 +66,7 @@ export interface CollectResult extends RunSummary {
 export async function collect(opts: CollectOptions): Promise<CollectResult> {
   const now = opts.now ?? (() => new Date());
   const startedAt = now().toISOString();
-  const outcome = { ...noCounts(), startedAt, skipped: false, reparsed: 0 };
+  const outcome = { ...noCounts(), startedAt, skipped: false, reparsed: 0, skippedPacks: [] };
 
   const release = takeLock(join(opts.paths.dataDir, "collect.lock"));
   if (release === null) {
@@ -102,9 +107,17 @@ async function run(
   now: () => Date,
 ): Promise<CollectResult> {
   const config = loadConfig(opts.paths.configDir);
-  const packs = await loadPacks({ localDir: config.packsDir });
-  // In load order, because the first pack to match a message wins.
-  const packsHash = sha256(packs.map((pack) => `${pack.id} ${pack.hash}\n`).join(""));
+  const loaded = await loadPacks({ localDir: config.packsDir });
+  const { packs } = loaded;
+  const skippedPacks = loaded.skipped.map(({ dir, error }) => ({ dir, error }));
+  const recorded = recordedPacks(db);
+  const held = heldPackIds(loaded, recorded.known);
+  const known = knownPacks(loaded, recorded.known, held);
+  // In load order, because the first pack to match a message wins. The held ids count too:
+  // when one is no longer held, its messages have to be parsed again.
+  const packsHash = sha256(
+    [...packs.map((pack) => `${pack.id} ${pack.hash}\n`), ...[...held].sort()].join(""),
+  );
   const reparse = opts.rebuild === true || getMeta(db, "packs_hash") !== packsHash;
   // A new sender or an earlier `since` lets in messages the cursor has already passed.
   const rescan = reparse || getMeta(db, "config_hash") !== config.hash;
@@ -118,15 +131,16 @@ async function run(
     const senderKeys = [...new Set(packs.flatMap((pack) => pack.senders))];
     incoming = readMessages(messagesDb, { senderKeys, afterRowId: cursor });
     stored = reparse || incoming.length > 0 ? listMessages(db) : [];
-    changed = reparse ? parseAgain(messagesDb, stored, packs) : [];
+    const mayChange = stored.filter((row) => !held.has(row.packId ?? ""));
+    changed = reparse ? parseAgain(messagesDb, mayChange, packs) : [];
   } finally {
     messagesDb.close();
   }
 
-  const known = new Set(stored.map((row) => row.guid));
+  const storedGuids = new Set(stored.map((row) => row.guid));
   const isIncluded = sinceFilter(config);
   const added = incoming
-    .filter((message) => !known.has(message.guid))
+    .filter((message) => !storedGuids.has(message.guid))
     .map((message) =>
       toRow(message, message.text, matchMessage(packs, message.sender, message.text)),
     )
@@ -139,11 +153,11 @@ async function run(
     .transaction((): CollectResult => {
       upsertMessages(db, [...changed, ...added]);
       const messages = listMatched(db).filter(isIncluded);
-      replaceDerived(db, derive({ messages, packs, config }));
+      replaceDerived(db, derive({ messages, packs: known, config }));
       setMeta(db, "cursor_rowid", String(lastRowId));
       setMeta(db, "packs_hash", packsHash);
       setMeta(db, "config_hash", config.hash);
-      recordPacks(db, packs.map(summarisePack));
+      recordPacks(db, { loaded: packs.map(summarisePack), skipped: skippedPacks, known });
       const summary: CollectResult = {
         ...countOutcomes(added),
         ok: true,
@@ -153,6 +167,7 @@ async function run(
         finishedAt: now().toISOString(),
         skipped: false,
         reparsed: changed.length,
+        skippedPacks,
       };
       finishRun(db, runId, summary);
       return summary;
@@ -166,19 +181,68 @@ async function run(
 }
 
 /**
- * Matches every stored message again and returns the rows that came out different. A
+ * The ids of the local packs that could not be used, whose stored messages stay as they
+ * are. The ledger knows the id a directory had when it last loaded. The file may still give
+ * one, and failing both, a pack's directory is usually named after it.
+ */
+function heldPackIds({ skipped, localDirs }: LoadedPacks, known: KnownPack[]): Set<string> {
+  const held = new Set<string>();
+  for (const { dir, id } of skipped) {
+    const ids = known.filter((pack) => pack.dir === dir).map((pack) => pack.id);
+    if (id !== null) ids.push(id);
+    for (const each of ids.length > 0 ? ids : [dir]) if (!localDirs.has(each)) held.add(each);
+  }
+  return held;
+}
+
+/**
+ * What the ledger knew about each pack, brought up to date by the ones that loaded. A pack
+ * that is gone stays, since a stored message may still be from it. So do the labels of a
+ * held one, whose place a built-in pack with the same id may have taken.
+ */
+function knownPacks(loaded: LoadedPacks, before: KnownPack[], held: Set<string>): KnownPack[] {
+  const known = new Map(before.map((pack) => [pack.id, pack]));
+  for (const { id, currency, labels } of loaded.packs) {
+    const old = held.has(id) ? known.get(id) : undefined;
+    const dir = loaded.localDirs.get(id) ?? null;
+    const added = labels.filter(({ prefix }) => !old?.labels.some((l) => l.prefix === prefix));
+    known.set(
+      id,
+      old ? { ...old, labels: [...old.labels, ...added] } : { id, currency, labels, dir },
+    );
+  }
+  return [...known.values()];
+}
+
+/**
+ * Matches the stored messages again and returns the rows that came out different. A
  * matched row is parsed from its stored text, so it survives being deleted from Messages.
  * Any other row kept no text, so it is read from Messages, and stays as it is when gone.
+ *
+ * A matched row that no template fits any more loses its text only while Messages still
+ * has it. Without that copy the transaction could never be read again.
  */
 function parseAgain(messagesDb: MessagesDb, stored: MessageRow[], packs: Pack[]): MessageRow[] {
-  const withoutText = stored.filter((row) => row.rawText === null).map((row) => row.guid);
-  const found = new Map(readByGuids(messagesDb, withoutText).map((m) => [m.guid, m]));
-  return stored.flatMap((row) => {
+  const readable = (rows: MessageRow[]): Map<string, IncomingMessage> => {
+    const found = readByGuids(
+      messagesDb,
+      rows.map((row) => row.guid),
+    );
+    return new Map(found.map((message) => [message.guid, message]));
+  };
+  const found = readable(stored.filter((row) => row.rawText === null));
+  const changed = stored.flatMap((row) => {
     const text = row.rawText ?? found.get(row.guid)?.text;
     if (text === undefined) return [];
     const next = toRow(row, text, matchMessage(packs, row.sender, text));
-    return Bun.deepEquals(next, row) ? [] : [next];
+    return Bun.deepEquals(next, row) ? [] : [{ row, next }];
   });
+  const isLosing = ({ row, next }: (typeof changed)[number]) =>
+    row.outcome === "matched" && next.outcome === "unmatched";
+  const losing = readable(changed.filter(isLosing).map(({ row }) => row));
+  return changed
+    .filter((change) => !isLosing(change) || losing.get(change.row.guid)?.text)
+    .map(({ next }) => next);
 }
 
 function toRow(

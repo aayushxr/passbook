@@ -2,7 +2,7 @@
 // database built for the test. Every message here is invented.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { labelsForSender, writeMaskedFixtures } from "../src/commands/mask.ts";
@@ -156,6 +156,16 @@ test("--min-count and --samples change what is written", () => {
   expect(fixtures[1]?.text).not.toContain("105533");
   expect(result.stdout).toContain("Wrote 2 fixtures");
   expect(result.stdout).toContain("Skipped 1 group with fewer than 2 messages.");
+});
+
+test("skips a local pack that does not load, and says so", () => {
+  const packDir = join(dir, "config", "packs", "dunebank");
+  mkdirSync(packDir, { recursive: true });
+  writeFileSync(join(packDir, "pack.yaml"), "id: dunebank\n");
+  const result = passbook(["mask", "--sender", "testbank", "--out", outFile()]);
+  rmSync(packDir, { recursive: true });
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("passbook: skipped pack dunebank: name is missing\n");
 });
 
 test("fails with one line when an argument is missing or wrong", () => {

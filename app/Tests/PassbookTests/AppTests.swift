@@ -1,0 +1,135 @@
+import Foundation
+import PassbookKit
+import Testing
+
+@testable import PassbookUI
+
+@MainActor struct AppTests {
+    @Test func loadsWhatIsThere() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        #expect(model.loadError == nil)
+        #expect(model.phase == .ready)
+        #expect(model.problem == nil)
+        #expect(model.accountName("qnb:SAVPLUS1") == "Everyday savings")
+        let overview = try #require(model.overview)
+        #expect(AccountGroup.groups(of: overview.accounts).map(\.id) == ["qnb:SAVPLUS1", "qnb:VISA1"])
+    }
+
+    @Test func aMacWithoutALedgerGetsTheSetup() async throws {
+        let demo = try Demo()
+        try FileManager.default.removeItem(at: demo.dir.appending(path: "data"))
+        #expect(try await demo.model().phase == .setup)
+    }
+
+    @Test func saysWhatIsWrong() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        var told: [Problem] = []
+        model.notify = { told.append($0) }
+        try FileManager.default.removeItem(at: demo.dir.appending(path: "chat.db"))
+        await model.refresh()
+        await model.refresh()
+        #expect(model.problem == .noMessages)
+        // Once, until it is over.
+        #expect(told == [.noMessages])
+    }
+
+    @Test func everyFilterIsOneThatPassbookKnows() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        for show in [TransactionFilter.Show.all, .spending, .moneyIn, .gaps, .declined] {
+            let filter = TransactionFilter(show: show, accountId: show == .declined ? nil : "qnb:SAVPLUS1")
+            let page: TransactionPage = try await model.client.call("transactions", filter.params)
+            #expect(!page.transactions.isEmpty, "\(show)")
+        }
+    }
+
+    @Test func changesASetting() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        await model.change("nickname", ["account_id": "qnb:VISA1", "value": "Travel card"])
+        #expect(model.alert == nil)
+        #expect(model.accountName("qnb:VISA1") == "Travel card")
+        await model.change("nickname", ["account_id": "qnb:VISA1", "value": nil])
+        #expect(model.accountName("qnb:VISA1") == "VISA1")
+        await model.change("credit_limit", ["account_id": "qnb:VISA1", "value": .number(-5)])
+        #expect(model.alert != nil)
+    }
+
+    @Test func importsAStatementAndTakesItOut() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        let gaps = try #require(model.overview?.status.gaps)
+        let importer = model.importer
+
+        await importer.open(demo.statement)
+        guard case .locked(wrongPassword: false) = importer.step else { Issue.record("\(importer.step)"); return }
+        await importer.open(demo.statement, password: "wrong")
+        guard case .locked(wrongPassword: true) = importer.step else { Issue.record("\(importer.step)"); return }
+        await importer.open(demo.statement, password: "demo")
+        guard case .account(let details) = importer.step else { Issue.record("\(importer.step)"); return }
+        await importer.choose("qnb:SAVPLUS1", for: details)
+        guard case .preview(_, let preview) = importer.step else { Issue.record("\(importer.step)"); return }
+        let choice = try #require(preview.choices.first)
+
+        await importer.pick(choice.options[0].id, line: choice.position, in: details)
+        #expect(importer.error == nil)
+        guard case .preview(_, let decided) = importer.step else { Issue.record("\(importer.step)"); return }
+        #expect(decided.undecided == preview.undecided - 1)
+
+        await importer.save(details)
+        #expect(importer.error == nil)
+        #expect(!importer.isActive)
+        #expect(try #require(model.overview?.status.gaps) < gaps)
+
+        let list: StatementList = try await model.client.call("statements")
+        await importer.undo(try #require(list.statements.first).id)
+        #expect(model.overview?.status.gaps == gaps)
+    }
+
+    @Test func aFileThatIsNoStatementSaysSo() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        await model.importer.open(demo.dir.appending(path: "chat.db"))
+        #expect(model.importer.error != nil)
+        #expect(!model.importer.isActive)
+    }
+
+    @Test func hidesAmounts() async throws {
+        let model = try await Demo().model()
+        #expect(model.money(-12.5, "QAR").contains("12.50"))
+        model.hideAmounts = true
+        #expect(!model.money(-12.5, "QAR").contains("12"))
+    }
+
+    @Test func months() {
+        #expect(previousMonth("2026-01-09") == "2025-12")
+        #expect(previousMonth("2026-12-09") == "2026-11")
+        #expect(day("2026-12-09") == Date(timeIntervalSince1970: 1_796_774_400))
+    }
+}
+
+struct ClientTests {
+    @Test func startsTheProgramAgainAfterItEnds() async throws {
+        let demo = try Demo()
+        let _: Installed = try await demo.client.call("state")
+        let kill = Process()
+        kill.executableURL = URL(filePath: "/usr/bin/pkill")
+        kill.arguments = ["-f", "answer \(demo.dir.path)"]
+        try kill.run()
+        kill.waitUntilExit()
+        try await Task.sleep(for: .milliseconds(300))
+        let _: Installed = try await demo.client.call("state")
+    }
+
+    @Test func passesOnWhatPassbookRefuses() async throws {
+        let demo = try Demo()
+        await #expect(throws: PassbookError.self) { try await demo.client.run("no.such.method") }
+    }
+
+    @Test func aMissingProgramIsAnError() async throws {
+        let client = PassbookClient(binary: URL(filePath: "/nowhere/passbook"))
+        await #expect(throws: (any Error).self) { try await client.run("state") }
+    }
+}

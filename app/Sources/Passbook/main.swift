@@ -1,0 +1,3 @@
+import PassbookUI
+
+PassbookApp.main()

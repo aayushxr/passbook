@@ -1,0 +1,73 @@
+import AppKit
+import PassbookKit
+import SwiftUI
+import Testing
+
+@testable import PassbookUI
+
+/// Draws every screen, light and dark, into the directory PASSBOOK_PICTURES names.
+@MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["PASSBOOK_PICTURES"] != nil), .serialized)
+struct Pictures {
+    @Test func draw() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        for page in Page.allCases {
+            model.page = page
+            try await shoot(page.rawValue, MainWindow(), model)
+        }
+        model.page = .statements
+        await model.importer.open(demo.statement)
+        try await shoot("import-1-password", MainWindow(), model)
+        await model.importer.open(demo.statement, password: "demo")
+        try await shoot("import-2-account", MainWindow(), model)
+        guard case .account(let details) = model.importer.step else { Issue.record("no account step"); return }
+        await model.importer.choose("qnb:SAVPLUS1", for: details)
+        try await shoot("import-3-preview", MainWindow(), model, height: 1000)
+        await model.importer.save(details)
+        try await shoot("statements-after", MainWindow(), model)
+        try await shoot("menu", MenuPanel(), model, width: 340, height: 0)
+        // Without a permission the setup waits here.
+        try FileManager.default.moveItem(
+            at: demo.dir.appending(path: "chat.db"), to: demo.dir.appending(path: "away.db"))
+        await model.refresh()
+        try await shoot("setup-messages", SetupView(), model, width: 760, height: 560)
+        try "".write(to: demo.dir.appending(path: "chat.db"), atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0], ofItemAtPath: demo.dir.appending(path: "chat.db").path)
+        await model.refresh()
+        try await shoot("health-problem", HealthPage(), model)
+        try await shoot("setup-permission", SetupView(), model, width: 760, height: 560)
+        try await shoot("setup-done", SetupView(step: .done), model, width: 760, height: 560)
+        try await shoot("settings-general", GeneralSettings(), model, width: 540, height: 460)
+        try await shoot("settings-accounts", AccountSettings(), model, width: 540, height: 460)
+        try await shoot("settings-privacy", PrivacySettings(), model, width: 540, height: 460)
+        try await shoot("settings-updates", UpdateSettings(), model, width: 540, height: 460)
+        model.hideAmounts = true
+        model.page = .overview
+        try await shoot("overview-hidden", MainWindow(), model)
+    }
+
+    private func shoot(
+        _ name: String, _ view: some View, _ model: AppModel, width: CGFloat = 980, height: CGFloat = 700
+    ) async throws {
+        let dir = URL(filePath: ProcessInfo.processInfo.environment["PASSBOOK_PICTURES"] ?? "")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for dark in [false, true] {
+            let host = NSHostingController(rootView: view.environment(model))
+            let window = NSWindow(contentViewController: host)
+            window.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            let size = height == 0 ? host.view.fittingSize : NSSize(width: width, height: height)
+            window.setContentSize(size)
+            window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
+            window.orderFrontRegardless()
+            try await Task.sleep(for: .milliseconds(700))
+            let frame = try #require(window.contentView?.superview)
+            let picture = try #require(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+            frame.cacheDisplay(in: frame.bounds, to: picture)
+            try picture.representation(using: .png, properties: [:])?
+                .write(to: dir.appending(path: "\(name)\(dark ? "-dark" : "").png"))
+            window.orderOut(nil)
+        }
+    }
+}

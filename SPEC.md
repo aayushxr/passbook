@@ -5,7 +5,9 @@ ledger to an AI assistant over MCP. Qatar has no account aggregator, so the text
 only machine-readable record a customer gets in real time.
 
 Each person runs their own copy on their own Mac. There is no hosted service and no
-account. Nothing leaves the machine.
+account. passbook itself sends nothing anywhere. An MCP client that reads the ledger
+normally sends what it reads to its model provider, so connecting one is what lets data
+leave the machine.
 
 ## 1. Scope
 
@@ -29,7 +31,8 @@ These hold everywhere in the code. A change that breaks one is a bug.
    An ignored, unmatched or rejected message leaves a row with no text.
 2. No passcode, PIN or one-time password is ever written to the ledger, a log or stdout
    by the collector. Rule 1 does most of this work. Templates must also never capture
-   one into a field.
+   one into a field, and a message that carries one must never match a transaction
+   template. `passbook pack test` checks this on the fixtures.
 3. Log lines never contain message text, amounts, merchants or balances. They contain
    counts, ids, template ids and error names.
 4. The collector makes no network connection. The MCP server reads the ledger and
@@ -52,6 +55,7 @@ Two processes share one SQLite file.
 |---|---|---|
 | `~/Library/Messages/chat.db` | Messages database, opened read-only | `PASSBOOK_MESSAGES_DB` |
 | `~/Library/Application Support/passbook/ledger.db` | the ledger | `PASSBOOK_DATA_DIR` (directory) |
+| `~/Library/Application Support/passbook/collect.lock` | empty file that keeps two runs from overlapping (section 9) | `PASSBOOK_DATA_DIR` (directory) |
 | `~/.config/passbook/config.toml` | settings | `PASSBOOK_CONFIG_DIR` (directory) |
 | `~/.config/passbook/packs/<id>/pack.yaml` | local packs, override built-in ones with the same id | `packs.dir` in config |
 | `~/Library/Logs/passbook/collect.log` | collector log | none |
@@ -72,7 +76,10 @@ src/cli.ts                  argument parsing, one function call per subcommand
 src/types.ts                types shared across modules (section 5)
 src/paths.ts                resolves the paths in section 3
 src/config.ts               loads and validates config.toml
-src/text.ts                 normalise(), shapeHash(), senderKey()
+src/text.ts                 normalise(), shapeHash(), senderKey(), first-words grouping
+src/money.ts                decimal places of currencies, printed amounts to minor units
+src/time.ts                 timezone conversion and formatting, calendar dates
+src/commands/               one file per subcommand: its arguments and its output
 src/packs/                  pack loader, template compiler, matcher, field parsers
 src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
@@ -80,7 +87,7 @@ src/derive/                 account resolution, balance chain, gaps, internal tr
 src/collect/                one collector run, end to end
 src/mcp/                    stdio server and tools
 src/mask/                   fixture masking
-src/setup/                  launchd agent, permission check, status and unmatched commands
+src/setup/                  launchd agent, permission check, text of status and unmatched
 scripts/build.sh            compile and sign
 test/                       cross-module tests; unit tests sit next to the code as *.test.ts
 ```
@@ -109,11 +116,14 @@ changes to it are called out in the pull request. The main shapes:
 - `MatchResult`: `matched` with `templateId` and `event`, or `ignored` with
   `templateId`, or `unmatched`, or `rejected` with a reason.
 - `Transaction`, `Account`, `Card`: the derived rows of section 8.
+- `PackSummary`, `SkippedPack`, `KnownPack`: what the ledger records about packs.
 
 ## 6. Bank packs
 
 A pack teaches passbook one bank. It is data, not code. A person who holds an account
-at a bank can write its pack without knowing TypeScript.
+at a bank can write its pack, and use it from the local packs directory, without knowing
+TypeScript. Adding a pack to the built-in ones also takes two lines in
+`src/packs/builtin.ts`: an import, and its name in the list.
 
 ### 6.1 Pack file
 
@@ -166,6 +176,10 @@ Optional keys:
   `cash_withdrawal`, `transfer_out`, `debit` and `fee` are debits. `transfer_in`,
   `salary`, `credit`, `refund` and `card_payment` are credits.
 - `set`: constant fields to add, for example `{ approximate: true }`.
+- `card_kind`: `debit_card` or `credit_card`, for a template that captures a card by its
+  last four digits from a text that says which it is. A printed available limit says credit
+  card. Leave it out when the text does not say. A label needs none, because its prefix
+  says it.
 
 Matching:
 
@@ -182,21 +196,27 @@ Matching:
    merchant names such as `APPLE.COM/BILL` are legitimate.
 
 Placeholders have the form `{name:type}`. A trailing `?` on the type makes the
-placeholder optional. `{{` is a literal brace.
+placeholder optional. `{{` is a literal `{` and `}}` is a literal `}`.
 
 | Type | Matches | Value |
 |---|---|---|
-| `money` | `1,234.50`, `7724`, `.1` | minor units |
+| `money` | `1,234.50`, `7724`, `.1`, `-828.17` | minor units, negative when the bank prints a minus |
 | `currency` | three capital letters | the code |
 | `label` | one of the pack's label prefixes plus digits | the label |
 | `last4` | four digits | the digits |
 | `digits` | one or more digits | discarded unless named |
 | `word` | a run without whitespace | the text |
 | `text` | anything, as little as possible | trimmed text |
-| `date(FORMAT)` | a date or date and time; tokens `DD MM YYYY YY HH mm ss` | ISO date or UTC time, read in the pack's timezone |
+| `date(FORMAT)` | a date or date and time; tokens `DD MM MMM YYYY YY HH hh mm ss A`, where `MMM` is a month name such as `Jul`, `hh` a 12-hour hour and `A` is `AM` or `PM` | ISO date or UTC time, read in the pack's timezone |
 | `lit(TEXT)` | the literal TEXT | `true` when present |
 
-An amount with more decimal places than the currency allows does not match.
+An amount with more decimal places than the currency allows does not match. Decimal
+places come from a built-in ISO 4217 table. A `text` value is taken from the normalised
+message, so runs of spaces inside it are single spaces.
+
+Each field takes only the types that fit it: `amount` and `balance` take `money`, `card`
+takes `label` or `last4`, `value_date` takes a date without a time and `occurred_at` a
+date with a time. Any other pairing is a pack error.
 
 A `regex` template uses named groups with the same field names, plus a `types` map
 where a field needs a non-default type.
@@ -207,8 +227,8 @@ where a field needs a non-default type.
 |---|---|
 | `account` | deposit account label |
 | `card` | card label, or the last four digits when the bank prints those |
-| `amount`, `currency` | the transaction amount. `currency` defaults to the pack's |
-| `balance`, `balance_currency` | balance after the transaction. Available balance for a deposit account, available credit for a credit card |
+| `amount`, `currency` | the transaction amount. Without a `currency`, the amount is in the account's |
+| `balance`, `balance_currency` | balance after the transaction. Available balance for a deposit account, available credit for a credit card. Discard an available limit in a text that names no card or account |
 | `merchant` | where a card was used |
 | `counterparty` | the other side of a transfer: an alias, a name or an account |
 | `value_date`, `occurred_at` | dates the bank printed |
@@ -227,15 +247,20 @@ field.
 ```json
 { "outcome": "matched", "template": "debit-card-purchase",
   "fields": { "card": "MDEBIT2", "amount": 772400, "currency": "QAR",
-              "merchant": "NOOR MINI MART", "balance": 7400 } }
+              "merchant": "NOOR MINI MART", "balance": 7400,
+              "balance_currency": "QAR" } }
 { "outcome": "ignored", "template": "login-notice" }
 { "outcome": "unmatched" }
+{ "outcome": "rejected" }
 ```
 
-`fields` lists every field the template yields. `passbook pack test <dir>` loads the
-pack, runs every fixture and prints one line per failure. It exits non-zero on any
-failure, on a fixture that matches two templates, and on a template no fixture
-exercises. `bun test` runs it for every pack in `packs/`.
+`fields` lists every field the template yields and no others, by the names of section
+6.3, with money in minor units. A message with a link expects `rejected`. A fixture with
+no `expect` yet fails the pack test. So does one that expects `matched` and holds the
+wording of a passcode or PIN, in English or Arabic, because the ledger would store its
+text. `passbook pack test <dir>` loads the pack, runs every fixture and prints one line
+per failure. It exits non-zero on any failure, on a fixture that matches two templates,
+and on a template no fixture exercises. `bun test` runs it for every pack in `packs/`.
 
 Every transactional message in a pack's fixtures must expect `matched`. `unmatched` is
 allowed only for messages that are not transactions.
@@ -265,7 +290,10 @@ and from config, and the collector rebuilds the derived tables on every run.
 
 ```
 meta(key, value)
-  schema_version, cursor_rowid, packs_hash, config_hash
+  schema_version, cursor_rowid, packs_hash, config_hash,
+  packs           -- JSON list of { id, name, templates }, templates being a count
+  skipped_packs   -- JSON list of { dir, error }, local packs that did not load
+  known_packs     -- JSON list of { id, currency, labels, dir }, every pack that ever loaded
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -283,26 +311,32 @@ cards(id, bank, label, kind, account_id, link_source)
 
 transactions(id, message_guid, bank, account_id, card_id,
              kind, direction, status, amount_minor, currency, approximate,
-             merchant, counterparty, balance_minor, occurred_at, value_date,
-             template_id, account_resolution, internal, window_start)
+             merchant, counterparty, balance_minor, balance_currency, reference,
+             occurred_at, value_date, template_id, account_resolution, internal,
+             window_start,
+             position)       -- order of derivation, which breaks ties in time
 ```
 
 - An account id is `<pack id>:<label>`, for example `qnb:SAVPLUS1`. Account `kind` is
   `deposit` or `credit_card`. A credit card is an account, and its balance is available
   credit.
-- A card id has the same form. The `cards` table holds debit cards and the deposit
-  account each one draws on. `link_source` is `config`, `chain` or `none`.
+- A card id has the same form, with the last four digits in place of a label when that is
+  all the bank prints: `cbq:1234`. The `cards` table holds every card. A row names the
+  account the card draws on, and its `link_source` is `config`, `chain` or `none`. A credit
+  card with a label points at its own account, with `link_source` `self`. `kind` is null for
+  a card named by its digits when no text says what it is, or when two texts disagree.
 - A transaction id is `tx_` plus the first 16 hex characters of the SHA-256 of the
   message guid. A gap row's id is `gap_` plus the same hash over the account id and the
   ids of the transactions on each side. Ids therefore survive a rebuild.
 - `status` is `posted`, `pending`, `declined` or `inferred`. Only gap rows are
   `inferred`.
 - `shape_hash` is the first 16 hex characters of the SHA-256 of the normalised text with
-  every digit replaced by `#`. It lets `passbook status` say how many distinct unknown
-  messages arrived without keeping any of them.
+  every digit, of any script, replaced by `#`. It lets `passbook status` say how many
+  distinct unknown messages arrived without keeping any of them.
 
 Migrations are numbered SQL steps applied in order inside a transaction. The collector
-runs them. The MCP server refuses to start on a ledger newer than it understands.
+runs them. The MCP server, `status` and `unmatched` refuse a ledger that is newer than they
+understand, or that the collector has yet to migrate.
 
 ### 8.2 Queries
 
@@ -316,31 +350,52 @@ the HTTP server, so no query logic lives in `src/mcp`.
 
 1. Open the ledger, apply migrations, insert a `runs` row.
 2. Load built-in packs and local packs, and the config. Compute `packs_hash` and
-   `config_hash`.
+   `config_hash`. A local pack that is wrong is skipped, and recorded with its directory and
+   its error. A built-in pack that is wrong fails the run.
 3. Read messages above `cursor_rowid` for every pack sender. Skip a message older than
    its bank's `since`.
 4. For each message, run the matcher and insert a `messages` row. A matched message
    keeps its text and parsed event. Any other outcome keeps neither.
 5. If `packs_hash` changed, parse everything again. Matched rows are parsed from their
    stored text. Every other row is read again from Messages by guid, where it still
-   exists. A row that now matches gains text and a parsed event, and a row that no
-   longer matches loses them.
+   exists. A row that now matches gains text and a parsed event. A matched row that is now
+   `ignored` or `rejected` loses them. One that is now `unmatched` loses them only if
+   Messages still has the message. If the message is gone from there, the row keeps its old
+   text, event and template, because nothing could bring the transaction back.
 6. Rebuild `accounts`, `cards` and `transactions` from the matched rows and the config
    (section 10), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
 
+While a local pack is skipped, step 5 leaves its stored rows as they are, whatever their
+outcome. The pack is recognised by the id its directory had when it last loaded, by the
+`id` in the file, or by the name of the directory. New messages from its senders wait until
+it loads again, unless another pack lists the sender. When a local pack that replaces a
+built-in one is skipped, the built-in one reads new messages in its place.
+
+Steps 4 to 7 commit in one transaction, so a crash leaves the ledger as it was before
+the run. The counts cover messages new to the ledger, not ones parsed again.
+
 A second run with no new messages changes nothing. `passbook collect --rebuild` forces
 step 5.
+
+When `packs_hash` or `config_hash` changed, or with `--rebuild`, step 3 reads from the
+start of Messages instead of the cursor and adds what the ledger lacks. A new sender or
+an earlier `since` therefore brings in older messages. A later `since` deletes nothing
+from `messages`, but step 6 leaves out rows older than it.
+
+Only one run works at a time. It holds a lock on `collect.lock` in the data directory,
+which the operating system releases when the process ends. A run that finds it held exits
+zero without touching the ledger.
 
 If Messages cannot be opened, the run row records `ok = 0` and the error name, and the
 derived tables are left as they were.
 
 ## 10. Deriving transactions
 
-`src/derive` is a pure function from matched events, pack labels and config to accounts,
-cards and transactions. It does no I/O, which keeps it easy to test.
+`src/derive` is a pure function from matched events, pack labels and currencies, and config
+to accounts, cards and transactions. It does no I/O, which keeps it easy to test.
 
-Events are ordered by `received_at`, then `rowid`.
+Events are ordered by `received_at`, then `rowid`, except where section 10.2 swaps two.
 
 ### 10.1 Which account
 
@@ -350,49 +405,100 @@ Each event resolves to an account, and `account_resolution` records how.
 |---|---|---|
 | a deposit label | that account | `label` |
 | a credit card label | that card's account | `label` |
-| a debit card label | the card's linked deposit account | `card_link` |
-| no label | see below | `chain`, `default`, `sole` or `none` |
+| a debit card label | the card's linked account | `card_link` |
+| the last four digits of a card | the card's linked account | `card_link` |
+| no label and no card | see below | `chain`, `default`, `sole` or `none` |
 
-A debit card's linked account comes from `[cards."<id>"] account` in config when set.
-Otherwise it is inferred from the balance chain. For each deposit account of the same
-bank, count how often the card's events continue that account's balance. The account
-with the most continuations wins when it has at least three and at least twice the
-runner-up. With no winner the card is unlinked, `link_source` is `none`, and its events
-have no account.
+A card's linked account comes from `[cards."<id>"] account` in config when set, for
+example `[cards."cbq:1234"]`. Otherwise it is inferred from the balance chain. For each
+deposit account of the same bank, count how often the card's events continue that
+account's balance. The account with the most continuations wins when it has at least three
+and at least twice the runner-up. With no winner the card is unlinked, `link_source` is
+`none`, and its events have no account. They never fall back to `default` or `sole`.
 
-An event with no label, such as a QNB Fawran transfer, is resolved in this order:
+The limit a credit card prints is never a deposit account's balance. A card that its texts
+call a credit card is therefore never inferred to draw on a deposit account, and a config
+entry that links it to one is not used. In the same way a debit card is never linked to a
+credit card account. To follow a credit card the bank names only by its digits, there must
+be a credit card label to link it to.
 
-1. `chain`: exactly one deposit account of the bank has a last known balance that this
-   event's amount turns into this event's balance.
-2. `default`: the bank's `default_account` in config.
-3. `sole`: the bank has exactly one deposit account.
-4. `none`: no account. `passbook status` counts these.
+An event with no label and no card, such as a QNB Fawran transfer, is resolved in this
+order:
+
+1. `none`, at once, for a card payment with direction credit. The money reached a credit
+   card the text does not name, so it is on no deposit account.
+2. `chain`: exactly one deposit account of the bank has a balance that this event's amount
+   turns into this event's balance.
+3. `default`: the bank's `default_account` in config.
+4. `sole`: the bank has exactly one deposit account.
+5. `none`: no account. `passbook status` counts these.
+
+`default` and `sole` are not used when the event prints a balance in another currency than
+the account's.
+
+The currency of an account is the first of these that is known:
+
+1. `currency` in the account's config table.
+2. The currency printed with its balances. When texts disagree, the most common one.
+3. The most common currency of the amounts in texts that name the account itself. Texts
+   that name a card do not count, because a card can be used abroad.
+4. The pack's currency.
+
+An amount or a balance the bank printed without a currency is in the account's currency.
+`balance_currency` on a transaction is the currency printed with the balance, else the
+account's, else the pack's. It is never taken from the amount.
 
 ### 10.2 Balance chain and gaps
 
-For each account, walk its events in order, skipping declined ones and events without a
-balance. Let `expected` be the previous balance minus a debit or plus a credit. For a
-credit card account the balance is available credit, so a purchase lowers it the same
-way.
+For each account, walk its events in order, skipping declined ones. An event that states a
+balance is checked against `expected`: the last stated balance, moved by every event since,
+this one included. A debit lowers it and a credit raises it. For a credit card account the
+balance is available credit, so a purchase lowers it the same way.
 
-- If the event's balance equals `expected`, allowing one minor unit, the chain holds.
-- Otherwise money moved without a matched message. Insert a gap row between the two
-  events: kind `gap`, status `inferred`, amount the absolute difference, direction from
-  its sign, `window_start` the earlier event's time, `occurred_at` the later event's
-  time, and `balance_minor` null.
+- An event that states no balance is carried. Its amount counts in `expected` at the next
+  stated balance.
+- If the stated balance equals `expected`, allowing one minor unit, the chain holds.
+- If any amount since the last stated balance is unknown or in another currency than the
+  account's, nobody can say what the balance should be. The chain starts again at this
+  event and there is no gap.
+- Otherwise money moved without a matched message. Insert a gap row before the event: kind
+  `gap`, status `inferred`, amount the absolute difference, direction from its sign,
+  `window_start` the time of the event that stated the last balance, `occurred_at` this
+  event's time, and `balance_minor` null.
+
+A balance printed in another currency than the account's is treated as no balance.
+
+A carried event that is on the account only by `default` or `sole` may belong elsewhere.
+When the balance holds without such events, the chain holds.
 
 Texts can arrive out of order. When the chain breaks at an event, and swapping it with
 the next event on the same account received within 120 seconds makes both hold, the
-derivation uses the swapped order and inserts no gap.
+derivation uses the swapped order and inserts no gap. This includes an event with no label,
+which resolves in the swapped order. A carried event that arrived up to 120 seconds before
+a balance that does not yet include it is moved after that balance in the same way.
 
-The first event of an account starts the chain and produces no gap.
+Resolution and the chain are one walk, so both see the events in the same order. The order
+it ends with, with each gap row just before the event that revealed it, is stored as
+`position` and breaks ties between rows with the same time.
+
+The first balance of an account starts the chain and produces no gap.
 
 ### 10.3 Internal transfers
 
 A debit on one of the user's accounts and a credit of the same amount and currency on
 another, within ten minutes, are two sides of one move. Both rows get `internal = 1`.
-Gap rows take part, so a card payment whose credit side sent no text is still paired.
-Each row pairs at most once, with the nearest candidate in time.
+Only rows that can be such a move take part: `transfer_out`, `transfer_in`,
+`card_payment`, `debit`, `credit` and `gap`. A purchase, a cash withdrawal or a fee went to
+someone else, whatever another account shows.
+
+A gap row can be one side, so a card payment whose credit side sent no text is still
+paired. Its money moved at an unknown time between `window_start` and `occurred_at`, so it
+is measured from the nearest end of that window, and a time inside the window is no
+distance at all. Two gap rows never pair: neither is something the bank reported, and equal
+amounts are not enough to say that one paid the other.
+
+Each row pairs at most once, with the nearest candidate in time. A row the bank reported is
+preferred to a gap row.
 
 ### 10.4 Spending
 
@@ -404,6 +510,7 @@ and `internal` is 0. Declined rows, gap rows and credits never count.
 
 ```toml
 timezone = "Asia/Qatar"
+include_message_text = true
 
 [packs]
 dir = "~/.config/passbook/packs"
@@ -414,6 +521,7 @@ default_account = "SAVPLUS1"
 
 [accounts."qnb:SAVPLUS1"]
 nickname = "Savings"
+currency = "QAR"
 
 [accounts."qnb:VISA2"]
 nickname = "Visa"
@@ -423,9 +531,12 @@ credit_limit = 20000
 account = "qnb:SAVPLUS1"
 ```
 
-Every key is optional and a missing file is an empty config. `credit_limit` is in major
-units. An unknown key or a wrong type is an error that names the key. A config entry for
-an account no message has mentioned is not an error.
+Every key is optional and a missing file is an empty config. `include_message_text` is
+true unless set. When it is false, `get_transaction` leaves out the text of the message.
+`currency` is the currency of the account's balance, for a bank that does not print it.
+`credit_limit` is in major units of the account's currency. An unknown key or a wrong
+type is an error that names the key. A config entry for an account no message has
+mentioned is not an error.
 
 ## 12. MCP tools
 
@@ -440,14 +551,15 @@ and end exclusive.
 |---|---|---|
 | `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured |
 | `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant or counterparty), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
-| `get_transaction` | `id` | The full row, including the original message text |
+| `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
-| `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance |
-| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts |
+| `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
+| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts, local packs skipped with their directory and error |
 
 `list_transactions` returns `posted`, `pending` and `inferred` rows by default. Declined
 rows appear only when `statuses` asks for them. `amount` cannot be combined with
-`min_amount` or `max_amount`. The cursor is opaque and fixes the sort, so a caller keeps
+`min_amount` or `max_amount`. An amount filter is in major units, and each row is compared
+in the decimal places of its own currency. The cursor is opaque and fixes the sort, so a caller keeps
 the same sort across pages.
 
 Tool descriptions say what each field means, and say that a gap row is money that moved
@@ -457,12 +569,12 @@ without a text, not a transaction the bank reported.
 
 | Command | Does |
 |---|---|
-| `passbook collect [--rebuild]` | one collector run |
+| `passbook collect [--rebuild]` | one collector run. Prints its counts and each pack it skipped |
 | `passbook mcp` | the stdio MCP server |
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
 | `passbook pack test <dir>` | runs a pack's fixtures |
-| `passbook mask --sender <name> --out <file>` | writes masked fixtures for a sender |
+| `passbook mask --sender <name> --out <file> [--redact <word>]... [--min-count <n>] [--samples <n>]` | writes masked fixtures for a sender |
 | `passbook setup` | installs the launchd agent and checks permission |
 | `passbook uninstall` | removes the launchd agent. Leaves the ledger and config |
 
@@ -474,7 +586,8 @@ Every command exits non-zero on failure and prints one line that names the probl
 publishing their finances.
 
 1. Read every message from the sender. Group messages by the first five words of the
-   digit-stripped text.
+   text with its numbers removed. A number with its separators, such as `1,234.50`, is
+   removed whole, so amounts of different sizes stay in one group.
 2. Skip a group with fewer than `--min-count` messages (default 3). One message cannot
    show which words are fixed.
 3. Within a group, compare messages line by line. The words every message shares at the
@@ -482,12 +595,15 @@ publishing their finances.
 4. Replace every digit with a random digit. Replace a date or time with a random valid
    one in the same format.
 5. Replace each varying word with a made-up word of the same length and capitalisation.
-   Account and card labels are kept when a pack for the sender defines them.
-6. Write up to `--samples` messages per group (default 3) as fixtures with an empty
-   `expect`.
+   Account and card labels are kept when a pack for the sender defines them. A word given
+   with `--redact` is replaced wherever it stands, in fixed text too. It is compared whole
+   and without regard to case, and a phrase counts as its separate words.
+6. Write up to `--samples` messages per group (default 3) as fixtures without an `expect`,
+   which the person writing the pack adds.
 
-The command prints how many groups it skipped, and tells the user to read the file
-before sharing it. Masking by rule can miss a name.
+The command prints how many groups it skipped and the fixed words it kept, so that the user
+can spot their own name among them, and tells the user to read the file before sharing it.
+Masking by rule can miss a name.
 
 ## 15. Setup, launchd and signing
 

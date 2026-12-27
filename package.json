@@ -1,0 +1,28 @@
+{
+  "name": "passbook-mcp",
+  "version": "0.1.0",
+  "description": "Turns the bank SMS your Mac receives into a local ledger, served to an AI assistant over MCP",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "passbook": "src/cli.ts"
+  },
+  "scripts": {
+    "passbook": "bun run src/cli.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "build": "scripts/build.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

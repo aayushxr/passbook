@@ -1,0 +1,436 @@
+id: qnb
+name: Qatar National Bank
+country: QA
+currency: QAR
+timezone: Asia/Qatar
+senders: ["QNB"]
+labels:
+  - { prefix: SAVPLUS, kind: deposit }
+  - { prefix: ESAVERS, kind: deposit }
+  - { prefix: MDEBIT, kind: debit_card }
+  - { prefix: VISA, kind: credit_card }
+templates:
+  # Card purchases. The bank adds "approx." to an amount that is not final, and ends the
+  # location with "* PENDING" while the purchase has not settled.
+  - id: debit-card-purchase
+    kind: purchase
+    text: |
+      Your debit card has been used for a purchase, details:
+      Card number: {card:label}
+      Amount: {currency:currency} {amount:money} {approximate:lit(approx.)?}
+      Location: {merchant:text} {pending:lit(* PENDING)?}
+      Available balance: {balance_currency:currency} {balance:money}
+      In case the transaction is suspicious Please Call {_:digits}.
+  - id: debit-card-used
+    kind: purchase
+    text: |
+      Your QNB debit card has been used, below are the details:
+      Debit card: {card:label}
+      Amount: {currency:currency} {amount:money} {approximate:lit(approx.)?}
+      Location: {merchant:text} {pending:lit(* PENDING)?}
+      Available balance: {balance_currency:currency} {balance:money}.
+      In case the transaction is suspicious Please Call {_:digits}
+  # Available balance on a credit card is the credit left to spend.
+  - id: credit-card-purchase
+    kind: purchase
+    text: |
+      Your credit card has been used for a purchase.
+      Details:
+      Card number: {card:label}
+      Amount: {currency:currency} {amount:money} {approximate:lit(approx.)?}
+      Location: {merchant:text} {pending:lit(* PENDING)?}
+      Available balance: {balance_currency:currency} {balance:money}.
+      Keep using your QNB credit card to enjoy unique benefits.
+      In case the transaction is suspicious Please Call {_:digits}
+  - id: credit-card-atm-withdrawal
+    kind: cash_withdrawal
+    text: |
+      Your QNB credit card {card:label} has been used for an ATM cash withdrawal for
+      {currency:currency} {amount:money} {approximate:lit(approx.)?} at {merchant:text}
+      and the available balance is {balance_currency:currency} {balance:money}.
+      Keep using your QNB credit card to enjoy unique benefits.
+      In case the transaction is suspicious Please Call {_:digits}
+  # The bank leaves the amount out of some declines.
+  - id: card-declined
+    kind: purchase
+    status: declined
+    text: |
+      We are sorry to inform you that your attempted transaction with QNB Card {card:label}
+      for {currency:currency} {amount:money?} at {merchant:text} was declined.
+      Please call {_:digits} for assistance.
+      In case the transaction is suspicious please call {_:digits}.
+  - id: card-declined-unnamed
+    kind: purchase
+    status: declined
+    text: |
+      We are sorry to inform you that your attempted transaction for {currency:currency}
+      {amount:money} at {merchant:text} was declined. Please call the {_:digits} for assistance.
+  # Names no card, account or merchant.
+  - id: transaction-successful
+    kind: purchase
+    text: |
+      Your transaction for the amount of {currency:currency} {amount:money} was successful.
+      In case the transaction is suspicious, please call {_:digits}.
+
+  # Money into a deposit account.
+  - id: salary
+    kind: salary
+    text: |
+      Your salary is credited to your account:
+      Account number: {account:label}
+      Salary amount: {currency:currency} {amount:money}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      Available Balance: {balance:money}
+      Thank you,
+  - id: account-credited
+    kind: credit
+    text: |
+      Your account was credited, Details:
+      Account Number: {account:label}
+      Amount: {amount:money}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      Available Balance: {balance_currency:currency} {balance:money}
+      Thank you,
+  - id: transfer-in-alias
+    kind: transfer_in
+    text: |
+      There was a fund transfer to your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      From Alias: {counterparty:text}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      The Available Balance is: {balance_currency:currency} {balance:money}
+      In case this transaction is suspicious please call {_:digits}.
+  # Prints both an alias and a name. The name says more to a reader, so it is the one kept.
+  - id: transfer-in-alias-name
+    kind: transfer_in
+    text: |
+      There was a fund transfer to your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      From Alias: {_:word}
+      Name: {counterparty:text}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      The Available Balance is : {balance_currency:currency} {balance:money}
+      In case this transaction is suspicious please call {_:digits}.
+  - id: transfer-in-name
+    kind: transfer_in
+    text: |
+      There was a fund transfer to your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      From: {counterparty:text}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      The Available Balance is: {balance:money}
+      Thank you.
+
+  # Money out of a deposit account.
+  - id: account-debited
+    kind: debit
+    text: |
+      Your account was debited, Details:
+      Account Number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      Date: {value_date:date(DD-MM-YYYY)}
+      Available Balance: {balance:money}
+      Thank you,
+  - id: account-debited-no-balance
+    kind: debit
+    text: |
+      Your account was debited, Details:
+      Account Number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      Date: {value_date:date(DD-MM-YYYY)}
+  - id: transfer-out
+    kind: transfer_out
+    text: |
+      Funds were transferred from your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      Available Balance: {balance:money}
+      Thank you.
+  # The beneficiary line is printed even when the bank has no name to put on it.
+  - id: transfer-out-beneficiary
+    kind: transfer_out
+    text: |
+      Funds were transferred from your account, details:
+      Account number: {account:label}
+      Amount : {currency:currency} {amount:money}
+      To beneficiary : {counterparty:text?}
+      Value Date : {value_date:date(DD-MM-YYYY)}
+      The available balance is {balance_currency:currency} {balance:money}
+      In case the transaction is suspicious please call {_:digits}.
+  - id: transfer-out-swift
+    kind: transfer_out
+    text: |
+      Funds were transferred from your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      To beneficiary: {counterparty:text}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      Swift Reference: {reference:word}
+      Available Balance: {balance:money}
+      Thank you.
+  # The closing timestamp is discarded: nothing in the message says whether the day or
+  # the month comes first.
+  - id: transfer-out-account
+    kind: transfer_out
+    text: |
+      Funds were transferred from your account. Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      To Account: {counterparty:text}
+      Available Balance: {balance:money}
+      In case the transaction is suspicious Please Call {_:digits}
+      {_:date(DD/MM/YYYY hh:mm:ss A)}
+  # A Fawran transfer names no account.
+  - id: fawran-transfer-out
+    kind: transfer_out
+    text: |
+      Your funds transfer request using Fawran has been processed successfully, details:
+      To Alias: {counterparty:text?}
+      Amount: {currency:currency} {amount:money}
+      The Available Balance is: {balance_currency:currency} {balance:money}
+      In case this transaction is suspicious please call {_:digits}.
+
+  # One-time passwords, PINs and activation codes. The code is always discarded.
+  - id: otp-digital-account
+    kind: ignore
+    text: |
+      This is a secured OTP {_:digits} for QNB Mobile Banking app to open a Digital Account
+      online and is valid for {_:digits} minutes. Please do not share it with anyone.
+      {_:text}
+      If you have not applied for Digital Account opening, please report this immediately
+      by calling {_:digits}
+      {_:text}
+  - id: otp-beneficiary-activation
+    kind: ignore
+    text: |
+      Transfer Beneficiary activation OTP This is a confidential One Time Password (OTP),
+      please do not share it with anyone. Sharing your OTP with others will put you at the
+      risk of fraud. Beneficiary name: {_:text} Your confidential beneficiary activation in
+      QNB Mobile Banking OTP is {_:digits}. In case this transaction is suspicious, please
+      call {_:digits}.
+  - id: otp-fund-transfer
+    kind: ignore
+    text: |
+      Fund transfer OTP This is a confidential One Time Password (OTP), please do not share
+      it with anyone. Sharing your OTP with others will put you at the risk of fraud.
+      Transfer details: Beneficiary name: {_:text} Transfer amount: {_:currency} {_:money}
+      Your confidential fund transfer in QNB Mobile Banking OTP is {_:digits}
+      In case this transaction is suspicious, please call {_:digits}.
+  # Names no card, amount or merchant, so there is nothing to record.
+  - id: travel-card-declined
+    kind: ignore
+    text: |
+      The transaction on your Multi-Currency Travel Card was declined as the product
+      exclusively works on selected International currencies. {_:text}
+  - id: otp-wallet-card
+    kind: ignore
+    text: |
+      Your One Time Password (OTP) to add your QNB card ending with {_:last4} to {_:word}
+      is {_:digits}.
+      This is a secured OTP, please do not share it with anyone. Sharing your OTP with
+      others will put you at risk of fraud.
+  - id: otp-card-activation
+    kind: ignore
+    text: |
+      Dear Customer, The OTP to activate your card ending with {_:last4} is {_:digits}
+      If you did not initiate this request, please call QNB on {_:digits}.
+  - id: otp-daily-limit
+    kind: ignore
+    text: |
+      Debit Card E-commerce Daily Limit OTP
+      This is a confidential One Time Password (OTP), please do not share it with anyone.
+      Sharing your OTP with others will put you at risk of fraud.
+      New requested daily limit: {_:currency} {_:money}
+      To change the daily limit for your debit card {_:word} use OTP {_:digits}.
+      In case this transaction is suspicious, please call {_:digits}.
+  - id: otp-qpay
+    kind: ignore
+    text: |
+      QPAY payment transaction OTP
+      Please ensure that you recognize the below amount before using this confidential
+      One Time Password (OTP):
+      Amount ({_:currency}) : {_:money}
+      Merchant Name: {_:text}
+      The confidential OTP to complete your transaction through QPAY is: {_:digits}
+      Please do not share your OTP with anyone.
+      In case this transaction is suspicious, please call {_:digits}.
+  - id: otp-3d-secure
+    kind: ignore
+    text: |
+      Please ensure that you recognize the below amount and merchant before using the OTP
+      Amount: {_:money} {_:currency}
+      Merchant: {_:text}
+      Card: {_:word}
+      {_:digits} is your 3D secure One Time Password (OTP).
+      This is a secured OTP, please do not share it with anyone. Sharing your OTP with
+      others will put you at the risk of fraud.
+      Thank you.
+  - id: otp-fawran-transfer
+    kind: ignore
+    text: |
+      Fawran transfer OTP
+      This is a confidential One Time Password (OTP), please do not share it with anyone.
+      Sharing your OTP with others will put you at the risk of fraud.
+      Transfer details:
+      Beneficiary Alias: {_:text}
+      Transfer amount : {_:currency} {_:money}
+      Your confidential Fawran transfer OTP is {_:digits} .
+      In case this transaction is suspicious, please call {_:digits}.
+  - id: transfer-security-code
+    kind: ignore
+    text: |
+      Dear Customer, your security code to transfer {_:money} {_:currency} to {_:text}
+      is {_:digits}. In case the transaction is suspicious please call {_:digits}.
+  - id: pin-internet-banking
+    kind: ignore
+    text: |
+      {_:digits} is your PIN to access QNB Internet Banking. Please do not share it with
+      anyone
+  - id: pin-e-saving
+    kind: ignore
+    text: |
+      {_:digits} is your PIN to authorize the opening of your new E-Saving through QNB
+      Internet/Mobile Banking. If you did not initiate this request, please call us at
+      {_:text}
+  - id: paypal-registration-code
+    kind: ignore
+    text: |
+      Dear Customer, You have requested to register for PayPal services, the maximum daily
+      transaction limit is {_:currency} {_:money}.
+      Use activation code {_:digits} to authorize your PayPal account.
+      If you did not request PayPal service, call QNB immediately on {_:digits}.
+  - id: paypal-withdrawal-code
+    kind: ignore
+    text: |
+      Dear Customer, Please use the activation code {_:digits} to activate the PayPal
+      Withdrawal service.
+
+  # Logins, devices and cards.
+  - id: login-notice
+    kind: ignore
+    text: |
+      Dear Customer, your login to QNB {_:word} Banking was successful on
+      {_:date(DD/MM/YYYY HH:mm:ss)}
+  - id: device-registered
+    kind: ignore
+    text: |
+      Dear Customer, You have successfully registered the following mobile device for QNB
+      Mobile Banking:
+      Device name:{_:text}
+      Device type:{_:text}.
+      If you did not registered this mobile device, call QNB immediately on {_:digits}
+  - id: fawran-alias-registered
+    kind: ignore
+    text: |
+      Your Alias {_:text} for Fawran is registered successfully. In case this transaction
+      is suspicious please call {_:digits}.
+  - id: beneficiary-activation
+    kind: ignore
+    text: |
+      Dear Customer, Please login to Mobile Banking app to activate your beneficiary
+      {_:text}. If you did not register this beneficiary then call QNB immediately on
+      {_:digits}.
+  - id: card-activated
+    kind: ignore
+    text: |
+      Dear Customer,
+      Your card ending with {_:last4} has been activated successfully.
+      If you did not initiate this request, please call {_:digits}.
+  - id: card-wallet-ready
+    kind: ignore
+    text: |
+      Your QNB card ending with {_:last4} is ready to be used in {_:word}. You can use
+      wherever you see the contactless or wallet symbol.
+  - id: card-abroad-status
+    kind: ignore
+    text: |
+      Dear Customer,
+      Your cards status for abroad utilization has been changed successfully.
+      If you have not initiated this request, please call {_:digits}.
+
+  # Opening an account.
+  - id: digital-account-pending
+    kind: ignore
+    text: |
+      Dear customer,
+      You have a pending application for opening a QNB Digital Account.
+      Please login into QNB Mobile Banking app and finalize it.
+      Thank you for choosing QNB
+  - id: digital-account-complete-request
+    kind: ignore
+    text: |
+      Dear Applicant,
+      You can now complete your QNB Digital Account Opening request. Just open the QNB
+      Mobile Banking app, select {_:text} option and set your username and password
+      registration.
+      Thank you for choosing QNB
+  - id: digital-account-opened
+    kind: ignore
+    text: |
+      Dear Customer,
+      Congratulations on opening your QNB Digital Account. To activate your Virtual Debit
+      Card send an SMS to {_:digits} containing: ACTIVATE {_:word} and {_:digits}. The full
+      card number you can find it in the QNB Mobile Banking app, Cards section.
+      Thank you
+  - id: account-opening-accepted
+    kind: ignore
+    text: |
+      Dear Customer,
+      your Account Opening Request has been successfully accepted and your Account details
+      are the following: {_:digits}. You can now start using the Account.
+      Thank you for choosing QNB!
+  - id: e-saving-opened
+    kind: ignore
+    text: |
+      Dear Customer, Your new E-Saving initiated through QNB Internet/Mobile Banking has
+      been opened successfully. If you did not initiate this request, please call us at
+      {_:text}
+
+  # Branch queues, service requests and notices.
+  - id: queue-ticket-issued
+    kind: ignore
+    text: |
+      Dear customer, welcome to Branch: {_:text}. Your ticket number is {_:word} on
+      Service: {_:text}.
+      There are {_:digits} customers waiting.
+  - id: queue-ticket-soon
+    kind: ignore
+    text: |
+      Dear Customer, Your ticket number {_:word} will be called soon, Please be available
+      at Branch {_:text}
+  - id: queue-ticket-ready
+    kind: ignore
+    text: |
+      Dear Valued Customer, Your ticket number {_:word} is ready to be served. Please
+      proceed to Counter {_:text}.
+  - id: call-tracking-number
+    kind: ignore
+    text: |
+      Thank you for calling QNB Customer Care Center Your tracking number is ({_:digits}).
+      Please use this number for follow up.
+  - id: incident-resolved
+    kind: ignore
+    text: |
+      Dear Customer Your Incident number ({_:digits}) has been resolved. Thank you for
+      using QNB banking services.
+  - id: request-reference
+    kind: ignore
+    text: |
+      Dear customer, Your request for {_:text} was assigned reference {_:text}. Please use
+      this number for future queries. {_:lit(We Value your business with us.)?}
+  - id: request-completed
+    kind: ignore
+    text: |
+      Dear Customer, Your request {_:word} to {_:text} was successfully completed.
+  - id: maintenance-notice
+    kind: ignore
+    text: |
+      Dear Customer,
+      Our systems will undergo scheduled maintenance activity on {_:text} from {_:text} to
+      {_:text}.
+      During this time, some services may be temporarily unavailable. We regret any
+      inconvenience caused and thank you for your understanding.

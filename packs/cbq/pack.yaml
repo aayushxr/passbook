@@ -1,0 +1,754 @@
+id: cbq
+name: Commercial Bank of Qatar
+country: QA
+currency: QAR
+timezone: Asia/Qatar
+# All three spellings share one sender key.
+senders: ["cbsms", "cb sms", "Cb SMS"]
+labels:
+  - { prefix: CUR, kind: deposit }
+  - { prefix: DCCARD, kind: credit_card }
+  - { prefix: MASTERCARD, kind: credit_card }
+templates:
+  # ------------------------------------------------------------ Card purchases
+
+  - id: credit-card-debited
+    kind: purchase
+    card_kind: credit_card
+    text: |
+      Your Credit Card ending {card:last4} was debited, {currency:currency}{amount:money}
+      at {merchant:text} at {occurred_at:date(HH:mm, DD-MMM-YY)}.Available Limit:
+      {balance_currency:currency}{balance:money}.For all enquiries Call {_:digits} {_:digits},
+      else if suspicious Call {_:digits} {_:digits}.
+
+  - id: credit-card-used
+    kind: purchase
+    card_kind: credit_card
+    text: |
+      Credit Card **{card:last4} used
+      for {currency:currency} {amount:money}
+      at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}
+      Available Limit: {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  # The same alert with the date on a line of its own, so with no comma before it.
+  - id: credit-card-used-date-line
+    kind: purchase
+    card_kind: credit_card
+    text: |
+      Credit Card **{card:last4} used
+      for {currency:currency} {amount:money}
+      at {merchant:text}
+      at {occurred_at:date(HH:mm DD-MMM-YY)}
+      Available Limit: {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  # Prints an available limit, so the card is a credit card.
+  - id: card-used
+    kind: purchase
+    card_kind: credit_card
+    text: |
+      Card **{card:last4} used for {currency:currency}{amount:money} at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)} Available Limit:
+      {balance_currency:currency}{balance:money}.Enquiry {_:digits}, suspicious {_:digits}
+  - id: card-used-balance
+    kind: purchase
+    text: |
+      Card **{card:last4} used for {currency:currency}{amount:money} at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}. Balance
+      {balance_currency:currency}{balance:money}.Enquiry {_:digits}, suspicious {_:digits}
+
+  - id: debit-card-debited
+    kind: purchase
+    card_kind: debit_card
+    text: |
+      Your Debit Card ending {card:last4} , debited {currency:currency}{amount:money}
+      at {merchant:text} at {occurred_at:date(HH:mm, DD-MMM-YY)}. Balance:
+      {balance_currency:currency}{balance:money}. For all enquiries Call {_:digits} {_:digits},
+      else if suspicious Call {_:digits} {_:digits}.
+
+  # Seen only for purchases in a foreign currency. It prints no balance.
+  - id: debit-card-purchase
+    kind: purchase
+    card_kind: debit_card
+    text: |
+      Your Debit Card ending {card:last4} was used for a purchase of
+      {currency:currency}{amount:money} at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}. For all enquiries Call {_:digits} {_:digits},
+      else if suspicious Call {_:digits} {_:digits}.
+
+  - id: debit-card-used
+    kind: purchase
+    card_kind: debit_card
+    text: |
+      Debit Card **{card:last4} used
+      for {currency:currency} {amount:money}
+      at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}
+      Balance {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  - id: debit-card-used-date-line
+    kind: purchase
+    card_kind: debit_card
+    text: |
+      Debit Card **{card:last4} used
+      for {currency:currency} {amount:money}
+      at {merchant:text}
+      at {occurred_at:date(HH:mm DD-MMM-YY)}
+      Balance {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  # Seen only for purchases in a foreign currency. It prints no balance.
+  - id: debit-card-used-no-balance
+    kind: purchase
+    card_kind: debit_card
+    text: |
+      Debit Card **{card:last4} used
+      for {currency:currency} {amount:money}
+      at {merchant:text}
+      at {occurred_at:date(HH:mm DD-MMM-YY)}
+      Enquiry {_:digits}
+
+  # ------------------------------------------------------------ Cash withdrawals
+
+  - id: debit-card-cash-withdrawal
+    kind: cash_withdrawal
+    card_kind: debit_card
+    text: |
+      Debit Card ending {card:last4} was used for Cash Withdrawal:
+      {currency:currency}{amount:money} at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}. Balance:{balance_currency:currency}{balance:money}.
+      For all enquiries Call {_:digits} {_:digits}, else if suspicious Call {_:digits} {_:digits}.
+
+  - id: card-used-for-cash
+    kind: cash_withdrawal
+    text: |
+      Card **{card:last4} used for cash {currency:currency}{amount:money} at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}. Balance {balance_currency:currency}{balance:money}.
+      Enquiry {_:digits}, suspicious {_:digits}
+
+  # ------------------------------------------------------------ Declined card transactions
+
+  - id: credit-card-declined
+    kind: purchase
+    status: declined
+    card_kind: credit_card
+    text: |
+      Dear Customer, we have noticed that your transaction on Credit Card ending with
+      {card:last4} for {currency:currency} {amount:money} at {merchant:text}
+      on {occurred_at:date(HH:mm, DD-MMM-YY)} has not been successful due to insufficient
+      funds. Your current available limit is {balance_currency:currency} {balance:money}.
+      Commercial Bank SMS
+
+  - id: card-declined-limit
+    kind: purchase
+    status: declined
+    card_kind: credit_card
+    text: |
+      Transaction on Card **{card:last4} for {currency:currency} {amount:money}
+      at {merchant:text} on {occurred_at:date(HH:mm, DD-MMM-YY)} declined for insufficient
+      funds. Available limit {balance_currency:currency} {balance:money}
+
+  - id: card-declined-balance
+    kind: purchase
+    status: declined
+    text: |
+      Transaction on Card **{card:last4} for {currency:currency} {amount:money}
+      at {merchant:text} on {occurred_at:date(HH:mm, DD-MMM-YY)} declined for insufficient
+      funds. Balance {balance_currency:currency} {balance:money}
+
+  # Names no card, amount or merchant, so the event carries no fields.
+  - id: debit-card-declined-security
+    kind: debit
+    status: declined
+    text: |
+      Recent transaction on your Debit card declined for security reasons. If you wish to
+      proceed or find this suspicious, please call {_:digits} for assistance.
+  - id: debit-card-declined-funds
+    kind: purchase
+    status: declined
+    card_kind: debit_card
+    text: |
+      Dear Customer, we have noticed that your transaction on Debit Card ending with
+      {card:last4} for {currency:currency} {amount:money} at {merchant:text} on
+      {occurred_at:date(HH:mm, DD-MMM-YY)} has not been successful due to insufficient funds.
+      Your current available balance is {balance_currency:currency} {balance:money}.
+      {_:lit(Commercial Bank SMS)?}
+
+  # ------------------------------------------------------------ Card reversals
+
+  # The available limit is printed without a currency.
+  - id: credit-card-reversal
+    kind: refund
+    card_kind: credit_card
+    text: |
+      Transaction reversed
+      {currency:currency} {amount:money}
+      at {merchant:text}
+      on {occurred_at:date(HH:mm, DD-MMM-YY)}
+      on Credit Card XX{card:last4}.
+      Avbl Lmt {balance:money}.
+      Enquiry {_:digits}
+
+  - id: credit-card-reversal-titled
+    kind: refund
+    text: |
+      Dear Cb Customer,
+      The transaction done with your {card:label} Credit Card titled {_:text} has been
+      reversed.Amount: {currency:currency} {amount:money}at {merchant:text}On
+      {occurred_at:date(HH:mm, DD-MMM-YY)} Available limit: {balance:money}
+
+      For further information, please contact us on {_:digits} Commercialbank SMS
+
+  # ------------------------------------------------------------ Credit card payments, card side
+
+  - id: credit-card-payment
+    kind: card_payment
+    text: |
+      Thank you for your Credit Card payment, {card:label}:
+      {currency:currency}{amount:money} at {occurred_at:date(HH:mm, DD-MMM-YY)}.
+      Available limit: {balance_currency:currency}{balance:money}
+
+  # Names no card, so the available limit is discarded: it is the balance of an account
+  # nobody can tell.
+  - id: credit-card-bill-payment
+    kind: card_payment
+    text: |
+      Thank you for your Credit Card bill payment of
+      {currency:currency} {amount:money} at {occurred_at:date(HH:mm, DD-MMM-YY)}.
+      Your available limit: {_:currency} {_:money}.
+
+  # ------------------------------------------------------------ Credit card payments, account side
+  # The account is debited, so the direction is debit. The kind stays card_payment, which
+  # keeps a bill payment out of spending. Where the text prints both balances, `balance`
+  # is the account's and the card's available limit is discarded.
+
+  - id: account-card-payment-bankdirect
+    kind: card_payment
+    direction: debit
+    text: |
+      Your {account:label} has been debited with {currency:currency} {amount:money} for
+      Credit Card Bill Payment Using bankDirect at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current
+      Account Balance: {balance_currency:currency} {balance:money}. For enquiries, call
+      {_:digits}.
+
+  - id: account-card-payment-with-limit
+    kind: card_payment
+    direction: debit
+    text: |
+      Your {account:label} account was debited with {currency:currency} {amount:money} for
+      Credit Card Bill Payment at {occurred_at:date(HH:mm, DD-MMM-YY)}. Account Balance:
+      {balance_currency:currency} {balance:money}, Credit Card Available Limit:
+      {_:currency} {_:money}. For all enquiries Call {_:digits} {_:digits}.
+
+  - id: account-card-payment-short
+    kind: card_payment
+    direction: debit
+    text: |
+      {account:label} a/c debit {currency:currency}{amount:money} for Credit Card Bill
+      Pay{_:lit(ment)?} at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Bal:
+      {balance_currency:currency} {balance:money}, Credit Card Avbl Lmt:
+      {_:currency} {_:money}. Enquiry {_:digits}
+
+  - id: account-card-payment-lines
+    kind: card_payment
+    direction: debit
+    text: |
+      {account:label} a/c debit
+      {currency:currency} {amount:money}
+      for Credit Card {_:lit(Bill Pay)?}{_:lit(Payment)?}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}
+      {_:label} Bal: {balance_currency:currency} {balance:money}
+      Credit Card Avbl Lmt: {_:currency} {_:money}
+      Enquiry {_:digits}
+
+  - id: account-card-payment-date-line
+    kind: card_payment
+    direction: debit
+    text: |
+      Ac {account:label} debited
+      for {currency:currency} {amount:money}
+      for Credit Card Payment
+      at {occurred_at:date(HH:mm DD-MMM-YY)}
+      Balance: {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  # ------------------------------------------------------------ Salary
+
+  - id: salary
+    kind: salary
+    text: |
+      Your salary has been credited to account {account:label}
+      with {currency:currency}{amount:money}. Balance: {balance_currency:currency}{balance:money}
+
+  - id: salary-from-employer
+    kind: salary
+    text: |
+      Your salary has been credited to account {account:label} with
+      {currency:currency}{amount:money} from {counterparty:text}. Balance:
+      {balance_currency:currency}{balance:money}
+
+  # ------------------------------------------------------------ Account alerts, older wording
+  # "Your CUR1 has been debited with QAR 1.00 for <reason> at ..."
+
+  - id: account-debited-cheque-paid-long
+    kind: debit
+    text: |
+      Your {account:label} has been debited with {currency:currency} {amount:money} for
+      Cheque Paid at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account Balance:
+      {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+
+  - id: account-credited-atm-cash-deposit-long
+    kind: credit
+    text: |
+      Your {account:label} has been credited with {currency:currency} {amount:money} for
+      ATM Cash Deposit at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account Balance:
+      {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+
+  - id: account-credited-miscellaneous-long
+    kind: credit
+    text: |
+      Your {account:label} has been credited with {currency:currency} {amount:money} for
+      Miscellaneous Credit at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account Balance:
+      {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+  - id: account-credited-long
+    kind: credit
+    text: |
+      Your {account:label} has been credited with {currency:currency} {amount:money} for
+      Account Credited at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account
+      Balance: {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+
+  # ------------------------------------------------------------ Account alerts, newer wording
+  # "CUR1 debited with QAR 1.00 for <reason> at ..." and "CUR1 debited by QAR 1.00 <reason>
+  # at ...". The reason decides the kind, so each reason has its own template.
+
+  - id: account-debited-cheque-paid
+    kind: debit
+    text: |
+      {account:label} debited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Cheque Paid at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-debited-cheque-bouncing-fee
+    kind: fee
+    text: |
+      {account:label} debited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Cheque Bouncing Fee at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label}
+      Balance: {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+  # Prints the fee twice.
+  - id: account-debited-cheque-bouncing-fee-twice
+    kind: fee
+    text: |
+      {account:label} debited by {currency:currency} {amount:money} Cheque Bouncing Fee,
+      {_:currency} {_:money} for Cheque Bouncing Fee at
+      {occurred_at:date(HH:mm, DD-MMM-YY)}.Balance: {balance_currency:currency} {balance:money}.
+      Enquiry call {_:digits}.
+  - id: account-debited-commission-long
+    kind: fee
+    text: |
+      Your {account:label} has been debited with {currency:currency} {amount:money} for
+      Commission Fee Charged at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account
+      Balance: {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+
+  - id: account-debited
+    kind: debit
+    text: |
+      {account:label} debited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Ac Debited at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+  - id: account-debited-long
+    kind: debit
+    text: |
+      Your {account:label} has been debited with {currency:currency} {amount:money} for
+      Account Debited at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account
+      Balance: {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+
+  - id: account-debited-telex-transfer
+    kind: transfer_out
+    text: |
+      {account:label} debited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Telex Transfer at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  # "Transfer to/ref" and "Telex Transfer to/ref", followed by the payee or a reference.
+  - id: account-debited-transfer-to
+    kind: transfer_out
+    text: |
+      {account:label} debited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} {_:lit(Telex)?} Transfer to/ref {counterparty:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-credited-transfer
+    kind: transfer_in
+    text: |
+      {account:label} credited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Transfer Credit at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-credited-transfer-from
+    kind: transfer_in
+    text: |
+      {account:label} credited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Transfer Credit from/ref {counterparty:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-credited-atm-cash-deposit
+    kind: credit
+    text: |
+      {account:label} credited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} ATM Cash Deposit at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label}
+      Balance: {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-credited-cheque-deposit
+    kind: credit
+    text: |
+      {account:label} credited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Cheque Deposit at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-credited-miscellaneous
+    kind: credit
+    text: |
+      {account:label} credited {_:lit(with)?}{_:lit(by)?} {currency:currency} {amount:money}
+      {_:lit(for)?} Misc Credit at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
+      {balance_currency:currency} {balance:money}.
+      {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+
+  - id: account-credited-cash-deposit
+    kind: credit
+    text: |
+      Account {account:label} credit {currency:currency} {amount:money}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)} for Cash Deposit. Bal:
+      {balance_currency:currency}{balance:money}. Enquiry {_:digits}
+
+  - id: account-fee
+    kind: fee
+    text: |
+      Your {account:label} was debited, {currency:currency}{amount:money} as fee
+      at {occurred_at:date(HH:mm, DD-MMM-YY)} Balance: {balance_currency:currency} {balance:money}
+      For more information call {_:digits}
+
+  # ------------------------------------------------------------ Cheques
+  # These name the account by the tail of its number, which is not a label, so it is
+  # discarded. The cheque number is the reference.
+
+  - id: cheque-debited
+    kind: debit
+    text: |
+      Cheque number {reference:digits} for {currency:currency} {amount:money} has been debited
+      from your account xxx{_:digits}.
+      Balance {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  - id: cheque-debited-to-payee
+    kind: debit
+    text: |
+      Cheque number {reference:digits} for {currency:currency} {amount:money} has been debited
+      from your account xxx{_:digits} to {counterparty:text}.
+      Balance {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  # A returned cheque moves no money, so it is a declined debit.
+  - id: cheque-returned
+    kind: debit
+    status: declined
+    text: |
+      Cheque number {reference:digits}
+      for {currency:currency} {amount:money} returned
+      Balance {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  - id: cheque-returned-reason
+    kind: debit
+    status: declined
+    text: |
+      Cheque number {reference:digits}
+      for {currency:currency} {amount:money} returned.
+      Reason: {_:text}
+      Balance {balance_currency:currency} {balance:money}
+      Enquiry {_:digits}
+
+  # ------------------------------------------------------------ Payments to a biller
+  # Made from online banking. The text names no account and prints no balance.
+
+  - id: biller-topup
+    kind: debit
+    text: |
+      Dear Customer, The {counterparty:word} account topup of {currency:currency} {amount:money}
+      for Service Number {_:digits} is successful. The Ref# is {reference:word}. Thank you.
+      Commercial Bank
+
+  - id: biller-bill-payment
+    kind: debit
+    text: |
+      Dear Customer, The {counterparty:word} bill payment of {currency:currency} {amount:money}
+      for Service Number {_:digits} is successful. The Ref# is {reference:word}. Thank you.
+      Commercial Bank
+
+  # ------------------------------------------------------------ Passcodes
+  # The code is always discarded.
+
+  - id: login-code
+    kind: ignore
+    text: |
+      {_:digits} is your {_:word} banking login authorization code for login attempt #
+      {_:digits}. This code will expire in {_:digits} minutes. Thank you.
+
+  - id: login-otp
+    kind: ignore
+    text: |
+      {_:digits} is your Internet Banking OTP for login attempt # {_:digits}. Do not share this
+      OTP with anyone. Thank you.
+
+  - id: purchase-otp
+    kind: ignore
+    text: |
+      {_:digits} is your One Time Password to complete your Online purchase on card ending
+      {_:last4}. This Password will expire in {_:digits} minutes{_:lit(.)?}
+
+  - id: purchase-otp-amount
+    kind: ignore
+    text: |
+      {_:digits} is your One Time Password to complete your Online purchase for
+      {_:currency} {_:money} on card ending {_:last4}. This Password will expire in
+      {_:digits} minutes{_:lit(.)?}
+
+  - id: pin-change-code
+    kind: ignore
+    text: "{_:digits} is your PIN change authorization code for card ending with {_:last4}"
+
+  - id: beneficiary-code
+    kind: ignore
+    text: |
+      {_:digits} is your authorisation code to activate the new {_:text} created on {_:word}
+
+  - id: card-activation-code
+    kind: ignore
+    text: "{_:digits} is your authorisation code to Activate debit card {_:word}"
+
+  - id: magstripe-code
+    kind: ignore
+    text: |
+      {_:digits} is your authorisation code for your request to enable your magstripe
+      transactions abroad.
+
+  - id: biometric-code
+    kind: ignore
+    text: |
+      {_:digits} is the authorisation code to register your device for Biometric/Face ID Login.
+
+  - id: profile-update-code
+    kind: ignore
+    text: "{_:digits} is your authorisation code to update your personal profile online"
+
+  - id: registration-code
+    kind: ignore
+    text: |
+      {_:digits} is your authorisation code to complete your registration to Commercial Bank
+      Online Banking
+
+  - id: telephone-banking-otp
+    kind: ignore
+    text: |
+      Your Commercial Bank Telephone Banking One Time Password (OTP) is {_:digits}. To set New
+      TPIN Call {_:digits}. Guide, English: {_:word} Arabic: {_:word}
+
+  - id: cb-pay-otp
+    kind: ignore
+    text: "Your OTP for enrolling to CB Pay is {_:digits}."
+
+  # ------------------------------------------------------------ Security and profile notices
+
+  - id: pin-changed
+    kind: ignore
+    text: |
+      A new online card PIN change request has been successfully processed on
+      {_:date(DD-MM-YYYY)}, at {_:word} for your card number ending with {_:last4}.For
+      suspicious transaction, call {_:digits}
+
+  - id: device-registered
+    kind: ignore
+    text: |
+      A new device registration for Mobile banking is recorded using your credentials for
+      device: {_:text} at {_:date(HH:mm DD-MMM-YYYY)}. If suspicious, please call {_:digits}.
+      {_:lit(Please ignore this alert if it is a reinstallation of CB Mobile App on this device.)?}
+
+  - id: profile-changed
+    kind: ignore
+    text: |
+      Your CB profile details has been changed on {_:word} at {_:word} .If suspicious, please
+      contact us at {_:digits} or alternatively you can email us at fraudcontrol@cbq.qa
+
+  - id: personal-details-amended
+    kind: ignore
+    text: |
+      Dear Customer, Your Commercial Bank personal details have been amended via {_:text} on
+      {_:word} at {_:text}. If suspicious, please call {_:digits} or alternatively email us at
+      fraudcontrol@cbq.qa
+
+  - id: online-registered
+    kind: ignore
+    text: |
+      Congratulations! You are now registered to CB online channels. The same credentials can
+      be used in both Internet and Mobile banking.If suspicious, please contact us at
+      {_:digits} or alternatively you can email us at fraudcontrol@cbq.qa
+
+  - id: online-access-revoked
+    kind: ignore
+    text: |
+      Dear Customer, Your access to CB online channels is revoked. For assistance, please
+      contact our Call centre at {_:digits}.
+
+  - id: sms-banking-enrolled
+    kind: ignore
+    text: |
+      Dear Customer,
+      You are enrolled in CB SMS Banking. Download CBQ Mobile App & register yourself to access
+      your account. For assistance, please call {_:digits}.
+
+  - id: wallet-card-added
+    kind: ignore
+    text: |
+      You successfully added your card ending {_:word} to your ApplePay Wallet. For more
+      information call {_:digits}.
+
+  - id: credentials-advice
+    kind: ignore
+    text: |
+      #Dear Customer, we strongly suggest that you do not share your personal login ID,
+      password, PIN or account number, Credit Card number and expiry date with anyone, under
+      any circumstances.
+
+  - id: qid-update-required
+    kind: ignore
+    text: |
+      In order to comply with banking regulations, we require an updated copy of your Qatar
+      Identification Document (QID). Kindly upload your QID through Commercial Banks Internet
+      Banking using "Profile update" or you may present it at any of our branches within
+      {_:digits} days, in order to avoid disruption of services.
+
+  - id: qid-expired
+    kind: ignore
+    text: |
+      The copy of your QID with us has expired, we require your QID / RP renewed within
+      {_:digits} days, in order to avoid disruption of services. Enquiry {_:digits}
+
+  # ------------------------------------------------------------ Cards and cheque books to collect
+
+  - id: ready-to-collect
+    kind: ignore
+    text: |
+      Dear Customer, {_:text} is ready, please collect it from Commercial Bank Collection
+      Centre at {_:text} from {_:text} to {_:text} Sunday to Thursday{_:lit(.)?}
+
+  - id: cheque-book-collection-reminder
+    kind: ignore
+    text: |
+      Dear Customer, you are kindly reminded to collect your cheque book, from Commercial Bank
+      Collection Centre at {_:text} from {_:text} to {_:text} Sunday to Thursday within
+      {_:digits} days, after which it will be cancelled.
+
+  - id: cheque-book-ready
+    kind: ignore
+    text: |
+      Dear Customer, your Commercial Bank cheque book is ready for collection at {_:text},
+      request you to collect the same {_:text}. The dispatch reference is {_:word}
+
+  - id: cheque-book-available
+    kind: ignore
+    text: |
+      Dear Customer, your cheque book with reference number {_:word} is available for
+      collection at {_:text}. Please have your cheque book collected after one working day.
+      Kindly visit our website www.cbq.qa for our Branch & Collection Centre working hours
+
+  - id: cheque-book-request-submitted
+    kind: ignore
+    text: |
+      Dear Customer, your cheque book with reference number {_:word} has been submitted
+      successfully. Please use the above reference number for any enquiries .
+
+  - id: cheque-book-request-received
+    kind: ignore
+    text: |
+      We confirm receipt of your new cheque book request. It is currently being processed and
+      will be delivered as requested.
+
+  - id: debit-card-dispatched-barcode
+    kind: ignore
+    text: |
+      Dear Customer, your new / renewed Debit Card has been dispatched to Q Post with barcode
+      reference is {_:word}: CB Kindly ignore this message if you have already collected your
+      card. :CB
+
+  - id: debit-card-dispatched
+    kind: ignore
+    text: |
+      Dear Customer, your Commercial Bank Debit Card has been dispatched to Q Post for
+      delivery. Please collect it immediately. Kindly ignore the message if you have already
+      collected your card.
+
+  - id: collected
+    kind: ignore
+    text: |
+      Dear Customer, Thank you for collecting your {_:text} {_:word} Please use the above
+      reference number for any enquiries
+
+  # ------------------------------------------------------------ Branch visits
+
+  - id: appointment-confirmed
+    kind: ignore
+    text: |
+      Your booking in {_:text} is confirmed for {_:text} at {_:word}, ref # {_:digits}. Thank
+      you for using the web appointment service
+
+  - id: queue-token
+    kind: ignore
+    text: |
+      Your Token # is {_:word}. There are {_:digits?} customers waiting to be served ahead of
+      you. Thank you for helping us stay green by choosing the digital token option.
+
+  - id: queue-token-number
+    kind: ignore
+    text: |
+      Your token number is {_:word}. There are {_:digits} customers ahead of you. Since
+      scheduled appointments are prioritized, please remember to book your next visit in
+      advance using CBQ Mobile App or CB appointment website.
+
+  - id: queue-position
+    kind: ignore
+    text: |
+      Thank you for your patience, There are {_:digits} customers to be served before you.
+      Please make your way to the branch in case you are not already here.
+
+  # ------------------------------------------------------------ Rewards vouchers
+  # Reward points, not money in an account. The voucher number is discarded.
+
+  - id: voucher-issued
+    kind: ignore
+    text: |
+      Thank you for redeeming your Commercial Bank Rewards points for gift vouchers. Your
+      voucher number {_:digits} has a value of {_:currency} {_:money}. Please visit any of our
+      participating partners and present this voucher number.To check the balance on any of
+      your gift vouchers please visit www.cbqrewards.com click "My Account" and scroll down to
+      "Voucher Summary"
+
+  - id: voucher-redeemed
+    kind: ignore
+    text: |
+      You have successfully redeemed your voucher number {_:digits} for an amount of
+      {_:currency} {_:money} on {_:word} {_:word} at {_:text} . To check the balance on any of
+      your gift vouchers please visit www.cbqrewards.com click "My Account" and scroll down to
+      "Voucher Summary"

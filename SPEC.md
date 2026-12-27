@@ -944,3 +944,37 @@ account and what the user picked for unclear lines, and gives what would change.
 makes the same checks again and saves. The opened statement stays in memory between the calls and
 goes with `import.close`, the next file or the end of the command. `import.undo` takes a statement
 out.
+
+### 19.5 The interface
+
+`app/` is a Swift package for macOS 26. `PassbookKit` holds the client of 19.1 and the types it
+answers with, `PassbookUI` every window, and `Passbook` only starts it.
+
+- The app holds no rules about money. A figure on screen comes from an answer. The app only
+  formats it, and subtracts last month's spending from this month's.
+- It loads `state`, `overview` and `settings` when it opens, after each change and once a minute.
+- With no ledger it shows the setup, which waits for permission, runs `setup` and offers
+  `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
+  offers to take over.
+- With no window open it lives in the menu bar only. The menu bar itself never shows an amount.
+- It notifies once when a problem starts: no permission, no Messages, no collector, a failed run,
+  or no run for an hour while the Mac was awake. A notification holds no amount.
+- Hiding amounts also hides the text of a message. The lock is a cover for the windows and does
+  not encrypt anything.
+- A password is dropped from the interface as soon as it is sent.
+- The only request it makes itself is to GitHub for the newest release, on a click or once a day
+  if the user turned that on.
+- Text on screen goes through Swift's localisation, in English for now.
+
+`scripts/demo.ts` makes a home with invented texts and a `passbook` that answers the app without
+launchd, the network or other programs. The app's tests and work on the app use it. It refuses any
+path outside its own directory.
+
+### 19.6 The bundle
+
+`scripts/build-app.sh` writes `dist/passbook.app`. The program is at `Contents/Helpers/passbook`.
+macOS counts it as part of the app, both when the app starts it and when launchd does, because the
+agents name the app in `AssociatedBundleIdentifiers`. One Full Disk Access switch covers both.
+
+The program is signed first, with its entitlements (section 15), and the app around it after that,
+with the hardened runtime and none.

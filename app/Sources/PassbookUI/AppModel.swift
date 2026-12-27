@@ -1,0 +1,310 @@
+import AppKit
+import LocalAuthentication
+import PassbookKit
+import SwiftUI
+
+enum Page: String, CaseIterable, Identifiable {
+    case overview, transactions, statements, sharing, health
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .overview: "Overview"
+        case .transactions: "Transactions"
+        case .statements: "Statements"
+        case .sharing: "Sharing"
+        case .health: "Health"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: "rectangle.grid.1x2"
+        case .transactions: "list.bullet"
+        case .statements: "doc.text"
+        case .sharing: "antenna.radiowaves.left.and.right"
+        case .health: "heart.text.square"
+        }
+    }
+}
+
+/// Something that keeps passbook from reading new texts.
+enum Problem: Equatable {
+    case notInstalled, noPermission, noMessages, late, failed
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .notInstalled: "passbook is not reading new texts"
+        case .noPermission: "passbook may not read Messages"
+        case .noMessages: "Messages is not set up on this Mac"
+        case .late: "passbook has not checked for new texts lately"
+        case .failed: "The last check for new texts failed"
+        }
+    }
+}
+
+/// Everything the windows share: what passbook last said, and the user's choices about the app.
+@Observable
+public final class AppModel {
+    enum Phase { case loading, setup, ready }
+
+    @ObservationIgnored let client: PassbookClient
+    @ObservationIgnored let defaults: UserDefaults
+    @ObservationIgnored private var watcher: Task<Void, Never>?
+    @ObservationIgnored private var lastWake = Date.now
+    @ObservationIgnored private var toldAbout: Problem?
+    @ObservationIgnored var notify: (Problem) -> Void = { _ in }
+
+    private(set) var installed: Installed?
+    private(set) var overview: Overview?
+    private(set) var settings: LedgerSettings?
+    /// Why the last load failed, in words for the user.
+    private(set) var loadError: String?
+    /// Goes up when the ledger may have changed, for views that load their own rows.
+    private(set) var revision = 0
+    private(set) var isChecking = false
+
+    var page: Page? = .overview
+    var filter = TransactionFilter()
+    let importer: ImportModel
+    /// The setup sheet, for someone who has a ledger from the command line already.
+    var isTakingOver = false
+    /// Keeps the first setup on screen until the user leaves it: the ledger exists before it ends.
+    var isSettingUp = false
+    /// The error of something the user just did.
+    var alert: String?
+
+    var hideAmounts: Bool { didSet { defaults.set(hideAmounts, forKey: "hideAmounts") } }
+    private(set) var usesLock: Bool
+    private(set) var isLocked: Bool
+    var checksForUpdates: Bool { didSet { defaults.set(checksForUpdates, forKey: "checksForUpdates") } }
+    var update = UpdateState.unknown
+
+    public init(client: PassbookClient, defaults: UserDefaults = .standard) {
+        self.client = client
+        self.defaults = defaults
+        hideAmounts = defaults.bool(forKey: "hideAmounts")
+        checksForUpdates = defaults.bool(forKey: "checksForUpdates")
+        usesLock = defaults.bool(forKey: "usesLock")
+        isLocked = defaults.bool(forKey: "usesLock")
+        importer = ImportModel(client: client)
+        importer.didChange = { [weak self] in await self?.refresh() }
+    }
+
+    var phase: Phase {
+        guard let installed else { return .loading }
+        return installed.ledger && !isSettingUp ? .ready : .setup
+    }
+
+    // MARK: Loading
+
+    /// Loads everything now, and then again each minute for as long as the app runs.
+    func start() {
+        guard watcher == nil else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lastWake = .now }
+        }
+        let sleeping = [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification]
+        for name in sleeping {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lock() }
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lock() }
+        }
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                await self?.checkForUpdateIfDue()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+    /// Only what is installed, for the setup while it waits.
+    func refreshInstalled() async {
+        if let installed: Installed = try? await client.call("state"), installed != self.installed {
+            self.installed = installed
+        }
+    }
+
+    func refresh() async {
+        do {
+            let installed: Installed = try await client.call("state")
+            if installed != self.installed { self.installed = installed }
+            if installed.ledger {
+                let overview: Overview = try await client.call("overview")
+                if overview != self.overview {
+                    self.overview = overview
+                    revision += 1
+                }
+                let settings: LedgerSettings = try await client.call("settings")
+                if settings != self.settings { self.settings = settings }
+            }
+            loadError = nil
+        } catch {
+            loadError = error.localizedDescription
+        }
+        tellAboutProblem()
+    }
+
+    /// Has passbook look for new texts now.
+    func checkNow() async {
+        guard !isChecking else { return }
+        isChecking = true
+        defer { isChecking = false }
+        await attempt {
+            let run: RunResult = try await self.client.call("collect")
+            if !run.ok { self.alert = run.problem }
+        }
+        await refresh()
+    }
+
+    /// Runs what the user asked for and shows the error if it fails. True when it worked.
+    @discardableResult
+    func attempt(_ work: () async throws -> Void) async -> Bool {
+        do {
+            try await work()
+            return true
+        } catch {
+            alert = error.localizedDescription
+            return false
+        }
+    }
+
+    func change(_ name: String, _ params: [String: JSONValue]) async {
+        await attempt {
+            let run: RunResult = try await self.client.call(
+                "settings.set", params.merging(["name": .string(name)]) { a, _ in a })
+            if !run.ok { self.alert = run.problem }
+        }
+        await refresh()
+    }
+
+    // MARK: Health
+
+    var problem: Problem? {
+        guard let installed, installed.ledger else { return nil }
+        if installed.collector.program == nil { return .notInstalled }
+        // An older passbook has a permission of its own, so only its runs say how it does.
+        if installed.collector.ours {
+            if installed.messages == .denied { return .noPermission }
+            if installed.messages == .missing { return .noMessages }
+        }
+        guard let run = overview?.status.lastRun else { return nil }
+        if !run.ok { return run.error == "MessagesPermissionError" ? .noPermission : .failed }
+        // It checks every 15 minutes while the Mac is awake.
+        let quiet = Date.now.addingTimeInterval(-3600)
+        if run.startedAt < quiet, lastWake < quiet { return .late }
+        return nil
+    }
+
+    private func tellAboutProblem() {
+        guard let problem else {
+            toldAbout = nil
+            return
+        }
+        guard problem != toldAbout else { return }
+        toldAbout = problem
+        notify(problem)
+    }
+
+    // MARK: Names and amounts
+
+    func accountName(_ id: String?) -> String? {
+        guard let id else { return nil }
+        return overview?.accounts.first { $0.id == id }?.name ?? id.split(separator: ":").last.map(String.init)
+    }
+
+    var timezone: TimeZone {
+        overview.flatMap { TimeZone(identifier: $0.status.timezone) } ?? .current
+    }
+
+    func money(_ amount: Decimal?, _ currency: String, signed: Bool = false) -> String {
+        if hideAmounts { return "\(currency) ••••" }
+        guard let amount else { return String(localized: "No amount") }
+        return amount.money(currency, signed: signed)
+    }
+
+    // MARK: Lock
+
+    func lock() {
+        if usesLock { isLocked = true }
+    }
+
+    func unlock() async {
+        if await confirmOwner(String(localized: "unlock passbook")) { isLocked = false }
+    }
+
+    /// Turning the lock on or off takes the same proof as opening it.
+    func setLock(_ on: Bool) async {
+        guard await confirmOwner(String(localized: "change the lock")) else { return }
+        usesLock = on
+        isLocked = false
+        defaults.set(on, forKey: "usesLock")
+    }
+
+    private func confirmOwner(_ reason: String) async -> Bool {
+        do {
+            return try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        } catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) {
+            return false
+        } catch {
+            alert = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: Updates
+
+    enum UpdateState: Equatable {
+        case unknown, checking, current
+        case available(String, URL)
+        case failed(String)
+    }
+
+    func checkForUpdate() async {
+        update = .checking
+        defaults.set(Date.now, forKey: "checkedForUpdate")
+        do {
+            let release = try await Release.latest()
+            if let release, let installed, release.isNewer(than: installed.version) {
+                update = .available(release.tagName, release.htmlUrl)
+            } else {
+                update = .current
+            }
+        } catch {
+            update = .failed(error.localizedDescription)
+        }
+    }
+
+    private func checkForUpdateIfDue() async {
+        guard checksForUpdates, installed != nil else { return }
+        let last = defaults.object(forKey: "checkedForUpdate") as? Date ?? .distantPast
+        if last < .now.addingTimeInterval(-86_400) { await checkForUpdate() }
+    }
+}
+
+struct TransactionFilter: Equatable {
+    enum Show: Hashable { case all, spending, moneyIn, gaps, declined }
+    var show = Show.all
+    var accountId: String?
+    var isActive: Bool { show != .all || accountId != nil }
+
+    var params: [String: JSONValue] {
+        var params: [String: JSONValue] = [:]
+        switch show {
+        case .all: break
+        case .spending: params["spending_only"] = true
+        case .moneyIn: params["type"] = "credit"
+        case .gaps: params["kinds"] = .list(["gap"])
+        case .declined: params["statuses"] = .list(["declined"])
+        }
+        if let accountId { params["account_ids"] = .list([accountId]) }
+        return params
+    }
+}

@@ -35,7 +35,8 @@ export const CODE_SIGN_IDENTIFIER = "io.github.aayushxr.passbook";
 export const APP_BUNDLE_ID = "io.github.aayushxr.passbook.app";
 
 export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
-  const home = homedir();
+  // Bun reads HOME once, so a test or the demo that names another home has to be heard here.
+  const home = env.HOME || homedir();
   const dataDir = env.PASSBOOK_DATA_DIR ?? join(home, "Library", "Application Support", "passbook");
   const configDir = env.PASSBOOK_CONFIG_DIR ?? join(home, ".config", "passbook");
   const logDir = join(home, "Library", "Logs", "passbook");

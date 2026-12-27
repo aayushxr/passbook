@@ -1,0 +1,30 @@
+name: Bank request
+description: Your bank is missing, or passbook does not recognise some of its texts
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Do not paste a real bank text, name, amount, balance, or card or account number. Use invented values.
+  - type: input
+    attributes:
+      label: Bank and country
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Which texts?
+      description: The kind of text, such as a card purchase or a salary, with the wording if you can. Replace every name, number, amount and merchant with an invented one.
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Can you help?
+      description: A pack is built from real texts, so it needs someone with an account at the bank. docs/writing-a-pack.md explains how.
+      options:
+        - label: I can write or test the pack.
+  - type: checkboxes
+    attributes:
+      label: Privacy
+      options:
+        - label: Nothing here comes from my real bank texts, accounts or transactions.
+          required: true

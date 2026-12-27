@@ -7,6 +7,12 @@
 
 passbook is an [MCP](https://modelcontextprotocol.io) server and a read-only JSON API for your bank transactions. It reads the bank texts that arrive on your Mac and turns them into a ledger, which your AI assistant, scripts and apps can query. It is built for banks in Qatar.
 
+Once it is connected, you can ask things like:
+
+- "How much did I spend on groceries this month?"
+- "What subscriptions am I still paying for?"
+- "Where did my money go last week?"
+
 You run your own copy on your own Mac. There is no hosted service and no account to create.
 
 passbook is not affiliated with, endorsed by or supported by any bank.
@@ -40,22 +46,9 @@ Read [Limits](#limits) and [Privacy](docs/privacy.md) first. In particular, what
 
 ## Install
 
-With [Homebrew](https://brew.sh), on macOS 26 and Apple silicon:
+A signed download and a Homebrew cask are coming with version 0.1.0, which is waiting for Apple to notarise it. They will be on the [releases page](https://github.com/aayushxr/passbook/releases). To hear about it, choose Watch, Custom, Releases at the top of this page.
 
-```sh
-brew install --cask aayushxr/tap/passbook
-passbook setup
-```
-
-`setup` creates the data and config directories, installs a launchd agent and starts a first run. The agent runs the collector when Messages writes to its database, and every 15 minutes as a fallback.
-
-The Messages database is protected by macOS, so the first run usually fails for lack of permission. `setup` then opens the Privacy pane of System Settings. Switch passbook on under Full Disk Access there and run `passbook setup` again.
-
-You can also do all of this in the small [Mac app](docs/mac-app.md) that comes with the command. Without Homebrew, download it from [the latest release](https://github.com/aayushxr/passbook/releases/latest).
-
-### Build from source
-
-You need [Bun](https://bun.sh). The project is tested with version 1.4.5.
+Until then, build it from source. You need [Bun](https://bun.sh). The project is tested with version 1.4.5.
 
 ```sh
 git clone https://github.com/aayushxr/passbook.git
@@ -65,25 +58,31 @@ bun run build
 dist/passbook setup
 ```
 
-This writes one executable, `dist/passbook`. Use that path wherever this page says `passbook`, and give that file Full Disk Access. The agent runs the executable from where it was when you ran `setup`. If you move it, run `setup` again.
+This writes one executable, `dist/passbook`. Use its full path wherever this page says `passbook`. The background agent runs it from where it was when you ran `setup`, so if you move it, run `setup` again.
+
+`setup` creates the data and config directories, installs a launchd agent and starts a first run. The agent runs the collector when Messages writes to its database, and every 15 minutes as a fallback.
+
+The Messages database is protected by macOS, so the first run usually fails for lack of permission. `setup` then opens the Privacy pane of System Settings. Switch passbook on under Full Disk Access there and run `setup` again.
 
 macOS ties Full Disk Access to the executable's signature. By default each build gets a new one, so you have to grant access again after every rebuild. To keep the grant, set `PASSBOOK_SIGN_IDENTITY` to the name of a code signing identity in your keychain when you run `bun run build`.
 
+There is also a small [Mac app](docs/mac-app.md), if you would rather not use the terminal.
+
 ## Connect an MCP client
 
-For Claude Code:
+For Claude Code, in the folder you built it in:
 
 ```sh
-claude mcp add --scope user passbook -- "$(which passbook)" mcp
+claude mcp add --scope user passbook -- "$PWD/dist/passbook" mcp
 ```
 
-Other clients need the same two things: the full path to `passbook` as the command, which `which passbook` prints, and `mcp` as its only argument. Many use a JSON file like this:
+Other clients need the same two things: the full path to `passbook` as the command, and `mcp` as its only argument. Many use a JSON file like this:
 
 ```json
 {
   "mcpServers": {
     "passbook": {
-      "command": "/opt/homebrew/bin/passbook",
+      "command": "/Users/you/passbook/dist/passbook",
       "args": ["mcp"]
     }
   }
@@ -250,7 +249,6 @@ Check anything that matters against your bank's app or statement.
 ```sh
 passbook uninstall
 claude mcp remove --scope user passbook
-brew uninstall --cask passbook
 ```
 
 This leaves your ledger and config in place. [Privacy](docs/privacy.md#deleting-your-data) explains how to delete them.

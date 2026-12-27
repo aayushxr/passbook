@@ -1,0 +1,30 @@
+name: Bug
+description: Something does not work
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Do not paste a real bank text, name, amount, balance, or card or account number. Use invented values.
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How can someone else see it?
+      description: The commands you ran, or the steps in the app.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Versions
+      description: Your macOS version, and the passbook version or commit.
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Privacy
+      options:
+        - label: Nothing here comes from my real bank texts, accounts or transactions.
+          required: true

@@ -60,7 +60,7 @@ PASSBOOK_BINARY=/tmp/passbook-demo/passbook swift run Passbook
 
 The demo cannot reach your real ledger or background jobs. The exception is **Open at login**, which belongs to macOS.
 
-Run the tests with `swift test` in `app/`. They run on your Mac and not in CI, so say in the pull request that they pass. To draw every window to a file, in light and dark:
+Run the tests with `swift test` in `app/`. CI runs them too. To draw every window to a file, in light and dark:
 
 ```sh
 PASSBOOK_PICTURES=/tmp/pictures swift test --filter Pictures

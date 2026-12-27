@@ -1,6 +1,187 @@
 # passbook
 
-Turns the bank SMS your Mac already receives into a local ledger, and serves it to an AI
-assistant over MCP. Built for banks in Qatar, starting with QNB.
+passbook reads the bank texts that arrive on your Mac, turns them into a ledger, and lets an AI assistant query that ledger over [MCP](https://modelcontextprotocol.io). It is built for banks in Qatar.
 
-Work in progress. The design is in [SPEC.md](SPEC.md).
+You run your own copy on your own Mac. There is no hosted service and no account to create.
+
+passbook is not affiliated with, endorsed by or supported by any bank.
+
+## How it works
+
+```text
+bank text
+   |
+   v
+Messages on your Mac
+   |
+   v
+passbook collect    runs in the background, matches each text against bank packs
+   |
+   v
+ledger.db           a SQLite file on your Mac
+   |
+   v
+passbook mcp        read-only, started by your MCP client
+   |
+   v
+your assistant
+```
+
+A bank pack is a YAML file that describes the wording of one bank's texts. passbook only reads messages from senders that a pack lists.
+
+## Supported banks
+
+| Bank | Pack | Notes |
+|---|---|---|
+| QNB | [`packs/qnb`](packs/qnb/pack.yaml) | Card purchases, transfers, salary, and other account credits and debits |
+| Commercial Bank | [`packs/cbq`](packs/cbq/pack.yaml) | Built from old texts. The bank may have changed its wording since, so expect some texts not to match |
+
+For another bank, see [Writing a bank pack](docs/writing-a-pack.md).
+
+## Before you install
+
+You need:
+
+- A Mac that receives your bank texts. On your iPhone, turn on Text Message Forwarding for the Mac, or use Messages in iCloud on both devices. Check that a recent bank text shows up in Messages on the Mac.
+- [Bun](https://bun.sh). The project is tested with version 1.4.5.
+- An MCP client that can start a local server, such as Claude Code.
+
+Read [Limits](#limits) and [Privacy](docs/privacy.md) first. In particular, whatever your MCP client reads from the ledger goes to that client's model provider.
+
+## Install
+
+Build from source:
+
+```sh
+git clone https://github.com/aayushxr/passbook.git
+cd passbook
+bun install
+bun run build
+```
+
+This writes one executable, `dist/passbook`. Then set up the background collector:
+
+```sh
+dist/passbook setup
+```
+
+`setup` creates the data and config directories, installs a launchd agent and starts a first run. The agent runs the collector when Messages writes to its database, and every 15 minutes as a fallback.
+
+The Messages database is protected by macOS, so the first run usually fails for lack of permission. `setup` then opens the Privacy pane of System Settings. Give `dist/passbook` Full Disk Access there and run `dist/passbook setup` again.
+
+The agent runs the executable from where it was when you ran `setup`. If you move it, run `setup` again.
+
+### Rebuilding
+
+macOS ties Full Disk Access to the executable's signature. By default each build gets a new one, so you have to grant access again after every rebuild. To keep the grant, set `PASSBOOK_SIGN_IDENTITY` to the name of a code signing identity in your keychain when you run `bun run build`.
+
+## Connect an MCP client
+
+For Claude Code, run this from the passbook directory:
+
+```sh
+claude mcp add --scope user passbook -- "$PWD/dist/passbook" mcp
+```
+
+Other clients need the same two things: the full path to `dist/passbook` as the command, and `mcp` as its only argument. Many use a JSON file like this:
+
+```json
+{
+  "mcpServers": {
+    "passbook": {
+      "command": "/full/path/to/passbook/dist/passbook",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The server needs a ledger, so let the collector finish one run first. It does not need Full Disk Access.
+
+Then ask something like "What did I spend last week, and where?"
+
+## Tools
+
+All six tools are read-only.
+
+| Tool | Returns |
+|---|---|
+| `list_accounts` | Accounts and credit cards, with the last balance a text reported |
+| `list_transactions` | Transactions, filtered by date, account, bank, kind, status, amount or text |
+| `get_transaction` | One transaction, including the original text message |
+| `get_spending_summary` | Spending per currency, grouped by merchant, account, day, month or kind |
+| `get_balance_history` | The balances that texts reported for one account over time |
+| `get_status` | When the collector last ran, how many texts matched, and which packs are loaded |
+
+Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments and gap rows. Refunds are not subtracted.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `passbook setup` | Installs the background collector and checks its permission |
+| `passbook status` | Shows what the ledger holds and when the collector last ran |
+| `passbook unmatched [--show]` | Counts texts that no template matched, by sender. `--show` prints them |
+| `passbook collect [--rebuild]` | Runs the collector once. `--rebuild` parses every stored message again |
+| `passbook mcp` | Runs the MCP server on stdin and stdout |
+| `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack |
+| `passbook pack test <dir>` | Checks a pack against its sample messages |
+| `passbook uninstall` | Removes the background collector. Keeps the ledger and config |
+
+If `passbook` is not on your `PATH`, use `dist/passbook`.
+
+`collect`, `mask` and `unmatched --show` open the Messages database. When you run them yourself, your terminal app needs Full Disk Access too.
+
+## Configuration
+
+Settings live in `~/.config/passbook/config.toml`. Every key is optional.
+
+```toml
+[banks.qnb]
+since = "2026-01-01"            # leave out older messages
+default_account = "SAVPLUS1"    # used when a text names no account
+
+[accounts."qnb:SAVPLUS1"]
+nickname = "Savings"
+
+[accounts."qnb:VISA2"]
+credit_limit = 20000            # in riyals, lets passbook work out what you owe
+
+[cards."qnb:MDEBIT2"]
+account = "qnb:SAVPLUS1"        # the account this debit card draws on
+```
+
+Account and card ids have the form `<pack id>:<label>`, where the label is the short name the bank prints in its texts. `list_accounts` shows the ids passbook has found. Changes apply on the next collector run.
+
+passbook usually works out which account a debit card draws on by comparing balances. Set it under `[cards]` when it cannot.
+
+## Limits
+
+- passbook knows only what your texts say. If a text does not reach the Mac, passbook does not see it.
+- A balance is the last one a text reported. It can be out of date.
+- When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported.
+- Links between debit cards and accounts, and moves between your own accounts, are also inferred.
+- Commercial Bank's card texts often give only the last four digits of the card. Those transactions are listed, but not tied to an account.
+- The ledger is not encrypted. It holds the full text of every message that matched a transaction template.
+- There is no remote access yet. The MCP client has to run on the same Mac.
+
+Check anything that matters against your bank's app or statement.
+
+## Uninstall
+
+```sh
+dist/passbook uninstall
+claude mcp remove --scope user passbook
+```
+
+This leaves your ledger and config in place. [Privacy](docs/privacy.md#deleting-your-data) explains how to delete them.
+
+## More
+
+- [Privacy](docs/privacy.md)
+- [Writing a bank pack](docs/writing-a-pack.md)
+- [Contributing](CONTRIBUTING.md)
+- [Reporting a security problem](SECURITY.md)
+- [Design spec](SPEC.md)
+
+passbook is released under the [MIT License](LICENSE).

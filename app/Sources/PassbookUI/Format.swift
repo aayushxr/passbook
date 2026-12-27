@@ -26,13 +26,18 @@ func minorDigits(_ currency: String) -> Int {
 func readable(_ name: String) -> String {
     guard name == name.uppercased() else { return name }
     let initials = ["ATM", "POS", "USA", "UAE", "UK"]
-    return name.split(separator: " ", omittingEmptySubsequences: true).map { word in
-        let letters = word.allSatisfy { $0.isLetter || $0 == "'" || $0 == "-" }
-        let isInitials = initials.contains(String(word)) || !word.contains { "AEIOUY".contains($0) }
-        guard letters, !isInitials else { return String(word) }
+    func set(_ word: Substring) -> String {
+        // An address has a point inside, an abbreviation at its end.
+        let plain = word.hasSuffix(".") ? word.dropLast() : word
+        let isInitials = initials.contains(String(plain)) || !plain.contains { "AEIOUY".contains($0) }
+        guard plain.allSatisfy({ $0.isLetter || $0 == "'" }), !isInitials else { return String(word) }
         return word.prefix(1) + word.dropFirst().lowercased()
     }
-    .joined(separator: " ")
+    let words = name.split(separator: " ").enumerated().map { place, word in
+        if place > 0, ["OF", "AND", "FOR", "THE"].contains(word) { return word.lowercased() }
+        return word.split(separator: "-", omittingEmptySubsequences: false).map(set).joined(separator: "-")
+    }
+    return words.joined(separator: " ")
 }
 
 /// `YYYY-MM-DD` or `YYYY-MM` as a date, for formatting in UTC.

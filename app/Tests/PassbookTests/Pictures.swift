@@ -30,7 +30,6 @@ struct Pictures {
         try await shoot("import-3-preview", MainWindow(), model, height: 1000)
         await model.importer.save(details)
         try await shoot("statements-after", MainWindow(), model)
-        try await shoot("menu", MenuPanel(), model, width: 340, height: 0)
         // Without a permission the setup waits here.
         try FileManager.default.moveItem(
             at: demo.dir.appending(path: "chat.db"), to: demo.dir.appending(path: "away.db"))
@@ -62,8 +61,7 @@ struct Pictures {
             let window = NSWindow(contentViewController: host)
             window.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            let size = height == 0 ? host.view.fittingSize : NSSize(width: width, height: height)
-            window.setContentSize(size)
+            window.setContentSize(NSSize(width: width, height: height))
             window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
             window.orderFrontRegardless()
             try await Task.sleep(for: .milliseconds(700))

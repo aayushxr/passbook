@@ -202,7 +202,7 @@ private struct LedgerRow: View {
     private func column(_ value: Decimal?, _ currency: String) -> some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            if let value { Printed(amount: value, currency: currency) }
+            if let value { Printed(amount: value, currency: currency).fontDesign(.monospaced) }
         }
         .frame(width: columns.amount)
     }

@@ -11,9 +11,12 @@ import Testing
         #expect(model.loadError == nil)
         #expect(model.phase == .ready)
         #expect(model.problem == nil)
+        // The demo has a server that answers, and no Claude Code.
+        #expect(model.apiIsActive)
+        #expect(model.mcpIsActive)
         #expect(model.accountName("qnb:SAVPLUS1") == "Everyday savings")
-        let overview = try #require(model.overview)
-        #expect(AccountGroup.groups(of: overview.accounts).map(\.id) == ["qnb:SAVPLUS1", "qnb:VISA1"])
+        #expect(model.accountGroups.current.map(\.id) == ["qnb:ESAVERS1", "qnb:SAVPLUS1", "qnb:VISA1"])
+        #expect(model.accountGroups.older.map(\.id) == ["qnb:SAVPLUS9"])
     }
 
     @Test func aMacWithoutALedgerGetsTheSetup() async throws {
@@ -106,6 +109,7 @@ import Testing
     @Test func namesAndFigures() async throws {
         #expect(readable("PALM GROCERY DOHA") == "Palm Grocery Doha")
         #expect(readable("AL RAYYAN ATM 12") == "Al Rayyan ATM 12")
+        #expect(readable("COMM. BANK OF AL-SADD") == "Comm. Bank of Al-Sadd")
         #expect(readable("QNB RIDE APP") == "QNB Ride App")
         #expect(readable("SHOP.EXAMPLE/BILL") == "SHOP.EXAMPLE/BILL")
         #expect(readable("iStore") == "iStore")

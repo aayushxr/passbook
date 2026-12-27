@@ -25,11 +25,11 @@ public struct PassbookApp: App {
         }
         Settings { SettingsView().environment(delegate.model) }
         MenuBarExtra {
-            MenuPanel().environment(delegate.model)
+            MenuContent().environment(delegate.model)
         } label: {
             MenuIcon().environment(delegate.model)
         }
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
     }
 }
 

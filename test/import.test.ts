@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { collect } from "../src/collect/index.ts";
 import { openLedger } from "../src/ledger/index.ts";
@@ -134,7 +134,8 @@ describe("passbook import", () => {
     await expect(add(path, person({}, ["a", "b", "c", PASSWORD]))).rejects.toThrow(
       "was not opened",
     );
-    for (const name of ["ledger.db", "ledger.db-wal"]) {
+    // Some builds of SQLite delete the -wal file on close, so read whatever is there.
+    for (const name of readdirSync(home.paths.dataDir)) {
       const stored = readFileSync(join(home.paths.dataDir, name)).toString("latin1");
       expect(stored).not.toContain(PASSWORD);
       expect(stored).not.toContain("222222");

@@ -7,6 +7,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import packageJson from "../../package.json" with { type: "json" };
 import { loadConfig } from "../config.ts";
+import { ICON_DATA_URI } from "../icon.ts";
 import { assertSchemaSupported, ledgerProblem, openLedger } from "../ledger/index.ts";
 import { QueryError } from "../ledger/queries.ts";
 import type { Paths } from "../paths.ts";
@@ -221,7 +222,12 @@ export function createServer(deps: ServerDeps): McpServer {
   const { timezone, includeMessageText } = deps.config;
 
   const server = new McpServer(
-    { name: "passbook", version: packageJson.version },
+    {
+      name: "passbook",
+      title: "passbook",
+      version: packageJson.version,
+      icons: [{ src: ICON_DATA_URI, mimeType: "image/png", sizes: ["128x128"] }],
+    },
     { instructions: instructions(timezone) },
   );
 

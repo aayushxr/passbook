@@ -148,6 +148,24 @@ describe("who may connect", () => {
   });
 });
 
+test("the icon needs no token, and still only answers to its own name", async () => {
+  const get = (host: string, method = "GET") =>
+    createHandler(
+      { kind: "remote", exposure: FUNNEL, token: TOKEN },
+      { paths, exposure: FUNNEL, log: () => {} },
+    )(new Request("http://x/favicon.ico", { method, headers: { host } }));
+  const icon = await get("mac.example.ts.net:8443");
+  expect(icon.status).toBe(200);
+  expect(icon.headers.get("content-type")).toBe("image/png");
+  expect(
+    Buffer.from(await icon.arrayBuffer())
+      .subarray(1, 4)
+      .toString(),
+  ).toBe("PNG");
+  expect((await get("evil.example")).status).toBe(403);
+  expect((await get("mac.example.ts.net:8443", "POST")).status).toBe(401);
+});
+
 describe("the JSON API", () => {
   test("answers each address, and is never cached", async () => {
     const accounts = await call("local", ACCOUNTS);

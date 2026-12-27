@@ -138,7 +138,7 @@ If a client gets a Cloudflare page instead of an answer, a bot protection settin
 These connect from Anthropic's servers, so they need `passbook expose funnel` or `passbook expose cloudflare`.
 
 1. Run one of those, then `passbook expose token`.
-2. In Claude, add a custom connector with the address that ends in `/mcp`.
+2. In Claude, add a custom connector named `passbook` with the address that ends in `/mcp`.
 3. Choose a request header for authentication, pick `Authorization: Bearer`, and paste the token.
 
 Treat the token like a password: whoever has it can read your balances and transactions. `passbook expose token --new` replaces it.

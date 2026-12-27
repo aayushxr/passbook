@@ -1,0 +1,358 @@
+// The ledger: one SQLite file the collector writes and the MCP server reads (SPEC 3, 8.1).
+// Reads for the MCP tools are in queries.ts.
+
+import { Database } from "bun:sqlite";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { dirname } from "node:path";
+import type {
+  DeriveOutput,
+  MatchedMessage,
+  MessageRow,
+  Outcome,
+  ParsedEvent,
+  RunSummary,
+} from "../types.ts";
+import { type MessageRecord, messageFromRecord } from "./rows.ts";
+import { MIGRATIONS, SCHEMA_VERSION } from "./schema.ts";
+
+export { SCHEMA_VERSION } from "./schema.ts";
+
+/** A read-only open found no ledger file. The collector has not run yet. */
+export class LedgerNotFoundError extends Error {
+  override name = "LedgerNotFoundError";
+  constructor(readonly path: string) {
+    super(`no ledger at ${path}`);
+  }
+}
+
+/**
+ * A read-only open found a file it cannot read. One known cause: the system SQLite on
+ * macOS cannot open a WAL ledger read-only when its `-wal` and `-shm` files are gone,
+ * which a collector run puts right.
+ */
+export class LedgerUnreadableError extends Error {
+  override name = "LedgerUnreadableError";
+  constructor(
+    readonly path: string,
+    cause: unknown,
+  ) {
+    super(
+      `cannot read the ledger at ${path}: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
+  }
+}
+
+/** The ledger was written by a newer passbook than this one. */
+export class LedgerTooNewError extends Error {
+  override name = "LedgerTooNewError";
+  constructor(
+    readonly found: number,
+    readonly supported: number,
+  ) {
+    super(`the ledger has schema ${found} and this passbook understands up to ${supported}`);
+  }
+}
+
+/** The ledger is older than this build and only the collector may migrate it. */
+export class LedgerOutdatedError extends Error {
+  override name = "LedgerOutdatedError";
+  constructor(
+    readonly found: number,
+    readonly supported: number,
+  ) {
+    super(`the ledger has schema ${found} and this passbook needs ${supported}`);
+  }
+}
+
+/**
+ * Opens the ledger. A writable open creates the directory (0700) and the file (0600)
+ * when they are missing, and turns on WAL so a reader never blocks the collector. A
+ * read-only open never creates or changes anything. Neither applies migrations.
+ */
+export function openLedger(path: string, opts: { readonly?: boolean } = {}): Database {
+  if (opts.readonly) {
+    if (!existsSync(path)) throw new LedgerNotFoundError(path);
+    const db = new Database(path, { readonly: true });
+    try {
+      db.run("PRAGMA busy_timeout = 5000");
+      // SQLite opens the file on first use. Use it now, so a ledger that cannot be read
+      // fails here and not in the middle of a query.
+      db.query("SELECT COUNT(*) FROM sqlite_master").get();
+    } catch (error) {
+      db.close();
+      throw new LedgerUnreadableError(path, error);
+    }
+    return db;
+  }
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  // Create the file before SQLite does, so it never exists with a wider mode. SQLite
+  // gives the -wal and -shm files the mode of the main file.
+  closeSync(openSync(path, "a", 0o600));
+  chmodSync(path, 0o600);
+  const db = new Database(path);
+  db.run("PRAGMA busy_timeout = 5000");
+  db.run("PRAGMA journal_mode = WAL");
+  // Overwrite freed pages, so text a row loses does not linger in the file.
+  db.run("PRAGMA secure_delete = ON");
+  return db;
+}
+
+/** The schema version the ledger holds. 0 for a file with no tables yet. */
+export function schemaVersion(db: Database): number {
+  const hasMeta = db
+    .query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'")
+    .get();
+  if (!hasMeta) return 0;
+  const value = getMeta(db, "schema_version");
+  return value === null ? 0 : Number(value);
+}
+
+/**
+ * The check a reader makes before it serves anything. Throws `LedgerTooNewError` for a
+ * ledger from a newer passbook, and `LedgerOutdatedError` for one the collector has yet
+ * to migrate.
+ */
+export function assertSchemaSupported(db: Database): void {
+  const found = schemaVersion(db);
+  if (found > SCHEMA_VERSION) throw new LedgerTooNewError(found, SCHEMA_VERSION);
+  if (found < SCHEMA_VERSION) throw new LedgerOutdatedError(found, SCHEMA_VERSION);
+}
+
+/** Applies the migrations the ledger lacks, in order, in one transaction. */
+export function migrate(db: Database): void {
+  if (schemaVersion(db) === SCHEMA_VERSION) return;
+  db.transaction(() => {
+    // Read again inside the write lock. Another collector may have got here first.
+    const found = schemaVersion(db);
+    if (found > SCHEMA_VERSION) throw new LedgerTooNewError(found, SCHEMA_VERSION);
+    for (const step of MIGRATIONS.slice(found)) db.run(step);
+    setMeta(db, "schema_version", String(SCHEMA_VERSION));
+  }).immediate();
+}
+
+// ---------------------------------------------------------------- meta
+
+export function getMeta(db: Database, key: string): string | null {
+  const row = db
+    .query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?")
+    .get(key);
+  return row?.value ?? null;
+}
+
+export function setMeta(db: Database, key: string, value: string): void {
+  db.query(
+    "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+  ).run(key, value);
+}
+
+// ---------------------------------------------------------------- runs
+
+/** Inserts an unfinished run row and returns its id. `startedAt` is UTC ISO. */
+export function startRun(db: Database, startedAt: string): number {
+  const result = db.query("INSERT INTO runs (started_at) VALUES (?)").run(startedAt);
+  return Number(result.lastInsertRowid);
+}
+
+export function finishRun(db: Database, id: number, summary: RunSummary): void {
+  const result = db
+    .query(
+      `UPDATE runs SET started_at = ?, finished_at = ?, ok = ?, error = ?,
+              seen = ?, matched = ?, ignored = ?, unmatched = ?, rejected = ?
+       WHERE id = ?`,
+    )
+    .run(
+      summary.startedAt,
+      summary.finishedAt,
+      summary.ok ? 1 : 0,
+      summary.error,
+      summary.seen,
+      summary.matched,
+      summary.ignored,
+      summary.unmatched,
+      summary.rejected,
+      id,
+    );
+  if (result.changes === 0) throw new Error(`no run with id ${id}`);
+}
+
+// ---------------------------------------------------------------- messages
+
+/**
+ * Inserts messages, or replaces the rows that share a guid, in one transaction.
+ *
+ * This is where SPEC 2 rule 1 is enforced: a row whose outcome is not `matched` is
+ * stored with no text and no parsed event, whatever the caller passed. A matched row
+ * must carry its pack, template, text and parsed event.
+ */
+export function upsertMessages(db: Database, rows: MessageRow[]): void {
+  if (rows.length === 0) return;
+  const upsert = db.query(
+    `INSERT INTO messages
+       (guid, rowid, sender, received_at, pack_id, outcome, template_id, shape_hash, raw_text, parsed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (guid) DO UPDATE SET
+       rowid = excluded.rowid, sender = excluded.sender, received_at = excluded.received_at,
+       pack_id = excluded.pack_id, outcome = excluded.outcome,
+       template_id = excluded.template_id, shape_hash = excluded.shape_hash,
+       raw_text = excluded.raw_text, parsed = excluded.parsed`,
+  );
+  db.transaction(() => {
+    for (const row of rows) {
+      const matched = row.outcome === "matched";
+      if (
+        matched &&
+        (row.packId === null ||
+          row.templateId === null ||
+          row.rawText === null ||
+          row.parsed === null)
+      ) {
+        throw new Error(`matched message ${row.guid} lacks a pack, template, text or event`);
+      }
+      upsert.run(
+        row.guid,
+        row.rowId,
+        row.sender,
+        row.receivedAt,
+        row.packId,
+        row.outcome,
+        row.templateId,
+        row.shapeHash,
+        matched ? row.rawText : null,
+        matched ? JSON.stringify(row.parsed) : null,
+      );
+    }
+  }).immediate();
+}
+
+export interface MessageFilter {
+  /** Keep only these outcomes. Empty or absent keeps all. */
+  outcomes?: Outcome[];
+  packId?: string;
+  /** Sender exactly as stored. */
+  sender?: string;
+}
+
+/** Ingest log rows in `received_at`, then `rowid` order. */
+export function listMessages(db: Database, filter: MessageFilter = {}): MessageRow[] {
+  const where: string[] = [];
+  const args: string[] = [];
+  if (filter.outcomes && filter.outcomes.length > 0) {
+    where.push(`outcome IN (${filter.outcomes.map(() => "?").join(", ")})`);
+    args.push(...filter.outcomes);
+  }
+  if (filter.packId !== undefined) {
+    where.push("pack_id = ?");
+    args.push(filter.packId);
+  }
+  if (filter.sender !== undefined) {
+    where.push("sender = ?");
+    args.push(filter.sender);
+  }
+  const sql =
+    "SELECT guid, rowid, sender, received_at, pack_id, outcome, template_id, shape_hash, " +
+    "raw_text, parsed FROM messages" +
+    (where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "") +
+    " ORDER BY received_at, rowid, guid";
+  return db
+    .prepare<MessageRecord, string[]>(sql)
+    .all(...args)
+    .map(messageFromRecord);
+}
+
+/** Every matched message, in the order the derivation walks them (SPEC 10). */
+export function listMatched(db: Database): MatchedMessage[] {
+  interface Row {
+    guid: string;
+    rowid: number;
+    pack_id: string;
+    template_id: string;
+    received_at: string;
+    parsed: string;
+  }
+  return db
+    .query<Row, []>(
+      `SELECT guid, rowid, pack_id, template_id, received_at, parsed FROM messages
+       WHERE outcome = 'matched' ORDER BY received_at, rowid, guid`,
+    )
+    .all()
+    .map((r) => ({
+      guid: r.guid,
+      rowId: r.rowid,
+      packId: r.pack_id,
+      templateId: r.template_id,
+      receivedAt: r.received_at,
+      event: JSON.parse(r.parsed) as ParsedEvent,
+    }));
+}
+
+// ---------------------------------------------------------------- derived tables
+
+/**
+ * Replaces `accounts`, `cards` and `transactions` with a fresh derivation, in one
+ * transaction. A reader sees the old tables or the new ones, never a mix.
+ */
+export function replaceDerived(db: Database, out: DeriveOutput): void {
+  const insertAccount = db.query(
+    `INSERT INTO accounts (id, bank, label, kind, currency, nickname, credit_limit_minor,
+                           balance_minor, balance_at, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insertCard = db.query(
+    "INSERT INTO cards (id, bank, label, kind, account_id, link_source) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+  const insertTransaction = db.query(
+    `INSERT INTO transactions
+       (id, message_guid, bank, account_id, card_id, kind, direction, status, amount_minor,
+        currency, approximate, merchant, counterparty, balance_minor, occurred_at, value_date,
+        template_id, account_resolution, internal, window_start)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  db.transaction(() => {
+    db.run("DELETE FROM transactions");
+    db.run("DELETE FROM cards");
+    db.run("DELETE FROM accounts");
+    for (const a of out.accounts) {
+      insertAccount.run(
+        a.id,
+        a.bank,
+        a.label,
+        a.kind,
+        a.currency,
+        a.nickname,
+        a.creditLimitMinor,
+        a.balanceMinor,
+        a.balanceAt,
+        a.firstSeenAt,
+        a.lastSeenAt,
+      );
+    }
+    for (const c of out.cards) {
+      insertCard.run(c.id, c.bank, c.label, c.kind, c.accountId, c.linkSource);
+    }
+    for (const t of out.transactions) {
+      insertTransaction.run(
+        t.id,
+        t.messageGuid,
+        t.bank,
+        t.accountId,
+        t.cardId,
+        t.kind,
+        t.direction,
+        t.status,
+        t.amountMinor,
+        t.currency,
+        t.approximate ? 1 : 0,
+        t.merchant,
+        t.counterparty,
+        t.balanceMinor,
+        t.occurredAt,
+        t.valueDate,
+        t.templateId,
+        t.accountResolution,
+        t.internal ? 1 : 0,
+        t.windowStart,
+      );
+    }
+  }).immediate();
+}

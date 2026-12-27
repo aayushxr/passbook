@@ -13,24 +13,10 @@ passbook is not affiliated with, endorsed by or supported by any bank.
 
 ## How it works
 
-```text
-bank text
-   |
-   v
-Messages on your Mac
-   |
-   v
-passbook collect    runs in the background, matches each text against bank packs
-   |
-   v
-ledger.db           a SQLite file on your Mac
-   |
-   v
-passbook mcp        read-only, started by your MCP client
-   |
-   v
-your assistant
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works.svg" alt="Your bank sends a text. On your Mac, Messages receives it, passbook collect reads it in the background with the help of bank packs, and writes it to ledger.db, a SQLite file. Your assistant starts passbook mcp, which reads the ledger and cannot change it.">
+</picture>
 
 A bank pack is a YAML file that describes the wording of one bank's texts. passbook only reads messages from senders that a pack lists.
 

@@ -124,7 +124,7 @@ Spending covers purchases, cash withdrawals, outgoing transfers, fees and other 
 | `passbook unmatched [--show]` | Counts texts that no template matched, by sender. `--show` prints them |
 | `passbook collect [--rebuild]` | Runs the collector once. `--rebuild` parses every stored message again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
-| `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack |
+| `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack. `--redact <word>` replaces a word everywhere, such as your name |
 | `passbook pack test <dir>` | Checks a pack against its sample messages |
 | `passbook uninstall` | Removes the background collector. Keeps the ledger and config |
 

@@ -23,21 +23,30 @@ bun run passbook mask --sender "DuneBank" --out ~/dunebank/fixtures.json
 ```text
 Wrote 9 fixtures to /Users/you/dunebank/fixtures.json, from 11 messages.
 Skipped 2 groups with fewer than 3 messages.
+Kept these words: Dune Bank card purchase Amount QAR At Time Balance transfer received Account From Date passcode Use it to approve a payment of Do not share
+If one is personal, such as your name, run this again with --redact <word>.
 Read the file before you share it. Masking by rule can miss a name.
 ```
 
 The command replaces the file if it already exists, so do not run it again over fixtures you have edited.
 
-It sorts messages into groups by their first five words, ignoring digits. In each group, words that every message shares are kept as the bank's wording. Words that differ are replaced with made-up ones. Digits and dates become random.
+It sorts messages into groups by their first five words, ignoring numbers. In each group, words that every message shares are kept as the bank's wording. Words that differ are replaced with made-up ones. Digits and dates become random.
 
-Two options change what you get:
+Look for your own name in the words it kept. To replace a word everywhere, name it with `--redact`. You can give the option more than once:
 
+```sh
+bun run passbook mask --sender "DuneBank" --out ~/dunebank/fixtures.json --redact Hamad --redact Alpha
+```
+
+Three options change what you get:
+
+- `--redact <word>` replaces a word wherever it stands, in capitals or lowercase. It must be the whole word as the bank writes it.
 - `--min-count <n>` sets how many messages a group needs. The default is 3 and the lowest is 2. Smaller groups are skipped, because one message cannot show which words are fixed.
 - `--samples <n>` sets how many messages to write per group. The default is 3.
 
 ### Read the masked file
 
-Read every message before you share the file or commit it. Masking keeps any word that is the same in every message of a group. If each text starts with "Dear" and your name, your name is still there. So is a shop, if every message in the group came from that shop.
+Read every message before you share the file or commit it. Masking keeps any word that is the same in every message of a group. If each text starts with "Dear" and your name, your name is still there unless you gave it to `--redact`. So is a shop, if every message in the group came from that shop.
 
 Replace anything personal by hand with something invented.
 

@@ -13,7 +13,8 @@ import type { Pack, PackLabel } from "../types.ts";
 const DEFAULT_MIN_COUNT = 3;
 const DEFAULT_SAMPLES = 3;
 
-const USAGE = "passbook mask --sender <name> --out <file> [--min-count <n>] [--samples <n>]";
+const USAGE =
+  "passbook mask --sender <name> --out <file> [--redact <word>]... [--min-count <n>] [--samples <n>]";
 
 export interface MaskRequest {
   /** Path of the Messages database. */
@@ -24,6 +25,8 @@ export interface MaskRequest {
   out: string;
   minCount: number;
   samples: number;
+  /** Words to replace wherever they stand. */
+  redact?: string[];
   /** Loaded packs. The labels of a pack that lists the sender are kept in the fixtures. */
   packs: Pack[];
   random?: () => number;
@@ -33,6 +36,8 @@ export interface MaskSummary {
   /** Messages from the sender that had text. */
   messages: number;
   fixtures: number;
+  /** The words the fixtures took over from the messages. */
+  keptWords: string[];
   skippedGroups: number;
 }
 
@@ -53,14 +58,15 @@ export function writeMaskedFixtures(request: MaskRequest): MaskSummary {
   }
   if (messages.length === 0) throw new Error(`no messages from the sender "${request.sender}"`);
 
-  const { fixtures, skippedGroups } = maskMessages(messages, {
+  const { fixtures, keptWords, skippedGroups } = maskMessages(messages, {
     minCount: request.minCount,
     samples: request.samples,
+    redact: request.redact ?? [],
     labels: labelsForSender(request.packs, key),
     ...(request.random ? { random: request.random } : {}),
   });
   writeFileSync(request.out, `${JSON.stringify(fixtures, null, 2)}\n`);
-  return { messages: messages.length, fixtures: fixtures.length, skippedGroups };
+  return { messages: messages.length, fixtures: fixtures.length, keptWords, skippedGroups };
 }
 
 /** The account and card labels of every pack that lists the sender key. */
@@ -78,6 +84,12 @@ export async function run(args: string[]): Promise<number> {
   const lines = [
     `Wrote ${count(summary.fixtures, "fixture")} to ${options.out}, from ${count(summary.messages, "message")}.`,
     `Skipped ${count(summary.skippedGroups, "group")} with fewer than ${count(options.minCount, "message")}.`,
+    ...(summary.keptWords.length > 0
+      ? [
+          `Kept these words: ${summary.keptWords.join(" ")}`,
+          "If one is personal, such as your name, run this again with --redact <word>.",
+        ]
+      : []),
     "Read the file before you share it. Masking by rule can miss a name.",
   ];
   process.stdout.write(`${lines.join("\n")}\n`);
@@ -89,11 +101,13 @@ interface Options {
   out: string;
   minCount: number;
   samples: number;
+  redact: string[];
 }
 
 function parseArgs(args: string[]): Options {
   const values = new Map<string, string>();
-  const known = ["--sender", "--out", "--min-count", "--samples"];
+  const redact: string[] = [];
+  const known = ["--redact", "--sender", "--out", "--min-count", "--samples"];
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? "";
     const equals = arg.indexOf("=");
@@ -103,6 +117,13 @@ function parseArgs(args: string[]): Options {
     if (value === undefined || value === "") {
       throw new Error(`mask: ${name} needs a value, usage: ${USAGE}`);
     }
+    if (name === "--redact") {
+      if (!/[\p{L}\p{N}]/u.test(value))
+        throw new Error("mask: --redact must hold a letter or digit");
+      redact.push(value);
+      continue;
+    }
+    if (values.has(name)) throw new Error(`mask: ${name} is given twice, usage: ${USAGE}`);
     values.set(name, value);
   }
 
@@ -116,6 +137,7 @@ function parseArgs(args: string[]): Options {
     // One message cannot show which of its words are fixed.
     minCount: wholeNumber(values, "--min-count", DEFAULT_MIN_COUNT, 2),
     samples: wholeNumber(values, "--samples", DEFAULT_SAMPLES, 1),
+    redact,
   };
 }
 

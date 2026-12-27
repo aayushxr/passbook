@@ -317,7 +317,7 @@ transactions(id, message_guid, bank, account_id, card_id,
 - `status` is `posted`, `pending`, `declined` or `inferred`. Only gap rows are
   `inferred`.
 - `shape_hash` is the first 16 hex characters of the SHA-256 of the normalised text with
-  every digit replaced by `#`. It lets `passbook status` say how many distinct unknown
+  every digit, of any script, replaced by `#`. It lets `passbook status` say how many distinct unknown
   messages arrived without keeping any of them.
 
 Migrations are numbered SQL steps applied in order inside a transaction. The collector
@@ -547,7 +547,7 @@ without a text, not a transaction the bank reported.
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
 | `passbook pack test <dir>` | runs a pack's fixtures |
-| `passbook mask --sender <name> --out <file>` | writes masked fixtures for a sender |
+| `passbook mask --sender <name> --out <file> [--redact <word>]... [--min-count <n>] [--samples <n>]` | writes masked fixtures for a sender |
 | `passbook setup` | installs the launchd agent and checks permission |
 | `passbook uninstall` | removes the launchd agent. Leaves the ledger and config |
 
@@ -559,7 +559,8 @@ Every command exits non-zero on failure and prints one line that names the probl
 publishing their finances.
 
 1. Read every message from the sender. Group messages by the first five words of the
-   digit-stripped text.
+   text with its numbers removed. A number with its separators, such as `1,234.50`, is
+   removed whole, so amounts of different sizes stay in one group.
 2. Skip a group with fewer than `--min-count` messages (default 3). One message cannot
    show which words are fixed.
 3. Within a group, compare messages line by line. The words every message shares at the
@@ -567,12 +568,15 @@ publishing their finances.
 4. Replace every digit with a random digit. Replace a date or time with a random valid
    one in the same format.
 5. Replace each varying word with a made-up word of the same length and capitalisation.
-   Account and card labels are kept when a pack for the sender defines them.
-6. Write up to `--samples` messages per group (default 3) as fixtures with an empty
-   `expect`.
+   Account and card labels are kept when a pack for the sender defines them. A word given
+   with `--redact` is replaced wherever it stands, in fixed text too. It is compared whole
+   and without regard to case, and a phrase counts as its separate words.
+6. Write up to `--samples` messages per group (default 3) as fixtures without an `expect`,
+   which the person writing the pack adds.
 
-The command prints how many groups it skipped, and tells the user to read the file
-before sharing it. Masking by rule can miss a name.
+The command prints how many groups it skipped and the fixed words it kept, so that the user
+can spot their own name among them, and tells the user to read the file before sharing it.
+Masking by rule can miss a name.
 
 ## 15. Setup, launchd and signing
 

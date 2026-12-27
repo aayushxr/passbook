@@ -116,10 +116,25 @@ test("writes masked fixtures for the sender and says what it skipped", () => {
   expect(result.stdout).toContain(`Wrote 3 fixtures to ${out}, from 6 messages.`);
   expect(result.stdout).toContain("Skipped 2 groups with fewer than 3 messages.");
   expect(result.stdout).toContain("Read the file before you share it.");
-  expect(result.stdout.trim().split("\n")).toHaveLength(3);
-  for (const text of ["debit card", "Hamad", "code", PHONE]) {
+  expect(result.stdout).toContain(
+    "Kept these words: Your debit card has been used for a purchase details number",
+  );
+  // Words of skipped groups and replaced words are not among them.
+  for (const text of ["Hamad", "code", "Falcon", PHONE]) {
     expect(result.stdout).not.toContain(text);
   }
+});
+
+test("--redact can be given more than once", () => {
+  const out = outFile();
+  const args = ["mask", "--sender", "testbank", "--out", out];
+  const result = passbook([...args, "--redact", "debit", "--redact=Location"]);
+  expect(result.exitCode).toBe(0);
+  for (const { text } of readFixtures(out)) {
+    expect(text).toMatch(/^Your [a-z]{5} card has been used/);
+    expect(text).not.toMatch(/\bdebit\b|location/i);
+  }
+  expect(result.stdout).not.toContain("debit");
 });
 
 test("--min-count and --samples change what is written", () => {
@@ -152,6 +167,9 @@ test("fails with one line when an argument is missing or wrong", () => {
     [["mask", "--sender", "testbank", "--out", out, "--min-count", "1"], "--min-count must be"],
     [["mask", "--sender", "testbank", "--out", out, "--samples", "0"], "--samples must be"],
     [["mask", "--sender", "testbank", "--out", out, "--samples", "2.5"], "--samples must be"],
+    [["mask", "--sender", "testbank", "--out", out, "--redact", ""], "--redact needs a value"],
+    [["mask", "--sender", "testbank", "--out", out, "--redact", " -"], "--redact must hold"],
+    [["mask", "--sender", "a", "--sender", "b", "--out", out], "--sender is given twice"],
     [["mask", "--sender", "testbank", "--out", out, "--all"], 'unknown argument "--all"'],
   ];
   for (const [args, problem] of cases) {
@@ -210,7 +228,7 @@ test("keeps the labels of a pack that lists the sender", () => {
     packs: [PACK],
     random: seededRandom(3),
   });
-  expect(summary).toEqual({ messages: 6, fixtures: 3, skippedGroups: 2 });
+  expect(summary).toMatchObject({ messages: 6, fixtures: 3, skippedGroups: 2 });
   expect(
     readFixtures(withPack).map((fixture) => /Card number: (\S+)/.exec(fixture.text)?.[1]),
   ).toEqual(["MDEBIT1", "MDEBIT2", "MDEBIT3"]);

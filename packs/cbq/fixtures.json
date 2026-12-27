@@ -2643,8 +2643,6 @@
       "fields": {
         "amount": 13000,
         "currency": "QAR",
-        "balance": 944490,
-        "balance_currency": "QAR",
         "occurred_at": "2023-11-14T10:13:00.000Z"
       }
     }
@@ -2659,8 +2657,6 @@
       "fields": {
         "amount": 600,
         "currency": "QAR",
-        "balance": 798117,
-        "balance_currency": "QAR",
         "occurred_at": "2019-05-25T20:26:00.000Z"
       }
     }
@@ -2675,8 +2671,6 @@
       "fields": {
         "amount": 16592,
         "currency": "QAR",
-        "balance": 774414,
-        "balance_currency": "QAR",
         "occurred_at": "2024-04-18T23:01:00.000Z"
       }
     }

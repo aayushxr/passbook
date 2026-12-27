@@ -2,13 +2,14 @@
 // stdout. Every path the child can reach is inside a temporary directory.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { migrate, openLedger, SCHEMA_VERSION, setMeta } from "../src/ledger/index.ts";
 import { id, seedLedger, TEXT_MARK } from "../src/mcp/testing.ts";
+import { ledgerContents } from "./helpers/home.ts";
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 
@@ -183,6 +184,31 @@ describe("passbook mcp serves", () => {
     }
   });
 
+  test("no message text when the config turns it off", async () => {
+    const h = home();
+    writeLedger(h, seedLedger);
+    writeFileSync(join(h.configDir, "config.toml"), "include_message_text = false\n");
+    const call = { name: "get_transaction", arguments: { id: id("a") } };
+    const requests = [
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "passbook-test", version: "0.0.0" },
+        },
+      },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      { jsonrpc: "2.0", id: 2, method: "tools/call", params: call },
+    ];
+    const exit = await runMcp(h, requests.map((r) => `${JSON.stringify(r)}\n`).join(""));
+    expect(exit.code).toBe(0);
+    expect(exit.stdout).toContain(id("a"));
+    expect(exit.stdout).not.toContain(TEXT_MARK);
+  });
+
   test("only protocol messages on stdout, and exits cleanly when stdin ends", async () => {
     const h = home();
     writeLedger(h, seedLedger);
@@ -226,15 +252,19 @@ describe("passbook mcp serves", () => {
     expect(byId(3).content[0].text).toBe("start_date must be a date written YYYY-MM-DD");
   });
 
-  test("and leaves the ledger and its directory as they were", async () => {
+  test("and leaves the ledger and its permissions as they were", async () => {
     const h = home();
     writeLedger(h, seedLedger);
-    const before = [...new Bun.Glob("*").scanSync(h.dataDir)].sort();
-    const bytes = await Bun.file(h.ledgerDb).bytes();
+    const state = () => ({
+      contents: ledgerContents(h.ledgerDb),
+      ledgerMode: statSync(h.ledgerDb).mode,
+      directoryMode: statSync(h.dataDir).mode,
+    });
+    const before = state();
     const exit = await runMcp(h);
     expect(exit.code).toBe(0);
     expect(exit.stdout).toBe("");
-    expect([...new Bun.Glob("*").scanSync(h.dataDir)].sort()).toEqual(before);
-    expect(await Bun.file(h.ledgerDb).bytes()).toEqual(bytes);
+    // A reader may leave SQLite's `-wal` and `-shm` files behind. What they hold is the same.
+    expect(state()).toEqual(before);
   });
 });

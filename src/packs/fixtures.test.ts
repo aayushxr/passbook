@@ -225,3 +225,36 @@ test("fixtures that cannot be read are one failure", async () => {
     `${join(wrong.dir, "fixtures.json")}: must be a list of fixtures`,
   ]);
 });
+
+test("a transaction fixture with a passcode in its text fails", async () => {
+  const withMerchant = (merchant: string, id: string): Fixture => ({
+    ...purchase,
+    id,
+    text: `Card DEBIT2 paid QAR 12.50 at ${merchant}. Balance 74`,
+    expect: {
+      outcome: "matched",
+      template: "purchase",
+      fields: { card: "DEBIT2", currency: "QAR", amount: 1250, merchant, balance: 7400 },
+    },
+  });
+  const secrets = [
+    "SHOP with OTP 4321",
+    "SHOP otp4321",
+    "SHOP one-time password 4321",
+    "SHOP One Time\nPasscode 4321",
+    "SHOP passcode 4321",
+    "SHOP PIN: 4321",
+    "SHOP security code 4321",
+    "SHOP رمز التحقق 4321",
+  ].map((merchant) => merchant.replace("\n", " "));
+  for (const merchant of secrets) {
+    const { failures } = await run([withMerchant(merchant, "f9")]);
+    expect(failures).toContain(
+      "f9: a transaction must not hold a passcode or PIN, because its text is stored",
+    );
+  }
+  for (const merchant of ["PINK SPINNER", "HOTPOT HOUSE", "TOP PINE", "BARCODE CAFE"]) {
+    const { failures } = await run([withMerchant(merchant, "f9")]);
+    expect(failures.filter((failure) => failure.startsWith("f9"))).toEqual([]);
+  }
+});

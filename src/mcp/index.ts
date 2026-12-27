@@ -11,6 +11,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import { loadConfig } from "../config.ts";
 import {
   assertSchemaSupported,
+  getMeta,
   LedgerNotFoundError,
   LedgerOutdatedError,
   LedgerTooNewError,
@@ -49,8 +50,8 @@ export interface ServerDeps {
   /** Whether `get_transaction` returns the original message text. No other tool ever does. */
   includeRawText: boolean;
   /**
-   * The packs `get_status` reports as loaded. The ledger does not record them, so the
-   * caller that loaded them passes them in. Leave it out and the tool reports none.
+   * The packs `get_status` reports as loaded. `serveStdio` reads them from the ledger,
+   * where the collector records them. Leave it out and the tool reports none.
    */
   packs?: readonly PackSummary[];
 }
@@ -529,6 +530,11 @@ function openForServing(path: string): Database {
   return db;
 }
 
+/** The packs the last good collector run loaded. None when no run has recorded them. */
+function recordedPacks(db: Database): PackSummary[] {
+  return JSON.parse(getMeta(db, "packs") ?? "[]") as PackSummary[];
+}
+
 /**
  * Serves the ledger over MCP on stdin and stdout until the client closes the stream.
  * Stdout carries the protocol and nothing else.
@@ -551,8 +557,8 @@ export async function serveStdio(paths: Paths): Promise<void> {
   }
 
   try {
-    // The collector ticket passes `packs` here once it can load them.
-    const server = createServer({ db, config, includeRawText: true });
+    const packs = recordedPacks(db);
+    const server = createServer({ db, config, includeRawText: true, packs });
     const closed = new Promise<void>((resolve) => {
       server.server.onclose = resolve;
     });

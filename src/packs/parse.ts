@@ -5,6 +5,7 @@ import { isTimezone } from "../time.ts";
 import type {
   CardKind,
   Direction,
+  EventKind,
   EventStatus,
   LabelKind,
   Pack,
@@ -15,6 +16,7 @@ import type {
 } from "../types.ts";
 import { PackError } from "./errors.ts";
 import { isMapping, type Mapping } from "./mapping.ts";
+import { parseStatements } from "./statement.ts";
 import { compilePack } from "./template.ts";
 
 const PACK_KEYS = [
@@ -26,6 +28,7 @@ const PACK_KEYS = [
   "senders",
   "labels",
   "templates",
+  "statements",
 ];
 const LABEL_KEYS = ["prefix", "kind"];
 const TEMPLATE_KEYS = [
@@ -42,7 +45,7 @@ const TEMPLATE_KEYS = [
 
 const LABEL_KINDS: LabelKind[] = ["deposit", "debit_card", "credit_card"];
 const CARD_KINDS: CardKind[] = ["debit_card", "credit_card"];
-const TEMPLATE_KINDS: TemplateKind[] = [
+const EVENT_KINDS: EventKind[] = [
   "purchase",
   "cash_withdrawal",
   "transfer_out",
@@ -53,8 +56,8 @@ const TEMPLATE_KINDS: TemplateKind[] = [
   "refund",
   "fee",
   "card_payment",
-  "ignore",
 ];
+const TEMPLATE_KINDS: TemplateKind[] = [...EVENT_KINDS, "ignore"];
 const STATUSES: EventStatus[] = ["posted", "pending", "declined"];
 const DIRECTIONS: Direction[] = ["debit", "credit"];
 
@@ -213,6 +216,9 @@ export function parsePack(yamlText: string, sourceName: string): Pack {
     senders,
     labels,
     templates,
+    ...(document.statements !== undefined && {
+      statements: parseStatements(document.statements, EVENT_KINDS, fail),
+    }),
     hash: sha256(yamlText),
   };
   compilePack(pack, sourceName);

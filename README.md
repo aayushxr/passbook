@@ -33,7 +33,7 @@ A bank pack is a YAML file that describes the wording of one bank's texts. passb
 
 | Bank | Pack | Notes |
 |---|---|---|
-| QNB | [`packs/qnb`](packs/qnb/pack.yaml) | Card purchases, transfers, salary, and other account credits and debits |
+| QNB | [`packs/qnb`](packs/qnb/pack.yaml) | Card purchases, transfers, salary, and other account credits and debits. Also reads savings account statements |
 | Commercial Bank | [`packs/cbq`](packs/cbq/pack.yaml) | Built from old texts. The bank may have changed its wording since, so expect some texts not to match |
 
 For another bank, see [Writing a bank pack](docs/writing-a-pack.md).
@@ -149,6 +149,25 @@ These connect from Anthropic's servers, so they need `passbook expose funnel` or
 
 Treat the token like a password: whoever has it can read your balances and transactions. `passbook expose token --new` replaces it.
 
+## Import a bank statement
+
+Texts miss things: interest, refunds, a final amount that differs. Your bank's statement has them all. For now passbook reads the PDF statement of a QNB savings account.
+
+```sh
+passbook import ~/Downloads/statement.pdf
+```
+
+It asks for the file's password if there is one, checks that the statement adds up, and works out which account it is for. Then it shows what would change and saves only if you say yes.
+
+After that, for the days the statement covers:
+
+- Each transaction has the bank's final amount, and the exact time from the text.
+- Transactions no text told of are added.
+- Gap rows disappear, because nothing is missing any more.
+- A text the bank never charged stops counting as spending.
+
+passbook does not keep the file or the password. `passbook import list` shows what you imported, and `passbook import undo <id>` takes one out and puts everything back.
+
 ## Tools
 
 All six tools are read-only.
@@ -162,7 +181,7 @@ All six tools are read-only.
 | `get_balance_history` | The balances that texts reported for one account over time |
 | `get_status` | When the collector last ran, how many texts matched, which packs are loaded and which were skipped |
 
-Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments and gap rows. Refunds are not subtracted.
+Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments, gap rows and texts a statement shows were never charged. Refunds are not subtracted.
 
 ## Commands
 
@@ -172,6 +191,9 @@ Spending covers purchases, cash withdrawals, outgoing transfers, fees and other 
 | `passbook status` | Shows what the ledger holds and when the collector last ran |
 | `passbook unmatched [--show]` | Counts texts that no template matched, by sender. `--show` prints them |
 | `passbook collect [--rebuild]` | Runs the collector once. `--rebuild` parses every stored message again |
+| `passbook import <file>` | Adds a bank statement, after showing what it changes |
+| `passbook import list` | Lists the statements you added |
+| `passbook import undo <id>` | Takes one out again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
 | `passbook serve [install \| uninstall]` | Runs the web server, or installs it in the background |
 | `passbook expose [tailscale \| funnel \| cloudflare <name> \| off \| token]` | Shows or changes who can reach the web server |
@@ -220,14 +242,14 @@ passbook usually works out which account a debit card draws on by comparing bala
 
 ## Limits
 
-- passbook knows only what your texts say. If a text does not reach the Mac, passbook does not see it.
+- passbook knows only what your texts and imported statements say. If a text does not reach the Mac, passbook does not see it until a statement shows it.
+- Only QNB savings statements can be imported so far. Credit card statements cannot.
 - A balance is the last one a text reported. It can be out of date.
 - When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported.
 - Links between debit cards and accounts, and moves between your own accounts, are also inferred.
 - Commercial Bank's card texts often give only the last four digits of the card. Debit card transactions are tied to an account once the balances show which one, or when you set it. Credit card transactions are listed, but not tied to an account.
 - When passbook cannot tell which account a transaction is on, it leaves the account empty.
 - The ledger is not encrypted. It holds the full text of every message that matched a transaction template.
-- There is no remote access yet. The MCP client has to run on the same Mac.
 
 Check anything that matters against your bank's app or statement.
 

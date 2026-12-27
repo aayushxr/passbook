@@ -81,6 +81,20 @@ export function presentTransaction(t: Transaction, timezone: string) {
     account_resolution: t.accountResolution,
     template_id: t.templateId,
     reference: t.reference,
+    source: t.source,
+    posted_on: t.postedOn,
+    statement_name: t.statementName,
+    possible_duplicate: t.possibleDuplicate,
+    ...(t.textCurrency !== null && {
+      text_amount: toMajorOrNull(t.textAmountMinor, t.textCurrency),
+      text_amount_minor: t.textAmountMinor,
+      text_currency: t.textCurrency,
+    }),
+    ...(t.foreignCurrency !== null && {
+      foreign_amount: toMajorOrNull(t.foreignAmountMinor, t.foreignCurrency),
+      foreign_amount_minor: t.foreignAmountMinor,
+      foreign_currency: t.foreignCurrency,
+    }),
   };
 }
 
@@ -160,6 +174,11 @@ export function presentStatus(status: LedgerStatus, packs: RecordedPacks, timezo
     transactions: status.transactions,
     transactions_without_account: status.transactionsWithoutAccount,
     gaps: status.gaps,
+    statements: status.statements.map(({ accountId, startsOn, endsOn }) => ({
+      account_id: accountId,
+      starts_on: startsOn,
+      ends_on: endsOn,
+    })),
     packs: packs.loaded.map((pack) => ({
       id: pack.id,
       name: pack.name,

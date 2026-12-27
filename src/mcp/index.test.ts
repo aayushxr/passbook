@@ -99,7 +99,7 @@ describe("the server", () => {
     }
     expect(description("list_transactions")).toContain("money that moved without a text");
     expect(description("list_transactions")).toContain("Declined rows are left out");
-    expect(description("get_spending_summary")).toContain("Declined rows, gap rows and credits");
+    expect(description("get_spending_summary")).toContain("Declined rows, gap rows, rows");
     expect(description("get_spending_summary")).toContain("between the user's own accounts");
     expect(description("get_balance_history")).toContain("gap rows never do");
     expect(description("get_transaction")).toContain("`message_text`");
@@ -230,6 +230,10 @@ describe("list_transactions", () => {
       account_resolution: "card_link",
       template_id: "debit-card-purchase",
       reference: null,
+      source: "text",
+      posted_on: null,
+      statement_name: null,
+      possible_duplicate: false,
     });
     expect(data.transactions[1]).toMatchObject({ amount: 120.5, amount_minor: 12050 });
   });
@@ -714,6 +718,7 @@ describe("get_status", () => {
       transactions_without_account: 1,
       gaps: 1,
       packs: [],
+      statements: [],
       skipped_packs: [],
     });
   });

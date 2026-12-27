@@ -49,7 +49,7 @@ const KINDS = [
   "gap",
 ] as const;
 
-const STATUSES = ["posted", "pending", "declined", "inferred"] as const;
+const STATUSES = ["posted", "pending", "declined", "inferred", "not_on_statement"] as const;
 
 // ---------------------------------------------------------------- inputs
 
@@ -105,8 +105,8 @@ export const listTransactionsInput = z.strictObject({
     .array(z.enum(STATUSES))
     .optional()
     .describe(
-      "Keep only these statuses. Default `posted`, `pending` and `inferred`; `declined` rows " +
-        "appear only when named here",
+      "Keep only these statuses. Default every one but `declined`, whose rows appear only when " +
+        "named here",
     ),
   min_amount: amountInput("Smallest amount to include"),
   max_amount: amountInput("Largest amount to include"),
@@ -114,7 +114,7 @@ export const listTransactionsInput = z.strictObject({
   query: z
     .string()
     .optional()
-    .describe("Text to find in the merchant or the counterparty, ignoring case"),
+    .describe("Text to find in the merchant, the counterparty or `statement_name`, ignoring case"),
   spending_only: z.boolean().optional().describe("True keeps only rows that count as spending"),
   sort_by: z
     .enum(["date", "amount"])
@@ -127,7 +127,10 @@ export const listTransactionsInput = z.strictObject({
 });
 
 export const getTransactionInput = z.strictObject({
-  id: z.string().min(1).describe("A transaction id from list_transactions, like `tx_…` or `gap_…`"),
+  id: z
+    .string()
+    .min(1)
+    .describe("A transaction id from list_transactions, like `tx_…`, `st_…` or `gap_…`"),
 });
 
 export const getSpendingSummaryInput = z.strictObject({

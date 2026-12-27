@@ -4,11 +4,9 @@
 import type { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { loadConfig } from "../config.ts";
-import { derive } from "../derive/index.ts";
 import {
   finishRun,
   getMeta,
-  listMatched,
   listMessages,
   migrate,
   openLedger,
@@ -19,13 +17,12 @@ import {
   startRun,
   upsertMessages,
 } from "../ledger/index.ts";
+import { listStatements } from "../ledger/statements.ts";
 import { type MessagesDb, openMessages, readByGuids, readMessages } from "../messages/index.ts";
 import { type LoadedPacks, loadPacks, matchMessage } from "../packs/index.ts";
 import type { Paths } from "../paths.ts";
 import { sha256, shapeHash } from "../text.ts";
-import { startOfDayUtc } from "../time.ts";
 import type {
-  Config,
   IncomingMessage,
   KnownPack,
   MatchResult,
@@ -38,6 +35,7 @@ import type {
 } from "../types.ts";
 import { takeLock } from "./lock.ts";
 import { describeProblem, errorName } from "./problem.ts";
+import { rebuild, sinceFilter } from "./rebuild.ts";
 
 export interface CollectOptions {
   paths: Paths;
@@ -152,8 +150,7 @@ async function run(
   const result = db
     .transaction((): CollectResult => {
       upsertMessages(db, [...changed, ...added]);
-      const messages = listMatched(db).filter(isIncluded);
-      replaceDerived(db, derive({ messages, packs: known, config }));
+      replaceDerived(db, rebuild(db, config, known, listStatements(db)).output);
       setMeta(db, "cursor_rowid", String(lastRowId));
       setMeta(db, "packs_hash", packsHash);
       setMeta(db, "config_hash", config.hash);
@@ -263,16 +260,6 @@ function toRow(
     rawText: matched ? text : null,
     parsed: matched ? result.event : null,
   };
-}
-
-/** Whether a message arrived on or after its bank's `since`, a date in the config's zone. */
-function sinceFilter(config: Config): (row: Pick<MessageRow, "packId" | "receivedAt">) => boolean {
-  const starts = new Map<string, number>();
-  for (const [bank, { since }] of Object.entries(config.banks)) {
-    if (since !== undefined) starts.set(bank, Date.parse(startOfDayUtc(since, config.timezone)));
-  }
-  return ({ packId, receivedAt }) =>
-    Date.parse(receivedAt) >= (starts.get(packId ?? "") ?? Number.NEGATIVE_INFINITY);
 }
 
 function summarisePack(pack: Pack): PackSummary {

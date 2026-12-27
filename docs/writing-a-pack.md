@@ -343,3 +343,22 @@ Use `regex` when `text` cannot describe the wording. Named groups are the fields
 The regex must also match the whole message, and ignores case. Line breaks have already become single spaces. Unlike in `text`, a space in a regex matches exactly one space.
 
 The built-in [QNB pack](../packs/qnb/pack.yaml) has more examples.
+
+### Statements
+
+A pack can also describe the bank's PDF statement, so that `passbook import` can read it. This part is optional. [`packs/qnb/pack.yaml`](../packs/qnb/pack.yaml) has a complete example under `statements`.
+
+| Key | Meaning |
+|---|---|
+| `id` | A name for the layout |
+| `account_kind` | `deposit` or `credit_card` |
+| `date` | Format of the date column, such as `DD/MM/YYYY` |
+| `columns` | What the bank prints above `date`, `description`, `debit`, `credit` and `balance` |
+| `summary` | What it prints above `account`, `currency`, `debit`, `credit`, `opening` and `closing` |
+| `opening`, `closing` | The description of the rows with the first and the last balance |
+| `currencies` | The bank's name for each currency, with its code |
+| `lines` | Each `type` the bank prints on the first row of a line, with its `kind` and patterns for `details` |
+
+`details` patterns are regular expressions. They run on the rows below the first, joined by line breaks, and the first one that fits is used. They can capture `name`, `reference`, `day`, `month`, `year`, `hour`, `minute`, `currency` and `amount`. The last two are for a purchase in another currency.
+
+passbook refuses a statement that does not add up, so a mistake in the layout shows at once. Never commit a real statement. Test with an invented one, as `src/statements/read.test.ts` does.

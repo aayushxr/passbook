@@ -124,6 +124,14 @@ describe("the whole derivation", () => {
         accountResolution: "label",
         internal: false,
         windowStart: null,
+        source: "text",
+        postedOn: null,
+        textAmountMinor: null,
+        textCurrency: null,
+        foreignAmountMinor: null,
+        foreignCurrency: null,
+        statementName: null,
+        possibleDuplicate: false,
       },
     ]);
   });

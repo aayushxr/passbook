@@ -49,11 +49,21 @@ One-time passcodes and PINs stay out of the ledger because they arrive in messag
 
 If a pack changes and a stored message is now ignored or rejected, passbook removes its text. If no template fits the message any more, passbook removes the text only while Messages still has the message. Once you have deleted it from Messages, the ledger holds the only copy, so passbook keeps the text and the transaction.
 
+### Statements
+
+`passbook import` reads the file you name and nothing else. From each line it keeps the date, the amount, the balance, the kind of transaction, the name of the shop or person, and the reference. From the file it keeps the name, a fingerprint, and the opening and closing balance.
+
+It does not keep the file, its password, your IBAN, your card numbers or the rest of what the statement says about a line. It asks for the password each time and shows nothing while you type.
+
+To recognise the account next time, it keeps the last four digits of the account number and a fingerprint of the whole number. An account number is short, so someone who has your ledger could work it out from the fingerprint.
+
+An assistant sees imported transactions like any others, but it cannot import a file. That works only in a terminal on your Mac.
+
 ## Files on disk
 
 | Path | Contents |
 |---|---|
-| `~/Library/Application Support/passbook/ledger.db` | Transactions, accounts, balances, the text of matched messages, and a history of collector runs |
+| `~/Library/Application Support/passbook/ledger.db` | Transactions, accounts, balances, imported statement lines, the text of matched messages, and a history of collector runs |
 | `ledger.db-wal` and `ledger.db-shm`, in the same directory | SQLite working files. They can hold the same data as the ledger |
 | `collect.lock`, in the same directory | An empty file that stops two collector runs from overlapping |
 | `~/.config/passbook/config.toml` | Your settings, including account nicknames and credit limits |

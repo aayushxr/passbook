@@ -928,6 +928,7 @@ describe("ledgerStatus", () => {
         transactions: 0,
         transactionsWithoutAccount: 0,
         gaps: 0,
+        statements: [],
       });
     } finally {
       empty.cleanup();
@@ -992,6 +993,7 @@ describe("ledgerStatus", () => {
         transactions: 16,
         transactionsWithoutAccount: 1,
         gaps: 1,
+        statements: [],
       });
 
       // A run that is still going, or died, shows as the last run with no result yet.

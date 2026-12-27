@@ -145,6 +145,14 @@ export class Chain {
       accountResolution: "chain",
       internal: false,
       windowStart: before.tx.occurredAt,
+      source: "text",
+      postedOn: null,
+      textAmountMinor: null,
+      textCurrency: null,
+      foreignAmountMinor: null,
+      foreignCurrency: null,
+      statementName: null,
+      possibleDuplicate: false,
     };
   }
 }

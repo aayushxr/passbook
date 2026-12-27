@@ -24,13 +24,21 @@ import {
 const SPENDING_RULE =
   "A row counts as spending when it is a debit, its status is `posted` or `pending`, its kind " +
   "is `purchase`, `cash_withdrawal`, `transfer_out`, `debit` or `fee`, and it is not a move " +
-  "between the user's own accounts. Declined rows, gap rows and credits never count.";
+  "between the user's own accounts. Declined rows, gap rows, rows with status " +
+  "`not_on_statement` and credits never count, and of a possible duplicate only the " +
+  "statement's row does.";
 
 const GAP_RULE =
   "A row of kind `gap` (status `inferred`) is not a transaction the bank reported. It is money " +
   "that moved without a text: two balances in a row on the account did not add up, and the " +
   "row holds the difference. It happened some time between `window_start` and `occurred_at` " +
   "and has no merchant.";
+
+const STATEMENT_RULE =
+  "The user can also import the bank's own statements. `source` says where a row is from: " +
+  "`text`, `statement` (the bank sent no text) or `both`. A statement has the last word on the " +
+  "amount, so where one covers a period its figures are final. Status `not_on_statement` is a " +
+  "text whose money the statement never shows, such as a payment that was cancelled.";
 
 const MONEY_RULE =
   "Every amount comes twice: as a decimal number in major units of its currency (`amount`: " +
@@ -47,12 +55,13 @@ const dateRule = (timezone: string): string =>
 const instructions = (timezone: string): string =>
   [
     "passbook is a read-only ledger built from the bank SMS this Mac receives. It knows only " +
-      "what those texts said: there are no categories, and a balance is as fresh as the last " +
+      "what those texts and any imported statements said: there are no categories, and a balance is as fresh as the last " +
       "text that reported one.",
     MONEY_RULE,
     `${timeRule(timezone)} Date filters are calendar dates in the same timezone, start ` +
       "inclusive and end exclusive.",
     GAP_RULE,
+    STATEMENT_RULE,
     SPENDING_RULE,
     "Call get_status to see how recent the data is before treating a period as complete.",
   ].join("\n\n");
@@ -94,9 +103,14 @@ const listTransactionsDescription = (timezone: string): string =>
       "`spending` (true when the row counts as spending), `account_resolution` (how the " +
       "account was worked out; `none` means it could not be), `template_id` and `reference` " +
       "(the bank's reference, if it printed one).",
+    `${STATEMENT_RULE} \`posted_on\` is the date on the statement and \`statement_name\` the shop ` +
+      "or person as it names them. `text_amount` with `text_currency` is what the text said, " +
+      "present only when the statement settled another amount. `foreign_amount` with " +
+      "`foreign_currency` is the amount in the currency of the purchase, when it was another. " +
+      "`possible_duplicate` is true on a text and a statement row that may be the same payment.",
     `${MONEY_RULE} ${timeRule(timezone)} ${dateRule(timezone)}`,
-    "Rows with status `posted`, `pending` and `inferred` are returned by default. Declined " +
-      "rows are left out unless `statuses` names `declined`. Internal moves are returned and " +
+    "Rows of every status but `declined` are returned by default. Declined rows are left " +
+      "out unless `statuses` names `declined`. Internal moves are returned and " +
       "marked `internal`.",
     GAP_RULE,
     `\`spending_only\` keeps only rows that count as spending. ${SPENDING_RULE}`,
@@ -108,7 +122,7 @@ const getTransactionDescription = (includeMessageText: boolean, timezone: string
       "plus `message_guid`" +
       (includeMessageText
         ? " and `message_text`, the original text of the bank message the transaction was " +
-          "read from. A gap row has no message, so its `message_guid` and `message_text` are " +
+          "read from. A gap row and a row only a statement has have no message, so their `message_guid` and `message_text` are " +
           "null."
         : ". This server does not return the text of the bank message."),
     `${MONEY_RULE} ${timeRule(timezone)}`,
@@ -160,7 +174,8 @@ const getStatusDescription = (timezone: string): string =>
       "carried a link), `unknown_shapes` (how many different wordings the unmatched messages " +
       "have), `accounts`, `transactions` (every row, gap rows included), " +
       "`transactions_without_account`, `gaps` (rows that stand for money that moved without " +
-      "a text), `packs` (the bank packs loaded, each with `id`, `name` and `templates`, its " +
+      "a text), `statements` (each imported statement, with `account_id`, `starts_on` and " +
+      "`ends_on`; in between, the ledger has everything on that account), `packs` (the bank packs loaded, each with `id`, `name` and `templates`, its " +
       "template count), `skipped_packs` (bank packs the user added that could not be used, " +
       "each with `dir`, its directory, and `error`, what is wrong with it: messages from that " +
       "bank may be missing until it is corrected) and `timezone`.",

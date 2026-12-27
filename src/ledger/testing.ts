@@ -92,6 +92,14 @@ export function makeTransaction(guid: string, over: Partial<Transaction> = {}): 
     accountResolution: "none",
     internal: false,
     windowStart: null,
+    source: "text",
+    postedOn: null,
+    textAmountMinor: null,
+    textCurrency: null,
+    foreignAmountMinor: null,
+    foreignCurrency: null,
+    statementName: null,
+    possibleDuplicate: false,
     ...over,
   };
 }

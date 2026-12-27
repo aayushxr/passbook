@@ -68,6 +68,14 @@ describe("the balance chain", () => {
         accountResolution: "chain",
         internal: false,
         windowStart: at("09:00"),
+        source: "text",
+        postedOn: null,
+        textAmountMinor: null,
+        textCurrency: null,
+        foreignAmountMinor: null,
+        foreignCurrency: null,
+        statementName: null,
+        possibleDuplicate: false,
       },
     ]);
     // The gap row sits between the two events it separates.

@@ -434,3 +434,46 @@ templates:
       {_:text}.
       During this time, some services may be temporarily unavailable. We regret any
       inconvenience caused and thank you for your understanding.
+# The PDF statement of a savings account, as QNB's app and website give it.
+statements:
+  - id: savings
+    account_kind: deposit
+    date: DD/MM/YYYY
+    columns:
+      date: Date
+      description: Description
+      debit: Debit
+      credit: Credit
+      balance: Balance
+    summary:
+      account: Account
+      currency: Currency
+      debit: Total Debit
+      credit: Total Credit
+      opening: Opening Balance
+      closing: Closing Balance
+    opening: OPENING BALANCE
+    closing: CLOSING BALANCE
+    currencies: { QATARI RIYAL: QAR }
+    lines:
+      - type: NAPS-PURCHASE
+        kind: purchase
+        details: &purchase
+          # At a terminal in Qatar: card, shop, then the time and a reference. Before the shop
+          # stands POS, or a row with the number of the terminal.
+          - '^\S+\n(?:POS |\S*\d\n)(?<name>.+)\n(?<day>\d\d)/(?<month>\d\d) (?<hour>\d\d)(?<minute>\d\d) \S+ (?<reference>\d+)'
+          # Through Visa or Mastercard: the currency, amount and day of the purchase, then the shop.
+          - '^\S+ AUTH .+\n(?<currency>\d{3}) (?<amount>[\d,.]+) (?<day>\d\d)(?<month>\d\d)(?<year>\d{4})\n(?<name>.+)\n(?<reference>\d+)'
+      - { type: POS-PURCHASE, kind: purchase, details: *purchase }
+      - { type: P.O.S.REFUND, kind: refund, details: *purchase }
+      # Numbers come first, then the person's name, which is the first row without a digit.
+      - type: FAWRAN CR
+        kind: transfer_in
+        details: &transfer
+          - '^(?:.*\d.*\n)+(?<name>\D+)\n(?<reference>\S*\d\S*)'
+      - { type: FAWRAN DR, kind: transfer_out, details: *transfer }
+      - { type: Charges/Fees, kind: fee }
+      - type: SALARY
+        kind: salary
+        details: ['^(?<name>\D+)(?:\n|$)']
+      - { type: INT/PFT, kind: credit }

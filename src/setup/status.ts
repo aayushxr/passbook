@@ -17,6 +17,10 @@ export function statusText(db: Database, timezone: string): string {
     ["Transactions", status.transactions],
     ["Without an account", status.transactions_without_account],
     ["Gaps", status.gaps],
+    ...status.statements.map(({ account_id, starts_on, ends_on }): [string, string] => [
+      "Statement",
+      `${account_id}, ${starts_on} to ${ends_on}`,
+    ]),
     [
       "Packs",
       status.packs.map((pack) => `${pack.id} (${pack.templates} templates)`).join(", ") || "none",

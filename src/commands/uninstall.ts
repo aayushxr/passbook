@@ -1,6 +1,15 @@
-// Placeholder. The ticket that owns this command replaces the body.
+// `passbook uninstall`: removes the background collector and nothing else (SPEC 13).
 
-export async function run(_args: string[]): Promise<number> {
-  process.stderr.write("passbook: `uninstall` is not built yet\n");
-  return 1;
+import { resolvePaths } from "../paths.ts";
+import { uninstall } from "../setup/index.ts";
+import { realSystem, type System } from "../setup/system.ts";
+
+export async function run(args: string[], system: System = realSystem): Promise<number> {
+  if (args.length > 0) throw new Error("usage: passbook uninstall");
+  await uninstall({
+    paths: resolvePaths(),
+    system,
+    print: (line) => process.stdout.write(`${line}\n`),
+  });
+  return 0;
 }

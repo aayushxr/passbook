@@ -182,21 +182,27 @@ Matching:
    merchant names such as `APPLE.COM/BILL` are legitimate.
 
 Placeholders have the form `{name:type}`. A trailing `?` on the type makes the
-placeholder optional. `{{` is a literal brace.
+placeholder optional. `{{` is a literal `{` and `}}` is a literal `}`.
 
 | Type | Matches | Value |
 |---|---|---|
-| `money` | `1,234.50`, `7724`, `.1` | minor units |
+| `money` | `1,234.50`, `7724`, `.1`, `-828.17` | minor units, negative when the bank prints a minus |
 | `currency` | three capital letters | the code |
 | `label` | one of the pack's label prefixes plus digits | the label |
 | `last4` | four digits | the digits |
 | `digits` | one or more digits | discarded unless named |
 | `word` | a run without whitespace | the text |
 | `text` | anything, as little as possible | trimmed text |
-| `date(FORMAT)` | a date or date and time; tokens `DD MM YYYY YY HH mm ss` | ISO date or UTC time, read in the pack's timezone |
+| `date(FORMAT)` | a date or date and time; tokens `DD MM MMM YYYY YY HH hh mm ss A`, where `MMM` is a month name such as `Jul`, `hh` a 12-hour hour and `A` is `AM` or `PM` | ISO date or UTC time, read in the pack's timezone |
 | `lit(TEXT)` | the literal TEXT | `true` when present |
 
-An amount with more decimal places than the currency allows does not match.
+An amount with more decimal places than the currency allows does not match. Decimal
+places come from a built-in ISO 4217 table. A `text` value is taken from the normalised
+message, so runs of spaces inside it are single spaces.
+
+Each field takes only the types that fit it: `amount` and `balance` take `money`, `card`
+takes `label` or `last4`, `value_date` takes a date without a time and `occurred_at` a
+date with a time. Any other pairing is a pack error.
 
 A `regex` template uses named groups with the same field names, plus a `types` map
 where a field needs a non-default type.
@@ -227,13 +233,15 @@ field.
 ```json
 { "outcome": "matched", "template": "debit-card-purchase",
   "fields": { "card": "MDEBIT2", "amount": 772400, "currency": "QAR",
-              "merchant": "NOOR MINI MART", "balance": 7400 } }
+              "merchant": "NOOR MINI MART", "balance": 7400,
+              "balance_currency": "QAR" } }
 { "outcome": "ignored", "template": "login-notice" }
 { "outcome": "unmatched" }
+{ "outcome": "rejected" }
 ```
 
-`fields` lists every field the template yields, by the names of section 6.3, with money
-in minor units. A fixture with no `expect` yet fails the pack test. `passbook pack test <dir>` loads the
+`fields` lists every field the template yields and no others, by the names of section
+6.3, with money in minor units. A message with a link expects `rejected`. A fixture with no `expect` yet fails the pack test. `passbook pack test <dir>` loads the
 pack, runs every fixture and prints one line per failure. It exits non-zero on any
 failure, on a fixture that matches two templates, and on a template no fixture
 exercises. `bun test` runs it for every pack in `packs/`.

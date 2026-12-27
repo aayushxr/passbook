@@ -8,3 +8,4 @@ dist/
 .env
 
 .build/
+*.bun-build

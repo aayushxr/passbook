@@ -8,6 +8,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import packageJson from "../../package.json" with { type: "json" };
 import { errorName } from "../collect/problem.ts";
 import { ConfigError, loadConfig } from "../config.ts";
+import { ICON_PNG } from "../icon.ts";
 import { ledgerProblem } from "../ledger/index.ts";
 import { createServer, openForServing } from "../mcp/index.ts";
 import { createTools, type ServerDeps } from "../mcp/tools.ts";
@@ -17,6 +18,7 @@ import { apiCall, callerError } from "./api.ts";
 import { type Exposure, needsToken } from "./state.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const OWN_ROUTES = ["/mcp", "/healthz", "/favicon.ico"];
 
 export interface ServeOptions {
   paths: Paths;
@@ -108,10 +110,7 @@ async function answer(
 ): Promise<Answer> {
   const url = new URL(request.url);
   const call = apiCall(url);
-  const route =
-    url.pathname === "/mcp" || url.pathname === "/healthz"
-      ? url.pathname
-      : (call?.route ?? "(unknown)");
+  const route = OWN_ROUTES.includes(url.pathname) ? url.pathname : (call?.route ?? "(unknown)");
   const reply = (status: number, body: unknown, headers?: Record<string, string>): Answer => ({
     route,
     response: json(status, body, headers),
@@ -123,6 +122,13 @@ async function answer(
     if (policy.kind === "remote") return reply(200, { ok: true });
     const { version } = packageJson;
     return reply(200, { ok: true, name: "passbook", version, exposed: exposure?.mode ?? null });
+  }
+  // Clients fetch the icon without the token. It is only the logo, the same for everyone.
+  if (route === "/favicon.ico" && request.method === "GET") {
+    return {
+      route,
+      response: new Response(ICON_PNG, { headers: { "content-type": "image/png" } }),
+    };
   }
   const refusal = checkCaller(request, policy);
   if (refusal) {

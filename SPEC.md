@@ -745,7 +745,8 @@ Every request is checked in this order, and the first failure ends it.
 | remote, `funnel` or `cloudflare` | `Authorization: Bearer <token>` |
 
 The remote listener always leaves out message text. `GET /healthz` skips the second check
-and tells a remote caller only that something is there.
+and tells a remote caller only that something is there. `GET /favicon.ico` skips it too and
+returns the logo, because clients fetch a server's icon without the token.
 
 The token is 32 random bytes. It is kept in the login Keychain, compared by hash in constant
 time, and never logged. When it is missing the remote listener stays closed.

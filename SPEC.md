@@ -232,7 +232,8 @@ field.
 { "outcome": "unmatched" }
 ```
 
-`fields` lists every field the template yields. `passbook pack test <dir>` loads the
+`fields` lists every field the template yields, by the names of section 6.3, with money
+in minor units. A fixture with no `expect` yet fails the pack test. `passbook pack test <dir>` loads the
 pack, runs every fixture and prints one line per failure. It exits non-zero on any
 failure, on a fixture that matches two templates, and on a template no fixture
 exercises. `bun test` runs it for every pack in `packs/`.
@@ -290,8 +291,9 @@ transactions(id, message_guid, bank, account_id, card_id,
 - An account id is `<pack id>:<label>`, for example `qnb:SAVPLUS1`. Account `kind` is
   `deposit` or `credit_card`. A credit card is an account, and its balance is available
   credit.
-- A card id has the same form. The `cards` table holds debit cards and the deposit
-  account each one draws on. `link_source` is `config`, `chain` or `none`.
+- A card id has the same form. The `cards` table holds every card. A debit card row
+  names the deposit account it draws on, and its `link_source` is `config`, `chain` or
+  `none`. A credit card row points at its own account, with `link_source` `self`.
 - A transaction id is `tx_` plus the first 16 hex characters of the SHA-256 of the
   message guid. A gap row's id is `gap_` plus the same hash over the account id and the
   ids of the transactions on each side. Ids therefore survive a rebuild.

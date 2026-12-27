@@ -1,0 +1,242 @@
+// Types shared across modules. This file is the contract between them (SPEC section 5).
+// Change it only when a ticket needs to, and say so in the pull request.
+
+export type Outcome = "matched" | "ignored" | "unmatched" | "rejected";
+
+export type LabelKind = "deposit" | "debit_card" | "credit_card";
+
+export type Direction = "debit" | "credit";
+
+/** What a template can produce. `ignore` recognises a message that is not a transaction. */
+export type TemplateKind =
+  | "purchase"
+  | "cash_withdrawal"
+  | "transfer_out"
+  | "transfer_in"
+  | "salary"
+  | "debit"
+  | "credit"
+  | "refund"
+  | "fee"
+  | "card_payment"
+  | "ignore";
+
+export type EventKind = Exclude<TemplateKind, "ignore">;
+
+/** `gap` exists only on derived rows (SPEC 10.2). */
+export type TransactionKind = EventKind | "gap";
+
+export type EventStatus = "posted" | "pending" | "declined";
+
+/** `inferred` exists only on gap rows. */
+export type TransactionStatus = EventStatus | "inferred";
+
+// ---------------------------------------------------------------- Messages
+
+export interface IncomingMessage {
+  rowId: number;
+  guid: string;
+  /** Sender exactly as Messages stores it. Compare with `senderKey()`. */
+  sender: string;
+  /** Null when Messages holds no readable body. */
+  text: string | null;
+  receivedAt: Date;
+}
+
+// ---------------------------------------------------------------- Packs
+
+export interface PackLabel {
+  prefix: string;
+  kind: LabelKind;
+}
+
+export interface PackTemplate {
+  id: string;
+  kind: TemplateKind;
+  status: EventStatus;
+  /** Present only when the pack overrides the default for the kind. */
+  direction?: Direction;
+  /** Exactly one of `text` and `regex` is set. */
+  text?: string;
+  regex?: string;
+  /** For `regex` templates: field name to placeholder type, where the default is wrong. */
+  types?: Record<string, string>;
+  /** Constant fields added to every match. */
+  set?: TemplateFields;
+}
+
+export interface Pack {
+  id: string;
+  name: string;
+  country: string;
+  /** Default ISO 4217 code for amounts that print no currency. */
+  currency: string;
+  /** IANA zone the bank prints dates in. */
+  timezone: string;
+  /** Sender keys, already passed through `senderKey()`. */
+  senders: string[];
+  labels: PackLabel[];
+  templates: PackTemplate[];
+  /** SHA-256 of the pack file's text. Changes when the pack changes. */
+  hash: string;
+}
+
+/**
+ * The named values a template captured, in the vocabulary of SPEC 6.3.
+ * Money is in minor units. This is what a fixture's `expect.fields` is compared with.
+ */
+export type TemplateFields = Record<string, string | number | boolean>;
+
+/** A transaction as one message describes it, before accounts are resolved. */
+export interface ParsedEvent {
+  kind: EventKind;
+  direction: Direction;
+  status: EventStatus;
+  /** Null when the bank printed no amount, which happens on some declines. */
+  amountMinor: number | null;
+  currency: string;
+  approximate: boolean;
+  /** Deposit account label. */
+  account?: string;
+  /** Card label, or the last four digits when the bank prints those. */
+  card?: string;
+  merchant?: string;
+  counterparty?: string;
+  balanceMinor?: number;
+  balanceCurrency?: string;
+  /** ISO date, `YYYY-MM-DD`. */
+  valueDate?: string;
+  /** UTC ISO time the bank printed, when it printed one. */
+  occurredAt?: string;
+  reference?: string;
+}
+
+export type MatchResult =
+  | {
+      outcome: "matched";
+      packId: string;
+      templateId: string;
+      fields: TemplateFields;
+      event: ParsedEvent;
+    }
+  | { outcome: "ignored"; packId: string; templateId: string }
+  | { outcome: "unmatched"; packId: string | null }
+  | { outcome: "rejected"; packId: string | null; reason: "link" };
+
+// ---------------------------------------------------------------- Config
+
+export interface Config {
+  timezone: string;
+  /** Absolute path of the local packs directory. */
+  packsDir: string;
+  /** Keyed by pack id. */
+  banks: Record<string, { since?: string; defaultAccount?: string }>;
+  /** Keyed by account id, `<pack id>:<label>`. */
+  accounts: Record<string, { nickname?: string; creditLimitMinor?: number }>;
+  /** Keyed by card id. `account` is an account id. */
+  cards: Record<string, { account?: string }>;
+  /** SHA-256 of the config file's text, or of the empty string when there is no file. */
+  hash: string;
+}
+
+// ---------------------------------------------------------------- Derived rows
+
+export type AccountKind = "deposit" | "credit_card";
+
+export interface Account {
+  /** `<pack id>:<label>` */
+  id: string;
+  bank: string;
+  label: string;
+  kind: AccountKind;
+  currency: string;
+  nickname: string | null;
+  creditLimitMinor: number | null;
+  /** Latest known balance. Available credit for a credit card. */
+  balanceMinor: number | null;
+  balanceAt: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export type CardLinkSource = "config" | "chain" | "self" | "none";
+
+export interface Card {
+  /** `<pack id>:<label>` */
+  id: string;
+  bank: string;
+  label: string;
+  kind: "debit_card" | "credit_card";
+  /** The account the card draws on. A credit card points at its own account. */
+  accountId: string | null;
+  linkSource: CardLinkSource;
+}
+
+export type AccountResolution = "label" | "card_link" | "chain" | "default" | "sole" | "none";
+
+export interface Transaction {
+  id: string;
+  /** Null on gap rows. */
+  messageGuid: string | null;
+  bank: string;
+  accountId: string | null;
+  cardId: string | null;
+  kind: TransactionKind;
+  direction: Direction;
+  status: TransactionStatus;
+  amountMinor: number | null;
+  currency: string;
+  approximate: boolean;
+  merchant: string | null;
+  counterparty: string | null;
+  balanceMinor: number | null;
+  /** UTC ISO. The bank's printed time when it gave one, else the time the text arrived. */
+  occurredAt: string;
+  valueDate: string | null;
+  templateId: string | null;
+  accountResolution: AccountResolution;
+  internal: boolean;
+  /** Gap rows only: the time of the event before the gap. */
+  windowStart: string | null;
+}
+
+/** One matched message, as the derivation reads it from the ledger. */
+export interface MatchedMessage {
+  guid: string;
+  rowId: number;
+  packId: string;
+  templateId: string;
+  /** UTC ISO. */
+  receivedAt: string;
+  event: ParsedEvent;
+}
+
+export interface DeriveInput {
+  messages: MatchedMessage[];
+  packs: Pack[];
+  config: Config;
+}
+
+export interface DeriveOutput {
+  accounts: Account[];
+  cards: Card[];
+  transactions: Transaction[];
+}
+
+// ---------------------------------------------------------------- Runs
+
+export interface RunCounts {
+  seen: number;
+  matched: number;
+  ignored: number;
+  unmatched: number;
+  rejected: number;
+}
+
+export interface RunSummary extends RunCounts {
+  ok: boolean;
+  /** Error name when `ok` is false, for example `MessagesPermissionError`. */
+  error: string | null;
+  startedAt: string;
+  finishedAt: string;
+}

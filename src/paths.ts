@@ -1,0 +1,36 @@
+// Where passbook keeps things (SPEC section 3). This file and cli.ts are the only places
+// that read environment variables.
+
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export interface Paths {
+  messagesDb: string;
+  dataDir: string;
+  ledgerDb: string;
+  configDir: string;
+  configFile: string;
+  logDir: string;
+  collectLog: string;
+  launchAgentPlist: string;
+}
+
+export const LAUNCH_AGENT_LABEL = "io.github.aayushxr.passbook.collect";
+export const CODE_SIGN_IDENTIFIER = "io.github.aayushxr.passbook";
+
+export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
+  const home = homedir();
+  const dataDir = env.PASSBOOK_DATA_DIR ?? join(home, "Library", "Application Support", "passbook");
+  const configDir = env.PASSBOOK_CONFIG_DIR ?? join(home, ".config", "passbook");
+  const logDir = join(home, "Library", "Logs", "passbook");
+  return {
+    messagesDb: env.PASSBOOK_MESSAGES_DB ?? join(home, "Library", "Messages", "chat.db"),
+    dataDir,
+    ledgerDb: join(dataDir, "ledger.db"),
+    configDir,
+    configFile: join(configDir, "config.toml"),
+    logDir,
+    collectLog: join(logDir, "collect.log"),
+    launchAgentPlist: join(home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`),
+  };
+}

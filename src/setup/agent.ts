@@ -1,7 +1,9 @@
-// The launchd agent that runs the collector (SPEC 15): its plist and the launchctl calls.
+// The launchd agents that run the collector (SPEC 15) and the server (SPEC 17): their plists
+// and the launchctl calls.
 
-import { resolve } from "node:path";
-import { LAUNCH_AGENT_LABEL, type Paths, resolvePaths } from "../paths.ts";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { LAUNCH_AGENT_LABEL, type Paths, resolvePaths, SERVER_AGENT_LABEL } from "../paths.ts";
 import type { CommandResult, System } from "./system.ts";
 
 /** Runs the collector when nothing in Messages has changed. */
@@ -15,15 +17,20 @@ const ALREADY_RUNNING = 37;
 const STOP_TIMEOUT_MS = 15_000;
 const STOP_POLL_MS = 100;
 
+export interface Agent {
+  label: string;
+  /** What messages call it. */
+  name: string;
+}
+
+export const COLLECTOR: Agent = { label: LAUNCH_AGENT_LABEL, name: "background collector" };
+export const SERVER: Agent = { label: SERVER_AGENT_LABEL, name: "local server" };
+
 /** The plist of an agent that runs `<binary> collect`. */
 export function agentPlist(binary: string, paths: Paths): string {
   const messagesDb = resolve(paths.messagesDb);
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-${plistValue(
-  {
-    Label: LAUNCH_AGENT_LABEL,
+  return plistFile({
+    Label: COLLECTOR.label,
     ProgramArguments: [binary, "collect"],
     ...environment(paths),
     WatchPaths: [messagesDb, `${messagesDb}-wal`],
@@ -31,9 +38,35 @@ ${plistValue(
     ThrottleInterval: THROTTLE_SECONDS,
     StandardOutPath: paths.collectLog,
     StandardErrorPath: paths.collectLog,
-  },
-  "",
-)}
+  });
+}
+
+/** The plist of an agent that keeps `<binary> serve` running. */
+export function serverPlist(binary: string, paths: Paths): string {
+  return plistFile({
+    Label: SERVER.label,
+    ProgramArguments: [binary, "serve"],
+    ...environment(paths),
+    RunAtLoad: true,
+    KeepAlive: true,
+    ThrottleInterval: THROTTLE_SECONDS,
+    StandardOutPath: paths.serverLog,
+    StandardErrorPath: paths.serverLog,
+  });
+}
+
+/** Writes a plist where launchd will take it, which is one that others cannot write. */
+export function writePlist(path: string, xml: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, xml);
+  chmodSync(path, 0o644);
+}
+
+function plistFile(value: { [key: string]: PlistValue }): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+${plistValue(value, "")}
 </plist>
 `;
 }
@@ -59,12 +92,13 @@ export function pathOverrides(paths: Paths): Record<string, string> {
   return overrides;
 }
 
-type PlistValue = string | number | string[] | { [key: string]: PlistValue };
+type PlistValue = string | number | boolean | string[] | { [key: string]: PlistValue };
 
 function plistValue(value: PlistValue, indent: string): string {
   const inner = `${indent}  `;
   if (typeof value === "string") return `${indent}<string>${escapeXml(value)}</string>`;
   if (typeof value === "number") return `${indent}<integer>${value}</integer>`;
+  if (typeof value === "boolean") return `${indent}<${value}/>`;
   if (Array.isArray(value)) {
     const items = value.map((item) => plistValue(item, inner));
     return [`${indent}<array>`, ...items, `${indent}</array>`].join("\n");
@@ -82,33 +116,38 @@ function escapeXml(text: string): string {
 // ---------------------------------------------------------------- launchctl
 
 const domain = (system: System): string => `gui/${system.uid}`;
-export const agentTarget = (system: System): string => `${domain(system)}/${LAUNCH_AGENT_LABEL}`;
+export const agentTarget = (system: System, agent: Agent = COLLECTOR): string =>
+  `${domain(system)}/${agent.label}`;
 
-async function isLoaded(system: System): Promise<boolean> {
-  return (await system.launchctl(["print", agentTarget(system)])).code === 0;
+async function isLoaded(system: System, agent: Agent): Promise<boolean> {
+  return (await system.launchctl(["print", agentTarget(system, agent)])).code === 0;
 }
 
 /**
  * Unloads the agent and waits until launchd has let go of it, which happens some time
  * after `bootout` returns. Returns false when it was not loaded.
  */
-export async function unloadAgent(system: System): Promise<boolean> {
-  if (!(await isLoaded(system))) return false;
-  const bootout = await system.launchctl(["bootout", agentTarget(system)]);
+export async function unloadAgent(system: System, agent: Agent = COLLECTOR): Promise<boolean> {
+  if (!(await isLoaded(system, agent))) return false;
+  const bootout = await system.launchctl(["bootout", agentTarget(system, agent)]);
   const deadline = system.now() + STOP_TIMEOUT_MS;
-  while (await isLoaded(system)) {
-    if (system.now() >= deadline) throw launchctlError("unload the background collector", bootout);
+  while (await isLoaded(system, agent)) {
+    if (system.now() >= deadline) throw launchctlError(`unload the ${agent.name}`, bootout);
     await system.sleep(STOP_POLL_MS);
   }
   return true;
 }
 
 /** Loads the agent from its plist. It must not be loaded already. */
-export async function loadAgent(system: System, plist: string): Promise<void> {
+export async function loadAgent(
+  system: System,
+  plist: string,
+  agent: Agent = COLLECTOR,
+): Promise<void> {
   // `launchctl disable` outlives an uninstall, and a disabled agent does not load.
-  await system.launchctl(["enable", agentTarget(system)]);
+  await system.launchctl(["enable", agentTarget(system, agent)]);
   const result = await system.launchctl(["bootstrap", domain(system), plist]);
-  if (result.code !== 0) throw launchctlError("load the background collector", result);
+  if (result.code !== 0) throw launchctlError(`load the ${agent.name}`, result);
 }
 
 /** Has launchd start one run now. A new text may have started one already, which will do. */

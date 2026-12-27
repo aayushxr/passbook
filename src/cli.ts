@@ -2,9 +2,11 @@
 // Argument parsing only. Each subcommand lives in src/commands and returns an exit code.
 
 import { run as collect } from "./commands/collect.ts";
+import { run as expose } from "./commands/expose.ts";
 import { run as mask } from "./commands/mask.ts";
 import { run as mcp } from "./commands/mcp.ts";
 import { run as packTest } from "./commands/pack-test.ts";
+import { run as serve } from "./commands/serve.ts";
 import { run as setup } from "./commands/setup.ts";
 import { run as status } from "./commands/status.ts";
 import { run as uninstall } from "./commands/uninstall.ts";
@@ -16,6 +18,13 @@ const USAGE = `passbook <command>
 
   collect [--rebuild]                 read new bank messages into the ledger
   mcp                                 serve the ledger over MCP on stdio
+  serve                               serve the ledger over HTTP to programs on this Mac
+  serve install | uninstall           keep that server running in the background, or remove it
+  expose [status]                     whether other devices can reach the server
+  expose tailscale | funnel           let your own Tailscale devices reach it, or anyone with
+       [--port <n>]                   the token. HTTPS port 443, 8443 or 10000, default 443
+  expose off                          stop that
+  expose token [--new]                print the token, or replace it
   status                              what the ledger holds and when it last ran
   unmatched [--show]                  bank messages no template matched
   pack test <dir>                     run a pack's fixtures
@@ -24,12 +33,14 @@ const USAGE = `passbook <command>
        [--min-count <n>]              messages a wording needs, default 3
        [--samples <n>]                fixtures for each wording, default 3
   setup                               install the background collector
-  uninstall                           remove the background collector
+  uninstall                           remove the background collector and server
 `;
 
 const commands: Record<string, Command> = {
   collect,
   mcp,
+  serve,
+  expose,
   status,
   unmatched,
   mask,

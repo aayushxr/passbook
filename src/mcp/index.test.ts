@@ -4,8 +4,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { openLedger, recordPacks, replaceDerived } from "../ledger/index.ts";
 import { makeTransaction, type TempLedger, tempLedger } from "../ledger/testing.ts";
-import { createServer, type ServerDeps } from "./index.ts";
+import { createServer } from "./index.ts";
 import { GAP_ID, id, SAV, seedLedger, TEXT_MARK, testConfig, VISA } from "./testing.ts";
+import type { ServerDeps } from "./tools.ts";
 
 // What a tool sends back, read loosely: the tests name the fields they check.
 // biome-ignore lint/suspicious/noExplicitAny: tool output is JSON of many shapes

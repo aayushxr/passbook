@@ -11,13 +11,13 @@ leave the machine.
 
 ## 1. Scope
 
-This spec covers milestone 1. Two later milestones are listed so that nothing built now
-blocks them.
+This spec covers milestone 1, and the part of milestone 2 in section 17. The rest is listed
+so that nothing built now blocks it.
 
 | Milestone | Contents |
 |---|---|
-| 1 (this spec) | Collector, bank packs for QNB and Commercial Bank, the ledger, the stdio MCP server, the CLI, setup under launchd |
-| 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
+| 1 | Collector, bank packs for QNB and Commercial Bank, the ledger, the stdio MCP server, the CLI, setup under launchd |
+| 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel. Section 17 covers all but Cloudflare Tunnel |
 | 3 | A statement importer that replaces gap rows with real ones and settles pending amounts |
 
 Out of scope for all three: writing to a bank, scraping internet banking, storing bank
@@ -37,19 +37,25 @@ These hold everywhere in the code. A change that breaks one is a bug.
    counts, ids, template ids and error names.
 4. The collector makes no network connection. The MCP server reads the ledger and
    nothing else. It never opens the Messages database.
+   `passbook serve` listens on 127.0.0.1 only and connects to nothing. Only `passbook
+   expose`, which the user runs, lets another device in.
 5. Only `passbook unmatched --show` and `passbook mask` print text from unmatched
    messages, and only to the terminal or a file the user names.
 6. Fixtures in the repository are masked. No real amount, balance, card number, phone
    number, reference, alias, merchant or person name is committed.
 
+7. The text of a message never leaves this Mac through `passbook serve`, whatever
+   `include_message_text` says. Programs on this Mac still get it unless that is false.
+
 ## 3. Processes and files
 
-Two processes share one SQLite file.
+Three processes share one SQLite file.
 
 | Process | Started by | Reads | Writes | Needs Full Disk Access |
 |---|---|---|---|---|
 | `passbook collect` | launchd, when Messages writes | Messages database, config, packs | ledger | yes |
 | `passbook mcp` | the MCP client, over stdio | ledger, config | nothing | no |
+| `passbook serve` | launchd, once installed | ledger, config, `expose.json`, its Keychain item | nothing | no |
 
 | Path | Purpose | Override |
 |---|---|---|
@@ -59,6 +65,8 @@ Two processes share one SQLite file.
 | `~/.config/passbook/config.toml` | settings | `PASSBOOK_CONFIG_DIR` (directory) |
 | `~/.config/passbook/packs/<id>/pack.yaml` | local packs, override built-in ones with the same id | `packs.dir` in config |
 | `~/Library/Logs/passbook/collect.log` | collector log | none |
+| `~/Library/Logs/passbook/serve.log` | server log | none |
+| `~/Library/Application Support/passbook/expose.json` | what is exposed (section 17.4) | `PASSBOOK_DATA_DIR` (directory) |
 
 The data directory has mode 0700 and the ledger file 0600. The ledger uses WAL mode so
 the MCP server can read while the collector writes. The MCP server opens it read-only.
@@ -85,7 +93,8 @@ src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
 src/derive/                 account resolution, balance chain, gaps, internal transfers
 src/collect/                one collector run, end to end
-src/mcp/                    stdio server and tools
+src/mcp/                    the tools, the MCP server and stdio
+src/serve/                  HTTP server, JSON API, who may connect, expose
 src/mask/                   fixture masking
 src/setup/                  launchd agent, permission check, text of status and unmatched
 scripts/build.sh            compile and sign
@@ -520,6 +529,9 @@ include_message_text = true
 [packs]
 dir = "~/.config/passbook/packs"
 
+[server]
+port = 7277
+
 [banks.qnb]
 since = "2025-01-01"
 default_account = "SAVPLUS1"
@@ -542,6 +554,7 @@ account = "qnb:SAVPLUS1"
 Every key is optional and a missing file is an empty config. `include_message_text` is
 true unless set. When it is false, `get_transaction` leaves out the text of the message.
 `currency` is the currency of the account's balance, for a bank that does not print it.
+`server.port` is where `passbook serve` listens. It also uses the next port up.
 `credit_limit` is in major units of the account's currency. `shares_limit_with` names the
 credit card account at the same bank that holds the limit. That account may not share another
 one's, and `credit_limit` goes on it alone. An unknown key or a wrong
@@ -581,12 +594,18 @@ without a text, not a transaction the bank reported.
 |---|---|
 | `passbook collect [--rebuild]` | one collector run. Prints its counts and each pack it skipped |
 | `passbook mcp` | the stdio MCP server |
+| `passbook serve [install \| uninstall]` | the HTTP server, or its launchd agent (section 17) |
+| `passbook expose [status]` | whether the server is running and who can reach it |
+| `passbook expose tailscale [--port <n>]` | lets the owner's own Tailscale devices reach it |
+| `passbook expose funnel [--port <n>]` | lets anyone with the token reach it |
+| `passbook expose off` | ends either |
+| `passbook expose token [--new]` | prints the token, or replaces it |
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
 | `passbook pack test <dir>` | runs a pack's fixtures |
 | `passbook mask --sender <name> --out <file> [--redact <word>]... [--min-count <n>] [--samples <n>]` | writes masked fixtures for a sender |
 | `passbook setup` | installs the launchd agent and checks permission |
-| `passbook uninstall` | removes the launchd agent. Leaves the ledger and config |
+| `passbook uninstall` | removes both launchd agents and ends any exposure. Leaves the ledger and config |
 
 Every command exits non-zero on failure and prints one line that names the problem.
 
@@ -657,3 +676,79 @@ Milestone 1 is done when, on the owner's real history:
 - no passcode or PIN text is anywhere in the ledger
 - each account's balance agrees with the bank's app on the day of the check
 - an assistant can answer "what did I spend last week, and where" through the MCP tools
+
+## 17. The HTTP server
+
+`passbook serve` offers the six tools of section 12 over HTTP, to programs that cannot start
+a stdio server and to other devices.
+
+### 17.1 Listeners
+
+There are two listeners, both on 127.0.0.1.
+
+| Listener | Port | Open |
+|---|---|---|
+| local | `server.port`, default 7277 | always |
+| remote | the next one up | only while something is exposed |
+
+A tunnel forwards to the remote listener and never to the local one. The port a request
+arrives on decides its rules, and no header can change them.
+
+`passbook serve install` keeps the server running with a second launchd agent,
+`io.github.aayushxr.passbook.serve`. The server is not installed unless the user asks for it
+or runs `passbook expose`. Config and ledger are opened for each request, so a change to
+either needs no restart, except for the port. `passbook setup` restarts a server that is
+installed, because it would otherwise keep running the old build.
+
+### 17.2 Who may connect
+
+Every request is checked in this order, and the first failure ends it.
+
+1. The `Host` header must be the address the listener is for. This stops a web page that
+   points its own host name at 127.0.0.1.
+2. By listener and mode:
+
+| Listener | Rule |
+|---|---|
+| local | No `Origin` header, or the server's own |
+| remote, `tailscale` | The same, and `Tailscale-User-Login` must be the login that owns this Mac. Tailscale Serve sets that header and drops one the caller sent. Funnel never sets it |
+| remote, `funnel` | `Authorization: Bearer <token>` |
+
+The remote listener always leaves out message text. `GET /healthz` skips the second check
+and tells a remote caller only that something is there.
+
+The token is 32 random bytes. It is kept in the login Keychain, compared by hash in constant
+time, and never logged. When it is missing the remote listener stays closed.
+
+### 17.3 Addresses
+
+`POST /mcp` is MCP over Streamable HTTP without sessions. The JSON API is GET only and takes
+the inputs of the matching tool as query parameters. A list is separated by commas or
+repeated. An unknown parameter is an error.
+
+| Address | Tool |
+|---|---|
+| `/api/v1/accounts` | `list_accounts` |
+| `/api/v1/accounts/{id}/balances` | `get_balance_history` |
+| `/api/v1/transactions` | `list_transactions` |
+| `/api/v1/transactions/{id}` | `get_transaction` |
+| `/api/v1/spending` | `get_spending_summary` |
+| `/api/v1/status` | `get_status` |
+
+An error is `{"error": "<one line>"}` with status 400, 401, 403, 404, 405, 500 or 503. No
+response may be cached. For the remote listener the log has one line per request: method,
+route with its ids left out, and status.
+
+### 17.4 Exposing it
+
+`passbook expose tailscale` and `passbook expose funnel` add one mapping to Tailscale, from
+an HTTPS port to the remote listener. They leave every other mapping alone, and refuse an
+HTTPS port that something else uses. Only one mode is active at a time, and the old one ends
+before the new one starts. If any step fails, nothing is left exposed.
+
+`expose.json` records the mode, the host name, both ports and the allowed login. A file that
+does not validate exposes nothing. Ending an exposure closes the remote listener first, so
+it takes effect even when Tailscale cannot be reached.
+
+claude.ai connects from Anthropic's servers and only to port 443, so it needs `funnel` on the
+default port, with the token as an `Authorization` header.

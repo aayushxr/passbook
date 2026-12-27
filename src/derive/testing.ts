@@ -90,6 +90,7 @@ export function config(partial: Partial<Config> = {}): Config {
     timezone: "Asia/Qatar",
     packsDir: "/nowhere/packs",
     includeMessageText: true,
+    serverPort: 7277,
     banks: {},
     accounts: {},
     cards: {},

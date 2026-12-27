@@ -100,6 +100,39 @@ The server needs a ledger, so let the collector finish one run first. It does no
 
 Then ask something like "What did I spend last week, and where?"
 
+## Use it from other apps and devices
+
+`passbook mcp` works for apps that run on your Mac and can start it. For anything else there is a small web server. It is off until you turn it on.
+
+For scripts and apps on your Mac:
+
+```sh
+passbook serve install
+curl "http://127.0.0.1:7277/api/v1/spending?start_date=2026-12-01&group_by=merchant"
+```
+
+The same server speaks MCP at `http://127.0.0.1:7277/mcp`. The [spec](SPEC.md#173-addresses) lists every address.
+
+To reach it from other devices, install [Tailscale](https://tailscale.com) and pick one:
+
+| Command | Who can reach it |
+|---|---|
+| `passbook expose tailscale` | Your own Tailscale devices. Other people on your tailnet are turned away |
+| `passbook expose funnel` | Anyone on the internet who has your token |
+| `passbook expose off` | Only this Mac |
+
+Each prints the address to use. Your Mac has to be awake. Message texts are never sent to other devices.
+
+### claude.ai and the Claude mobile app
+
+These connect from Anthropic's servers, so they need `passbook expose funnel`.
+
+1. Run `passbook expose funnel`, then `passbook expose token`.
+2. In Claude, add a custom connector with the address that ends in `/mcp`.
+3. Choose a request header for authentication, pick `Authorization: Bearer`, and paste the token.
+
+Treat the token like a password: whoever has it can read your balances and transactions. `passbook expose token --new` replaces it.
+
 ## Tools
 
 All six tools are read-only.
@@ -124,9 +157,11 @@ Spending covers purchases, cash withdrawals, outgoing transfers, fees and other 
 | `passbook unmatched [--show]` | Counts texts that no template matched, by sender. `--show` prints them |
 | `passbook collect [--rebuild]` | Runs the collector once. `--rebuild` parses every stored message again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
+| `passbook serve [install \| uninstall]` | Runs the web server, or installs it in the background |
+| `passbook expose [tailscale \| funnel \| off \| token]` | Shows or changes who can reach the web server |
 | `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack. `--redact <word>` replaces a word everywhere, such as your name |
 | `passbook pack test <dir>` | Checks a pack against its sample messages |
-| `passbook uninstall` | Removes the background collector. Keeps the ledger and config |
+| `passbook uninstall` | Removes the background collector and the web server. Keeps the ledger and config |
 
 If `passbook` is not on your `PATH`, use `dist/passbook`.
 
@@ -138,6 +173,9 @@ Settings live in `~/.config/passbook/config.toml`. Every key is optional.
 
 ```toml
 include_message_text = true     # false keeps the text of messages from the assistant
+
+[server]
+port = 7277                     # for `passbook serve`, which also uses the next port up
 
 [banks.qnb]
 since = "2026-01-01"            # leave out older messages

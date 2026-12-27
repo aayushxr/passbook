@@ -13,9 +13,14 @@ export interface Paths {
   logDir: string;
   collectLog: string;
   launchAgentPlist: string;
+  serverLog: string;
+  serverAgentPlist: string;
+  /** What `passbook expose` set up. */
+  exposeFile: string;
 }
 
 export const LAUNCH_AGENT_LABEL = "io.github.aayushxr.passbook.collect";
+export const SERVER_AGENT_LABEL = "io.github.aayushxr.passbook.serve";
 export const CODE_SIGN_IDENTIFIER = "io.github.aayushxr.passbook";
 
 export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
@@ -32,5 +37,8 @@ export function resolvePaths(env: Record<string, string | undefined> = process.e
     logDir,
     collectLog: join(logDir, "collect.log"),
     launchAgentPlist: join(home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`),
+    serverLog: join(logDir, "serve.log"),
+    serverAgentPlist: join(home, "Library", "LaunchAgents", `${SERVER_AGENT_LABEL}.plist`),
+    exposeFile: join(dataDir, "expose.json"),
   };
 }

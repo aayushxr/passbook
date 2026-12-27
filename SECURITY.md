@@ -17,7 +17,9 @@ Any break of the rules in [section 2 of the spec](SPEC.md#2-privacy-rules) is a 
 
 - A passcode or PIN reaches the ledger or the log.
 - The ledger keeps the text of a message that did not match a transaction template.
-- The collector or the MCP server makes a network connection.
+- The collector or the MCP server makes a network connection, or `passbook serve` listens on anything but 127.0.0.1.
+- Someone reads the ledger through `passbook expose` without being let in: another person on the tailnet, or anyone without the token.
+- The text of a message reaches another device through `passbook serve`.
 - The MCP server changes the ledger or opens the Messages database.
 - A crafted text message makes passbook run code, or read or write files it should not.
 - A real name, number or amount appears in a committed fixture.
@@ -28,6 +30,9 @@ These are how passbook works today, not vulnerabilities:
 
 - The ledger is not encrypted. Any program running as your user can read it.
 - A program already running as your user can borrow passbook's Full Disk Access. The executable is built with Bun, which runs other code when it is started with the environment variables `BUN_BE_BUN=1` or `BUN_OPTIONS`. Bun has no build option that turns this off.
+- While `passbook serve` runs, any program or user account on this Mac can read the ledger through it, without a password. It is off until you install it.
+- `passbook serve` is the same executable as the collector, so it holds Full Disk Access too, though it never uses it. A flaw that let someone run code in it would reach further than the ledger.
+- Any program running as your user can read the token for `passbook expose funnel` from the Keychain.
 - MCP clients can read the original text of a matched message unless `include_message_text` is false in the config, and normally send what they read to their model provider.
 - passbook trusts the sender name on a text. Sender names can be faked, so a fake text that copies the bank's exact wording is recorded as a transaction.
 

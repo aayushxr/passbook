@@ -23,6 +23,7 @@ export interface Walk {
   resolved: Map<Row, Resolved>;
   /** Gap rows, keyed by the row each one comes before. */
   gaps: Map<Row, Transaction>;
+  /** Keyed by `Known.limitOf`, so cards on one limit share a chain. */
   chains: Map<string, Chain>;
 }
 
@@ -136,7 +137,7 @@ export function walk(
       tried = candidates(row);
       if (tried.some((chain) => chain.fits(row))) return null;
     } else {
-      const chain = chains.get(own.resolved.accountId ?? "");
+      const chain = chains.get(known.limitOf(own.resolved.accountId ?? ""));
       if (!chain?.breaks(row)) return null;
       tried = [chain];
     }
@@ -149,7 +150,7 @@ export function walk(
         const other = place(next);
         const isOnChain = other.open
           ? candidates(next).includes(chain)
-          : other.resolved.accountId === chain.accountId;
+          : known.limitOf(other.resolved.accountId ?? "") === chain.accountId;
         if (!isOnChain) continue;
         const guess = !other.open && isGuess(other.resolved);
         if (swapHolds(chain, row, next, guess)) {
@@ -164,9 +165,10 @@ export function walk(
     return partner !== undefined && partners.size === 1 ? partner : null;
   };
 
-  const addTo = (chain: Chain, row: Row, guess: boolean): void => {
+  const addTo = (chain: Chain, accountId: string, row: Row, guess: boolean): void => {
     const { gap, late } = chain.add(row, guess);
-    if (gap) gaps.set(row, gap);
+    // On a shared limit the gap goes with the card whose text showed it.
+    if (gap) gaps.set(row, { ...gap, accountId });
     if (late) {
       order.splice(order.lastIndexOf(late), 1);
       order.splice(order.lastIndexOf(row) + 1, 0, late);
@@ -178,7 +180,7 @@ export function walk(
     if (own.open && own.card !== null) {
       for (const chain of candidates(row).filter((candidate) => candidate.fits(row))) {
         onContinuation?.(own.card, chain.accountId);
-        addTo(chain, row, false);
+        addTo(chain, chain.accountId, row, false);
       }
       return NONE;
     }
@@ -194,9 +196,10 @@ export function walk(
     }
     const { accountId } = result;
     if (accountId === null || row.event.status === "declined") return result;
-    const chain = chains.get(accountId) ?? new Chain(accountId, known.currencyOf(accountId, row));
-    chains.set(accountId, chain);
-    addTo(chain, row, isGuess(result));
+    const holder = known.limitOf(accountId);
+    const chain = chains.get(holder) ?? new Chain(holder, known.currencyOf(holder, row));
+    chains.set(holder, chain);
+    addTo(chain, accountId, row, isGuess(result));
     return result;
   };
 

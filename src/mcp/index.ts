@@ -108,7 +108,9 @@ const listAccountsDescription = (timezone: string): string =>
     "For a credit card account the balance is the available credit, not the amount owed. It " +
       "is repeated as `available_credit`. `credit_limit` and `outstanding` (the limit minus " +
       "the available credit, so what is owed) appear only when the user has set a credit " +
-      "limit in the passbook config.",
+      "limit in the passbook config. `shares_limit_with` lists the other credit card accounts " +
+      "on the same limit. They all show the same balance, credit limit and outstanding amount, " +
+      "which are one sum: count them once and never add them up.",
     `Each amount is a decimal number in major units of the account's \`currency\`, with the ` +
       "same value in whole minor units beside it under the name ending `_minor`. " +
       timeRule(timezone),

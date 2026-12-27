@@ -136,6 +136,8 @@ export interface AccountSummary extends Account {
    * the available credit. Null otherwise.
    */
   outstandingMinor: number | null;
+  /** The other accounts on the same credit limit. Their figures are the same money. */
+  sharesLimitWith: string[];
 }
 
 /** Every account with its linked cards, deposit accounts first within each bank. */
@@ -147,26 +149,29 @@ export function listAccounts(db: Database): AccountSummary[] {
       )
       .all()
       .map(cardFromRecord);
-    return db
+    const accounts = db
       .query<AccountRecord, []>(
-        `SELECT id, bank, label, kind, currency, nickname, credit_limit_minor, balance_minor,
-                balance_at, first_seen_at, last_seen_at
+        `SELECT id, bank, label, kind, currency, nickname, credit_limit_minor, limit_id,
+                balance_minor, balance_at, first_seen_at, last_seen_at
          FROM accounts ORDER BY bank, kind DESC, label`,
       )
       .all()
-      .map((record) => {
-        const account = accountFromRecord(record);
-        const credit = account.kind === "credit_card";
-        return {
-          ...account,
-          cards: cards.filter((c) => c.accountId === account.id),
-          availableCreditMinor: credit ? account.balanceMinor : null,
-          outstandingMinor:
-            credit && account.creditLimitMinor !== null && account.balanceMinor !== null
-              ? account.creditLimitMinor - account.balanceMinor
-              : null,
-        };
-      });
+      .map(accountFromRecord);
+    return accounts.map((account) => {
+      const credit = account.kind === "credit_card";
+      return {
+        ...account,
+        cards: cards.filter((c) => c.accountId === account.id),
+        availableCreditMinor: credit ? account.balanceMinor : null,
+        outstandingMinor:
+          credit && account.creditLimitMinor !== null && account.balanceMinor !== null
+            ? account.creditLimitMinor - account.balanceMinor
+            : null,
+        sharesLimitWith: accounts
+          .filter((a) => a.limitId !== null && a.limitId === account.limitId && a !== account)
+          .map((a) => a.id),
+      };
+    });
   });
 }
 

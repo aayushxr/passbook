@@ -168,6 +168,8 @@ export interface Config {
       currency?: string;
       /** Major units as decimal text. Only the derivation knows the account's currency. */
       creditLimit?: string;
+      /** The credit card account whose limit this one draws on. */
+      sharesLimitWith?: string;
     }
   >;
   /** Keyed by card id. `account` is an account id. */
@@ -189,7 +191,12 @@ export interface Account {
   currency: string;
   nickname: string | null;
   creditLimitMinor: number | null;
-  /** Latest known balance. Available credit for a credit card. */
+  /**
+   * Set on credit card accounts that draw on one limit: the id of the account the limit is
+   * configured on, which is the same for all of them. Null when the limit is its own.
+   */
+  limitId: string | null;
+  /** Latest known balance. Available credit for a credit card, from any card on its limit. */
   balanceMinor: number | null;
   balanceAt: string | null;
   firstSeenAt: string;

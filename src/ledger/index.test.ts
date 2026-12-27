@@ -22,6 +22,7 @@ import {
   upsertMessages,
 } from "./index.ts";
 import { getTransaction, listAccounts, listTransactions } from "./queries.ts";
+import { MIGRATIONS } from "./schema.ts";
 import {
   makeAccount,
   makeCard,
@@ -119,6 +120,22 @@ describe("migrate", () => {
     migrate(ledger.db);
     expect(schemaVersion(ledger.db)).toBe(SCHEMA_VERSION);
     expect(listMessages(ledger.db)).toHaveLength(1);
+  });
+
+  test("brings a ledger from the first schema up to date and keeps its rows", () => {
+    const db = openLedger(join(ledger.dir, "first", "ledger.db"));
+    db.run(MIGRATIONS[0] ?? "");
+    setMeta(db, "schema_version", "1");
+    upsertMessages(db, [makeMessage("g1")]);
+    db.run(
+      `INSERT INTO accounts (id, bank, label, kind, currency, first_seen_at, last_seen_at)
+       VALUES ('qnb:VISA2', 'qnb', 'VISA2', 'credit_card', 'QAR', '2025-01-01', '2025-01-01')`,
+    );
+    migrate(db);
+    expect(schemaVersion(db)).toBe(SCHEMA_VERSION);
+    expect(listMessages(db)).toHaveLength(1);
+    expect(listAccounts(db)).toMatchObject([{ id: "qnb:VISA2", limitId: null }]);
+    db.close();
   });
 
   test("refuses a ledger from a newer passbook", () => {
@@ -435,9 +452,11 @@ describe("replaceDerived", () => {
     replaceDerived(ledger.db, first);
     expect(allTransactions()).toEqual(first.transactions);
     const accounts = listAccounts(ledger.db);
-    expect(accounts.map(({ cards, availableCreditMinor, outstandingMinor, ...a }) => a)).toEqual(
-      first.accounts,
-    );
+    expect(
+      accounts.map(
+        ({ cards, availableCreditMinor, outstandingMinor, sharesLimitWith, ...account }) => account,
+      ),
+    ).toEqual(first.accounts);
     expect(accounts.flatMap((a) => a.cards)).toEqual(first.cards);
   });
 

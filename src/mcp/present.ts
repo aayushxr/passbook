@@ -47,6 +47,7 @@ export function presentAccount(account: AccountSummary, timezone: string) {
         outstanding: toMajorOrNull(account.outstandingMinor, currency),
         outstanding_minor: account.outstandingMinor,
       }),
+    ...(account.sharesLimitWith.length > 0 && { shares_limit_with: account.sharesLimitWith }),
   };
 }
 

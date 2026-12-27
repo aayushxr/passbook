@@ -1,6 +1,7 @@
 // What is known about the whole history before any event is placed: what each account and
 // card is, and the currency of each account (SPEC 10.1).
 
+import { ConfigError, configKey } from "../config.ts";
 import type { CardKind, Config, DeriveInput, PackFacts } from "../types.ts";
 import { classify } from "./labels.ts";
 import { type Row, splitId } from "./rows.ts";
@@ -14,6 +15,8 @@ export interface Known {
   isCreditCardAccount(id: string): boolean;
   /** The account config links the card to, unless the two cannot belong together. */
   configuredAccount(cardId: string, kind: CardKind | null): string | null;
+  /** The account whose limit, and so whose balance, this one shares. Itself when none. */
+  limitOf(accountId: string): string;
   /** The account's currency. `row` is an event on the account. */
   currencyOf(accountId: string, row: Row): string;
 }
@@ -56,6 +59,16 @@ export function survey(rows: Row[], { config, packs }: DeriveInput): Known {
     if (kind !== null && isCreditCardAccount(account) !== (kind === "credit_card")) return null;
     return account;
   };
+  const holders = new Map<string, string>();
+  for (const [id, { sharesLimitWith }] of Object.entries(config.accounts)) {
+    if (sharesLimitWith === undefined) continue;
+    if (!isCreditCardAccount(id) || !isCreditCardAccount(sharesLimitWith)) {
+      const key = configKey(["accounts", id, "shares_limit_with"]);
+      throw new ConfigError(key, `config.toml: ${key} must join two credit card accounts`);
+    }
+    holders.set(id, sharesLimitWith);
+  }
+  const limitOf = (id: string): string => holders.get(id) ?? id;
   const addDeposit = (id: string, fallbackBank: string) => {
     const { bank } = splitId(id, fallbackBank);
     depositsByBank.set(bank, (depositsByBank.get(bank) ?? new Set()).add(id));
@@ -83,8 +96,9 @@ export function survey(rows: Row[], { config, packs }: DeriveInput): Known {
     const linked = card === null ? null : configuredAccount(card, kind);
     if (linked && !isCreditCardAccount(linked)) addDeposit(linked, tx.bank);
 
-    const account = deposit ?? creditCard ?? linked;
-    if (account === null) continue;
+    const named = deposit ?? creditCard ?? linked;
+    if (named === null) continue;
+    const account = limitOf(named);
     if (event.balanceCurrency) vote(byBalance, account, event.balanceCurrency);
     // A card can be used abroad, so what it was charged says nothing about the account.
     const namesCard = event.card !== undefined || creditCard !== null;
@@ -100,7 +114,9 @@ export function survey(rows: Row[], { config, packs }: DeriveInput): Known {
     bareCards,
     isCreditCardAccount,
     configuredAccount,
-    currencyOf(accountId, row) {
+    limitOf,
+    currencyOf(id, row) {
+      const accountId = limitOf(id);
       const settled = currencies.get(accountId);
       if (settled) return settled;
       const pack = packById.get(splitId(accountId, row.tx.bank).bank)?.currency;

@@ -150,6 +150,9 @@ currency = "QAR"                # only needed when the bank does not print it
 [accounts."qnb:VISA2"]
 credit_limit = 20000            # in the account's currency, lets passbook work out what you owe
 
+[accounts."qnb:VISA1"]
+shares_limit_with = "qnb:VISA2" # both cards draw on one limit, so set credit_limit on VISA2 only
+
 [cards."qnb:MDEBIT2"]
 account = "qnb:SAVPLUS1"        # the account this debit card draws on
 

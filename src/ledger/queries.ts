@@ -1,0 +1,675 @@
+// Every read the MCP tools need (SPEC 8.2, 12). Each function takes an open ledger and
+// typed parameters and returns plain objects. Money stays in minor units here. Whoever
+// presents a result converts it.
+
+import type { Database } from "bun:sqlite";
+import type {
+  Account,
+  Card,
+  Direction,
+  Outcome,
+  Transaction,
+  TransactionKind,
+  TransactionStatus,
+} from "../types.ts";
+import { isIsoDate, localDate, startOfDayUtc } from "./dates.ts";
+import {
+  type AccountRecord,
+  accountFromRecord,
+  type CardRecord,
+  cardFromRecord,
+  type RunRecord,
+  TRANSACTION_COLUMNS,
+  type TransactionRecord,
+  transactionFromRecord,
+} from "./rows.ts";
+
+/**
+ * A caller asked for something that cannot be answered: a malformed date, a cursor from
+ * another sort, filters that exclude each other. The message names the tool input of
+ * SPEC 12 and is safe to show to the caller.
+ */
+export class QueryError extends Error {
+  override name = "QueryError";
+}
+
+type Binding = string | number;
+
+// ---------------------------------------------------------------- shared rules
+
+/** The kinds that can count as spending (SPEC 10.4). */
+export const SPENDING_KINDS: readonly TransactionKind[] = [
+  "purchase",
+  "cash_withdrawal",
+  "transfer_out",
+  "debit",
+  "fee",
+];
+
+const SPENDING_STATUSES: readonly TransactionStatus[] = ["posted", "pending"];
+
+/** What `listTransactions` returns when `statuses` is not given. Declined rows are opt-in. */
+export const DEFAULT_STATUSES: readonly TransactionStatus[] = ["posted", "pending", "inferred"];
+
+/** The spending rule of SPEC 10.4, for a row already in hand. */
+export function isSpending(
+  t: Pick<Transaction, "direction" | "status" | "kind" | "internal">,
+): boolean {
+  return (
+    t.direction === "debit" &&
+    SPENDING_STATUSES.includes(t.status) &&
+    SPENDING_KINDS.includes(t.kind) &&
+    !t.internal
+  );
+}
+
+const quoted = (values: readonly string[]): string => values.map((v) => `'${v}'`).join(", ");
+
+/** The same rule in SQL. Built from the constants above, so the two cannot drift. */
+const SPENDING_SQL =
+  `direction = 'debit' AND status IN (${quoted(SPENDING_STATUSES)}) ` +
+  `AND kind IN (${quoted(SPENDING_KINDS)}) AND internal = 0`;
+
+/** Collects WHERE terms and their bindings. Column names are literals from this file. */
+class Where {
+  private readonly terms: string[] = [];
+  readonly args: Binding[] = [];
+
+  add(term: string, ...args: Binding[]): void {
+    this.terms.push(term);
+    this.args.push(...args);
+  }
+
+  /** `column IN (...)`. An empty or absent list adds nothing. */
+  oneOf(column: string, values: readonly string[] | undefined): void {
+    if (!values || values.length === 0) return;
+    this.add(`${column} IN (${values.map(() => "?").join(", ")})`, ...values);
+  }
+
+  /** `occurred_at` within the calendar dates given, start inclusive and end exclusive. */
+  dates(timezone: string, startDate: string | undefined, endDate: string | undefined): void {
+    for (const [name, value] of [
+      ["start_date", startDate],
+      ["end_date", endDate],
+    ] as const) {
+      if (value !== undefined && !isIsoDate(value)) {
+        throw new QueryError(`${name} must be a date written YYYY-MM-DD`);
+      }
+    }
+    if (startDate !== undefined && endDate !== undefined && endDate <= startDate) {
+      throw new QueryError("end_date is exclusive and must be after start_date");
+    }
+    if (startDate !== undefined) this.add("occurred_at >= ?", dayStart(startDate, timezone));
+    if (endDate !== undefined) this.add("occurred_at < ?", dayStart(endDate, timezone));
+  }
+
+  sql(): string {
+    return this.terms.length > 0 ? ` WHERE ${this.terms.join(" AND ")}` : "";
+  }
+}
+
+function dayStart(date: string, timezone: string): string {
+  try {
+    return startOfDayUtc(date, timezone);
+  } catch (error) {
+    if (error instanceof RangeError) throw new QueryError(`unknown timezone "${timezone}"`);
+    throw error;
+  }
+}
+
+/** Runs several reads against one snapshot, so a rebuild cannot land between them. */
+function snapshot<T>(db: Database, read: () => T): T {
+  return db.transaction(read)();
+}
+
+// ---------------------------------------------------------------- list_accounts
+
+export interface AccountSummary extends Account {
+  /** Cards that draw on this account. A credit card account lists its own card. */
+  cards: Card[];
+  /** Credit card accounts only: the latest available credit. Null for a deposit account. */
+  availableCreditMinor: number | null;
+  /**
+   * Credit card accounts with a configured limit and a known balance: the limit minus
+   * the available credit. Null otherwise.
+   */
+  outstandingMinor: number | null;
+}
+
+/** Every account with its linked cards, deposit accounts first within each bank. */
+export function listAccounts(db: Database): AccountSummary[] {
+  return snapshot(db, () => {
+    const cards = db
+      .query<CardRecord, []>(
+        "SELECT id, bank, label, kind, account_id, link_source FROM cards ORDER BY id",
+      )
+      .all()
+      .map(cardFromRecord);
+    return db
+      .query<AccountRecord, []>(
+        `SELECT id, bank, label, kind, currency, nickname, credit_limit_minor, balance_minor,
+                balance_at, first_seen_at, last_seen_at
+         FROM accounts ORDER BY bank, kind DESC, label`,
+      )
+      .all()
+      .map((record) => {
+        const account = accountFromRecord(record);
+        const credit = account.kind === "credit_card";
+        return {
+          ...account,
+          cards: cards.filter((c) => c.accountId === account.id),
+          availableCreditMinor: credit ? account.balanceMinor : null,
+          outstandingMinor:
+            credit && account.creditLimitMinor !== null && account.balanceMinor !== null
+              ? account.creditLimitMinor - account.balanceMinor
+              : null,
+        };
+      });
+  });
+}
+
+// ---------------------------------------------------------------- list_transactions
+
+export type TransactionSortBy = "date" | "amount";
+export type SortOrder = "asc" | "desc";
+
+export interface ListTransactionsParams {
+  /** IANA zone that `startDate` and `endDate` are read in. */
+  timezone: string;
+  /** 1 to 100. Default 25. */
+  limit?: number;
+  /** `nextCursor` of the previous page. It carries the sort of the page it came from. */
+  cursor?: string;
+  /** Direction. */
+  type?: Direction;
+  /** `YYYY-MM-DD`, inclusive. */
+  startDate?: string;
+  /** `YYYY-MM-DD`, exclusive. */
+  endDate?: string;
+  accountIds?: string[];
+  banks?: string[];
+  kinds?: TransactionKind[];
+  /** Default `posted`, `pending` and `inferred`. Declined rows appear only when named. */
+  statuses?: TransactionStatus[];
+  /** Inclusive bounds in minor units, compared with `amount_minor` whatever the currency. */
+  minAmountMinor?: number;
+  maxAmountMinor?: number;
+  /** Exact amount in minor units. Cannot be combined with a bound. */
+  amountMinor?: number;
+  /** Text to find in the merchant or the counterparty, ignoring ASCII case. */
+  query?: string;
+  /** Keep only rows that count as spending (SPEC 10.4). */
+  spendingOnly?: boolean;
+  /** Default `date`. */
+  sortBy?: TransactionSortBy;
+  /** Default `desc`. */
+  sortOrder?: SortOrder;
+}
+
+export interface TransactionPage {
+  transactions: Transaction[];
+  /** How many transactions this page holds. */
+  count: number;
+  /** Pass as `cursor` for the next page. Null on the last page. */
+  nextCursor: string | null;
+}
+
+const DEFAULT_LIMIT = 25;
+const MAX_LIMIT = 100;
+
+/** Rows with no amount sort below every real amount. */
+const SORT_KEYS: Record<TransactionSortBy, string> = {
+  date: "occurred_at",
+  amount: "COALESCE(amount_minor, -1)",
+};
+
+interface Cursor {
+  by: TransactionSortBy;
+  order: SortOrder;
+  /** Sort key and id of the last row of the page before. */
+  key: Binding;
+  id: string;
+}
+
+function encodeCursor(cursor: Cursor): string {
+  return Buffer.from(JSON.stringify([1, cursor.by, cursor.order, cursor.key, cursor.id])).toString(
+    "base64url",
+  );
+}
+
+function decodeCursor(text: string): Cursor {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+  } catch {
+    parsed = null;
+  }
+  if (Array.isArray(parsed) && parsed.length === 5) {
+    const [version, by, order, key, id] = parsed as unknown[];
+    if (
+      version === 1 &&
+      (by === "date" || by === "amount") &&
+      (order === "asc" || order === "desc") &&
+      (by === "date" ? typeof key === "string" : Number.isSafeInteger(key)) &&
+      typeof id === "string"
+    ) {
+      return { by, order, key: key as Binding, id };
+    }
+  }
+  throw new QueryError("cursor is not one this server issued");
+}
+
+function minorAmount(name: string, value: number | undefined): number | undefined {
+  if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+    throw new QueryError(`${name} must be a whole number of minor units, zero or more`);
+  }
+  return value;
+}
+
+/**
+ * One page of transactions. Sorted by time, newest first, unless asked otherwise. The
+ * transaction id breaks ties, and ids survive a rebuild, so a cursor stays good across
+ * collector runs.
+ */
+export function listTransactions(db: Database, params: ListTransactionsParams): TransactionPage {
+  const limit = params.limit ?? DEFAULT_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+    throw new QueryError(`limit must be a whole number from 1 to ${MAX_LIMIT}`);
+  }
+  for (const [name, value, allowed] of [
+    ["sort_by", params.sortBy, ["date", "amount"]],
+    ["sort_order", params.sortOrder, ["asc", "desc"]],
+    ["type", params.type, ["debit", "credit"]],
+  ] as const) {
+    if (value !== undefined && !(allowed as readonly string[]).includes(value)) {
+      throw new QueryError(`${name} must be one of: ${allowed.join(", ")}`);
+    }
+  }
+
+  const cursor = params.cursor === undefined ? null : decodeCursor(params.cursor);
+  if (
+    cursor &&
+    ((params.sortBy !== undefined && params.sortBy !== cursor.by) ||
+      (params.sortOrder !== undefined && params.sortOrder !== cursor.order))
+  ) {
+    throw new QueryError(
+      "cursor was issued for a different sort. Keep sort_by and sort_order the same on every page",
+    );
+  }
+  const by = cursor?.by ?? params.sortBy ?? "date";
+  const order = cursor?.order ?? params.sortOrder ?? "desc";
+
+  const amount = minorAmount("amount", params.amountMinor);
+  const min = minorAmount("min_amount", params.minAmountMinor);
+  const max = minorAmount("max_amount", params.maxAmountMinor);
+  if (amount !== undefined && (min !== undefined || max !== undefined)) {
+    throw new QueryError("amount cannot be combined with min_amount or max_amount");
+  }
+
+  const where = new Where();
+  where.dates(params.timezone, params.startDate, params.endDate);
+  if (params.type !== undefined) where.add("direction = ?", params.type);
+  where.oneOf("account_id", params.accountIds);
+  where.oneOf("bank", params.banks);
+  where.oneOf("kind", params.kinds);
+  where.oneOf(
+    "status",
+    params.statuses && params.statuses.length > 0 ? params.statuses : DEFAULT_STATUSES,
+  );
+  if (amount !== undefined) where.add("amount_minor = ?", amount);
+  if (min !== undefined) where.add("amount_minor >= ?", min);
+  if (max !== undefined) where.add("amount_minor <= ?", max);
+  const text = params.query?.trim();
+  if (text) {
+    const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+    where.add("(merchant LIKE ? ESCAPE '\\' OR counterparty LIKE ? ESCAPE '\\')", pattern, pattern);
+  }
+  if (params.spendingOnly) where.add(SPENDING_SQL);
+
+  const key = SORT_KEYS[by];
+  const descending = order === "desc";
+  if (cursor) where.add(`(${key}, id) ${descending ? "<" : ">"} (?, ?)`, cursor.key, cursor.id);
+  const direction = descending ? "DESC" : "ASC";
+
+  // One row more than asked for shows whether another page exists.
+  const records = db
+    .prepare<TransactionRecord, Binding[]>(
+      `SELECT ${TRANSACTION_COLUMNS} FROM transactions${where.sql()}
+       ORDER BY ${key} ${direction}, id ${direction} LIMIT ?`,
+    )
+    .all(...where.args, limit + 1);
+
+  const page = records.slice(0, limit);
+  const last = page.at(-1);
+  const nextCursor =
+    records.length > limit && last
+      ? encodeCursor({
+          by,
+          order,
+          key: by === "date" ? last.occurred_at : (last.amount_minor ?? -1),
+          id: last.id,
+        })
+      : null;
+  return { transactions: page.map(transactionFromRecord), count: page.length, nextCursor };
+}
+
+// ---------------------------------------------------------------- get_transaction
+
+export interface TransactionDetail extends Transaction {
+  /**
+   * The message the transaction was read from. Present only when asked for. Null for a
+   * gap row, which has no message.
+   */
+  rawText?: string | null;
+}
+
+/**
+ * One transaction by id, or null when there is none. The message text leaves the ledger
+ * only when `includeText` is true.
+ */
+export function getTransaction(
+  db: Database,
+  id: string,
+  opts: { includeText: boolean },
+): TransactionDetail | null {
+  return snapshot(db, () => {
+    const record = db
+      .query<TransactionRecord, [string]>(
+        `SELECT ${TRANSACTION_COLUMNS} FROM transactions WHERE id = ?`,
+      )
+      .get(id);
+    if (!record) return null;
+    const transaction = transactionFromRecord(record);
+    if (!opts.includeText) return transaction;
+    const message =
+      record.message_guid === null
+        ? null
+        : db
+            .query<{ raw_text: string | null }, [string]>(
+              "SELECT raw_text FROM messages WHERE guid = ?",
+            )
+            .get(record.message_guid);
+    return { ...transaction, rawText: message?.raw_text ?? null };
+  });
+}
+
+// ---------------------------------------------------------------- get_spending_summary
+
+export type SpendingGroupBy = "merchant" | "account" | "day" | "month" | "kind";
+
+export interface SpendingSummaryParams {
+  /** IANA zone for the date filters and for `day` and `month` groups. */
+  timezone: string;
+  /** `YYYY-MM-DD`, inclusive. */
+  startDate?: string;
+  /** `YYYY-MM-DD`, exclusive. */
+  endDate?: string;
+  /** Default `merchant`. */
+  groupBy?: SpendingGroupBy;
+  accountIds?: string[];
+}
+
+export interface SpendingGroup {
+  /**
+   * `merchant`: the merchant, or the counterparty where there is no merchant.
+   * `account`: the account id. `day`: `YYYY-MM-DD`. `month`: `YYYY-MM`. `kind`: the kind.
+   * Null gathers the rows that have no such value.
+   */
+  key: string | null;
+  amountMinor: number;
+  count: number;
+}
+
+export interface CurrencySpending {
+  currency: string;
+  totalMinor: number;
+  count: number;
+  /** `day` and `month` groups in date order. Other groups largest first. */
+  groups: SpendingGroup[];
+}
+
+export interface SpendingSummary {
+  groupBy: SpendingGroupBy;
+  /** One entry per currency spent in, busiest first. Amounts are never added across them. */
+  currencies: CurrencySpending[];
+}
+
+const GROUP_BYS: readonly SpendingGroupBy[] = ["merchant", "account", "day", "month", "kind"];
+
+/** Spending by the rule of SPEC 10.4, totalled and grouped within each currency. */
+export function spendingSummary(db: Database, params: SpendingSummaryParams): SpendingSummary {
+  const groupBy = params.groupBy ?? "merchant";
+  if (!GROUP_BYS.includes(groupBy)) {
+    throw new QueryError(`group_by must be one of: ${GROUP_BYS.join(", ")}`);
+  }
+  const where = new Where();
+  where.add(SPENDING_SQL);
+  where.dates(params.timezone, params.startDate, params.endDate);
+  where.oneOf("account_id", params.accountIds);
+
+  interface Row {
+    currency: string;
+    amount_minor: number | null;
+    merchant: string | null;
+    counterparty: string | null;
+    account_id: string | null;
+    kind: string;
+    occurred_at: string;
+  }
+  const rows = db
+    .prepare<Row, Binding[]>(
+      `SELECT currency, amount_minor, merchant, counterparty, account_id, kind, occurred_at
+       FROM transactions${where.sql()}`,
+    )
+    .all(...where.args);
+
+  // Grouped here and not in SQL, because SQLite cannot turn an instant into a calendar
+  // day in a named zone.
+  const keyOf = (row: Row): string | null => {
+    switch (groupBy) {
+      case "merchant":
+        return row.merchant ?? row.counterparty;
+      case "account":
+        return row.account_id;
+      case "kind":
+        return row.kind;
+      case "day":
+        return localDay(row.occurred_at, params.timezone);
+      case "month":
+        return localDay(row.occurred_at, params.timezone).slice(0, 7);
+    }
+  };
+
+  const byCurrency = new Map<
+    string,
+    { total: number; count: number; groups: Map<string | null, SpendingGroup> }
+  >();
+  for (const row of rows) {
+    let entry = byCurrency.get(row.currency);
+    if (!entry) {
+      entry = { total: 0, count: 0, groups: new Map() };
+      byCurrency.set(row.currency, entry);
+    }
+    const key = keyOf(row);
+    let group = entry.groups.get(key);
+    if (!group) {
+      group = { key, amountMinor: 0, count: 0 };
+      entry.groups.set(key, group);
+    }
+    const amount = row.amount_minor ?? 0;
+    entry.total += amount;
+    entry.count += 1;
+    group.amountMinor += amount;
+    group.count += 1;
+  }
+
+  const byDate = groupBy === "day" || groupBy === "month";
+  const compareKeys = (a: SpendingGroup, b: SpendingGroup): number =>
+    (a.key ?? "") < (b.key ?? "") ? -1 : (a.key ?? "") > (b.key ?? "") ? 1 : 0;
+  const currencies = [...byCurrency.entries()]
+    .map(([currency, entry]) => ({
+      currency,
+      totalMinor: entry.total,
+      count: entry.count,
+      groups: [...entry.groups.values()].sort((a, b) =>
+        byDate ? compareKeys(a, b) : b.amountMinor - a.amountMinor || compareKeys(a, b),
+      ),
+    }))
+    .sort((a, b) => b.count - a.count || (a.currency < b.currency ? -1 : 1));
+  return { groupBy, currencies };
+}
+
+function localDay(utcIso: string, timezone: string): string {
+  try {
+    return localDate(utcIso, timezone);
+  } catch (error) {
+    if (error instanceof RangeError) throw new QueryError(`unknown timezone "${timezone}"`);
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------- get_balance_history
+
+export interface BalanceHistoryParams {
+  accountId: string;
+  /** IANA zone that `startDate` and `endDate` are read in. */
+  timezone: string;
+  /** `YYYY-MM-DD`, inclusive. */
+  startDate?: string;
+  /** `YYYY-MM-DD`, exclusive. */
+  endDate?: string;
+}
+
+export interface BalancePoint {
+  /** UTC ISO time of the transaction. */
+  at: string;
+  /** Balance after it. Available credit for a credit card account. */
+  balanceMinor: number;
+  transactionId: string;
+}
+
+export interface BalanceHistory {
+  accountId: string;
+  currency: string;
+  /** Oldest first. */
+  points: BalancePoint[];
+}
+
+/**
+ * The balance after each transaction on the account that carried one, oldest first.
+ * Null when the ledger has no such account.
+ */
+export function balanceHistory(db: Database, params: BalanceHistoryParams): BalanceHistory | null {
+  const where = new Where();
+  where.add("account_id = ?", params.accountId);
+  where.add("balance_minor IS NOT NULL");
+  where.dates(params.timezone, params.startDate, params.endDate);
+  return snapshot(db, () => {
+    const account = db
+      .query<{ currency: string }, [string]>("SELECT currency FROM accounts WHERE id = ?")
+      .get(params.accountId);
+    if (!account) return null;
+    const points = db
+      .prepare<{ id: string; occurred_at: string; balance_minor: number }, Binding[]>(
+        `SELECT id, occurred_at, balance_minor FROM transactions${where.sql()}
+         ORDER BY occurred_at, id`,
+      )
+      .all(...where.args)
+      .map((r) => ({ at: r.occurred_at, balanceMinor: r.balance_minor, transactionId: r.id }));
+    return { accountId: params.accountId, currency: account.currency, points };
+  });
+}
+
+// ---------------------------------------------------------------- get_status
+
+export interface RunRow {
+  id: number;
+  startedAt: string;
+  /** Null while the run is going, or when it died before it could finish its row. */
+  finishedAt: string | null;
+  /** Null until the run finishes. */
+  ok: boolean | null;
+  /** Error name when `ok` is false. */
+  error: string | null;
+  seen: number;
+  matched: number;
+  ignored: number;
+  unmatched: number;
+  rejected: number;
+}
+
+export interface LedgerStatus {
+  /** When the newest message of any outcome arrived. Null for an empty ledger. */
+  lastMessageAt: string | null;
+  /** The most recent collector run. Null when none has run. */
+  lastRun: RunRow | null;
+  /** Messages in the ingest log, by outcome. */
+  messages: Record<Outcome, number>;
+  /** Distinct wordings among unmatched messages. */
+  unknownShapes: number;
+  accounts: number;
+  /** Every derived row, gap rows included. */
+  transactions: number;
+  transactionsWithoutAccount: number;
+  gaps: number;
+}
+
+/**
+ * What the ledger knows about its own state. It does not know which packs are loaded.
+ * The caller adds that from the packs it loaded.
+ */
+export function ledgerStatus(db: Database): LedgerStatus {
+  return snapshot(db, () => {
+    const messages: Record<Outcome, number> = { matched: 0, ignored: 0, unmatched: 0, rejected: 0 };
+    for (const row of db
+      .query<{ outcome: Outcome; n: number }, []>(
+        "SELECT outcome, COUNT(*) AS n FROM messages GROUP BY outcome",
+      )
+      .all()) {
+      messages[row.outcome] = row.n;
+    }
+    const log = db
+      .query<{ last_at: string | null; shapes: number }, []>(
+        `SELECT MAX(received_at) AS last_at,
+                COUNT(DISTINCT CASE WHEN outcome = 'unmatched' THEN shape_hash END) AS shapes
+         FROM messages`,
+      )
+      .get();
+    const derived = db
+      .query<{ total: number; orphans: number | null; gaps: number | null }, []>(
+        `SELECT COUNT(*) AS total, SUM(account_id IS NULL) AS orphans, SUM(kind = 'gap') AS gaps
+         FROM transactions`,
+      )
+      .get();
+    const accounts = db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM accounts").get();
+    const run = db
+      .query<RunRecord, []>(
+        `SELECT id, started_at, finished_at, ok, error, seen, matched, ignored, unmatched, rejected
+         FROM runs ORDER BY id DESC LIMIT 1`,
+      )
+      .get();
+    return {
+      lastMessageAt: log?.last_at ?? null,
+      lastRun: run
+        ? {
+            id: run.id,
+            startedAt: run.started_at,
+            finishedAt: run.finished_at,
+            ok: run.ok === null ? null : run.ok !== 0,
+            error: run.error,
+            seen: run.seen,
+            matched: run.matched,
+            ignored: run.ignored,
+            unmatched: run.unmatched,
+            rejected: run.rejected,
+          }
+        : null,
+      messages,
+      unknownShapes: log?.shapes ?? 0,
+      accounts: accounts?.n ?? 0,
+      transactions: derived?.total ?? 0,
+      transactionsWithoutAccount: derived?.orphans ?? 0,
+      gaps: derived?.gaps ?? 0,
+    };
+  });
+}

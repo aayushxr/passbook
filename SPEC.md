@@ -1,0 +1,533 @@
+# passbook spec
+
+passbook turns the bank SMS a Mac already receives into a local ledger, and serves that
+ledger to an AI assistant over MCP. Qatar has no account aggregator, so the texts are the
+only machine-readable record a customer gets in real time.
+
+Each person runs their own copy on their own Mac. There is no hosted service and no
+account. Nothing leaves the machine.
+
+## 1. Scope
+
+This spec covers milestone 1. Two later milestones are listed so that nothing built now
+blocks them.
+
+| Milestone | Contents |
+|---|---|
+| 1 (this spec) | Collector, bank packs for QNB and Commercial Bank, the ledger, the stdio MCP server, the CLI, setup under launchd |
+| 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
+| 3 | A statement importer that replaces gap rows with real ones and settles pending amounts |
+
+Out of scope for all three: writing to a bank, scraping internet banking, storing bank
+credentials, categories and notes.
+
+## 2. Privacy rules
+
+These hold everywhere in the code. A change that breaks one is a bug.
+
+1. The ledger stores message text only for messages a transaction template matched.
+   An ignored, unmatched or rejected message leaves a row with no text.
+2. No passcode, PIN or one-time password is ever written to the ledger, a log or stdout
+   by the collector. Rule 1 does most of this work. Templates must also never capture
+   one into a field.
+3. Log lines never contain message text, amounts, merchants or balances. They contain
+   counts, ids, template ids and error names.
+4. The collector makes no network connection. The MCP server reads the ledger and
+   nothing else. It never opens the Messages database.
+5. Only `passbook unmatched --show` and `passbook mask` print text from unmatched
+   messages, and only to the terminal or a file the user names.
+6. Fixtures in the repository are masked. No real amount, balance, card number, phone
+   number, reference, alias, merchant or person name is committed.
+
+## 3. Processes and files
+
+Two processes share one SQLite file.
+
+| Process | Started by | Reads | Writes | Needs Full Disk Access |
+|---|---|---|---|---|
+| `passbook collect` | launchd, when Messages writes | Messages database, config, packs | ledger | yes |
+| `passbook mcp` | the MCP client, over stdio | ledger, config | nothing | no |
+
+| Path | Purpose | Override |
+|---|---|---|
+| `~/Library/Messages/chat.db` | Messages database, opened read-only | `PASSBOOK_MESSAGES_DB` |
+| `~/Library/Application Support/passbook/ledger.db` | the ledger | `PASSBOOK_DATA_DIR` (directory) |
+| `~/.config/passbook/config.toml` | settings | `PASSBOOK_CONFIG_DIR` (directory) |
+| `~/.config/passbook/packs/<id>/pack.yaml` | local packs, override built-in ones with the same id | `packs.dir` in config |
+| `~/Library/Logs/passbook/collect.log` | collector log | none |
+
+The data directory has mode 0700 and the ledger file 0600. The ledger uses WAL mode so
+the MCP server can read while the collector writes. The MCP server opens it read-only.
+
+Tests set the three environment overrides and never touch the real paths.
+
+## 4. Source layout
+
+One package, one binary. Runtime is Bun, language is TypeScript with `strict` on.
+
+```
+packs/<id>/pack.yaml        bank pack
+packs/<id>/fixtures.json    masked messages with expected results
+src/cli.ts                  argument parsing, one function call per subcommand
+src/types.ts                types shared across modules (section 5)
+src/paths.ts                resolves the paths in section 3
+src/config.ts               loads and validates config.toml
+src/text.ts                 normalise(), shapeHash(), senderKey()
+src/packs/                  pack loader, template compiler, matcher, field parsers
+src/messages/               Messages database reader
+src/ledger/                 schema, migrations, writes, queries
+src/derive/                 account resolution, balance chain, gaps, internal transfers
+src/collect/                one collector run, end to end
+src/mcp/                    stdio server and tools
+src/mask/                   fixture masking
+src/setup/                  launchd agent, permission check, status and unmatched commands
+scripts/build.sh            compile and sign
+test/                       cross-module tests; unit tests sit next to the code as *.test.ts
+```
+
+Rules for all code:
+
+- Logic lives in modules that take their inputs as parameters. Only `src/cli.ts` and
+  `src/paths.ts` read environment variables.
+- Money is an integer count of minor units plus an ISO 4217 code. No floating point
+  arithmetic on money. QAR has two decimal places.
+- Times are stored as UTC ISO 8601 strings with a `Z`. Date filters and display use the
+  `timezone` from config, default `Asia/Qatar`.
+- Runtime dependencies are `@modelcontextprotocol/sdk` and `zod`. YAML, TOML and SQLite
+  come from Bun. Add another dependency only when a ticket says so.
+- `bun test`, `bun run typecheck` and `bun run lint` pass on every commit.
+
+## 5. Shared types
+
+`src/types.ts` is the contract between modules. It is written before any module and
+changes to it are called out in the pull request. The main shapes:
+
+- `IncomingMessage`: `rowId`, `guid`, `sender`, `text` (may be null), `receivedAt`.
+- `Pack`: `id`, `name`, `country`, `currency`, `timezone`, `senders`, `labels`,
+  `templates`, `hash`.
+- `ParsedEvent`: the fields a template produced, in the vocabulary of section 6.3.
+- `MatchResult`: `matched` with `templateId` and `event`, or `ignored` with
+  `templateId`, or `unmatched`, or `rejected` with a reason.
+- `Transaction`, `Account`, `Card`: the derived rows of section 8.
+
+## 6. Bank packs
+
+A pack teaches passbook one bank. It is data, not code. A person who holds an account
+at a bank can write its pack without knowing TypeScript.
+
+### 6.1 Pack file
+
+```yaml
+id: qnb
+name: Qatar National Bank
+country: QA
+currency: QAR
+timezone: Asia/Qatar
+senders: ["QNB"]
+labels:
+  - { prefix: SAVPLUS, kind: deposit }
+  - { prefix: MDEBIT, kind: debit_card }
+  - { prefix: VISA, kind: credit_card }
+templates:
+  - id: debit-card-purchase
+    kind: purchase
+    text: |
+      Your debit card has been used for a purchase, details:
+      Card number: {card:label}
+      Amount: {currency:currency} {amount:money}
+      Location: {merchant:text}
+      Available balance: {balance_currency:currency} {balance:money}
+      In case the transaction is suspicious Please Call {_:digits}.
+  - id: login-notice
+    kind: ignore
+    text: "Dear Customer, your login to QNB Mobile Banking was successful on {_:text}"
+```
+
+`senders` are compared after `senderKey()`, which lowercases and removes whitespace, so
+`cb sms` and `Cb SMS` are one sender.
+
+`labels` lists the prefixes the bank prints for accounts and cards. A label is a prefix
+followed by digits, for example `SAVPLUS1`. `kind` is `deposit`, `debit_card` or
+`credit_card`.
+
+### 6.2 Templates
+
+A template has an `id`, a `kind`, and either `text` or `regex`.
+
+`kind` is one of `purchase`, `cash_withdrawal`, `transfer_out`, `transfer_in`, `salary`,
+`debit`, `credit`, `refund`, `fee`, `card_payment`, or `ignore`. An `ignore` template
+recognises a message that is not a transaction, such as a login notice or a passcode,
+so that it does not count as unknown.
+
+Optional keys:
+
+- `status`: `posted` (default), `pending` or `declined`.
+- `direction`: `debit` or `credit`. The default comes from the kind. `purchase`,
+  `cash_withdrawal`, `transfer_out`, `debit` and `fee` are debits. `transfer_in`,
+  `salary`, `credit`, `refund` and `card_payment` are credits.
+- `set`: constant fields to add, for example `{ approximate: true }`.
+
+Matching:
+
+1. The message and the template text are both normalised: `\r\n` becomes `\n`, every run
+   of whitespace becomes one space, and the ends are trimmed.
+2. A template must match the whole normalised message.
+3. Literal text matches without regard to case. A whitespace run in the template
+   matches zero or more whitespace characters.
+4. Templates are tried in file order and the first match wins. `passbook pack test`
+   fails when a fixture matches more than one template, so order never decides a real
+   message.
+5. Before any template is tried, a message containing `http://` or `https://` is
+   rejected. Bank alerts carry no links. A bare domain cannot be the test, because
+   merchant names such as `APPLE.COM/BILL` are legitimate.
+
+Placeholders have the form `{name:type}`. A trailing `?` on the type makes the
+placeholder optional. `{{` is a literal brace.
+
+| Type | Matches | Value |
+|---|---|---|
+| `money` | `1,234.50`, `7724`, `.1` | minor units |
+| `currency` | three capital letters | the code |
+| `label` | one of the pack's label prefixes plus digits | the label |
+| `last4` | four digits | the digits |
+| `digits` | one or more digits | discarded unless named |
+| `word` | a run without whitespace | the text |
+| `text` | anything, as little as possible | trimmed text |
+| `date(FORMAT)` | a date or date and time; tokens `DD MM YYYY YY HH mm ss` | ISO date or UTC time, read in the pack's timezone |
+| `lit(TEXT)` | the literal TEXT | `true` when present |
+
+An amount with more decimal places than the currency allows does not match.
+
+A `regex` template uses named groups with the same field names, plus a `types` map
+where a field needs a non-default type.
+
+### 6.3 Field vocabulary
+
+| Field | Meaning |
+|---|---|
+| `account` | deposit account label |
+| `card` | card label, or the last four digits when the bank prints those |
+| `amount`, `currency` | the transaction amount. `currency` defaults to the pack's |
+| `balance`, `balance_currency` | balance after the transaction. Available balance for a deposit account, available credit for a credit card |
+| `merchant` | where a card was used |
+| `counterparty` | the other side of a transfer: an alias, a name or an account |
+| `value_date`, `occurred_at` | dates the bank printed |
+| `reference` | the bank's reference for the transaction |
+| `approximate` | true when the bank marked the amount as not final |
+| `pending` | true sets `status` to `pending` |
+| `_` | discard |
+
+A name outside this table is a pack error. A passcode is never captured into a named
+field.
+
+### 6.4 Fixtures
+
+`fixtures.json` is a list of `{ id, sender, text, expect }`. `expect` is one of:
+
+```json
+{ "outcome": "matched", "template": "debit-card-purchase",
+  "fields": { "card": "MDEBIT2", "amount": 772400, "currency": "QAR",
+              "merchant": "NOOR MINI MART", "balance": 7400 } }
+{ "outcome": "ignored", "template": "login-notice" }
+{ "outcome": "unmatched" }
+```
+
+`fields` lists every field the template yields. `passbook pack test <dir>` loads the
+pack, runs every fixture and prints one line per failure. It exits non-zero on any
+failure, on a fixture that matches two templates, and on a template no fixture
+exercises. `bun test` runs it for every pack in `packs/`.
+
+Every transactional message in a pack's fixtures must expect `matched`. `unmatched` is
+allowed only for messages that are not transactions.
+
+## 7. Reading Messages
+
+`src/messages` opens the Messages database read-only and returns incoming messages
+whose sender key is in a given set and whose `ROWID` is above a cursor, in `ROWID` order.
+
+- `message.date` counts nanoseconds from 2001-01-01 UTC. Values below 10^11 are seconds,
+  from older macOS versions.
+- `is_from_me = 0` only.
+- When `message.text` is null the reader tries to decode `attributedBody`. If that
+  fails the message has null text and the collector records it as unmatched.
+- A database that cannot be opened because of permissions raises a
+  `MessagesPermissionError`, which the collector records in its run row.
+
+Tests build a small database with the same tables and columns. They never read the real
+one.
+
+## 8. The ledger
+
+### 8.1 Tables
+
+`messages` is the ingest log and the source of truth. Everything else is derived from it
+and from config, and the collector rebuilds the derived tables on every run.
+
+```
+meta(key, value)
+  schema_version, cursor_rowid, packs_hash, config_hash
+
+messages(guid PK, rowid, sender, received_at, pack_id,
+         outcome,        -- matched | ignored | unmatched | rejected
+         template_id, shape_hash,
+         raw_text,       -- only when outcome = matched
+         parsed)         -- JSON ParsedEvent, only when outcome = matched
+
+runs(id, started_at, finished_at, ok, error,
+     seen, matched, ignored, unmatched, rejected)
+
+accounts(id, bank, label, kind, currency, nickname, credit_limit_minor,
+         balance_minor, balance_at, first_seen_at, last_seen_at)
+
+cards(id, bank, label, kind, account_id, link_source)
+
+transactions(id, message_guid, bank, account_id, card_id,
+             kind, direction, status, amount_minor, currency, approximate,
+             merchant, counterparty, balance_minor, occurred_at, value_date,
+             template_id, account_resolution, internal, window_start)
+```
+
+- An account id is `<pack id>:<label>`, for example `qnb:SAVPLUS1`. Account `kind` is
+  `deposit` or `credit_card`. A credit card is an account, and its balance is available
+  credit.
+- A card id has the same form. The `cards` table holds debit cards and the deposit
+  account each one draws on. `link_source` is `config`, `chain` or `none`.
+- A transaction id is `tx_` plus the first 16 hex characters of the SHA-256 of the
+  message guid. A gap row's id is `gap_` plus the same hash over the account id and the
+  ids of the transactions on each side. Ids therefore survive a rebuild.
+- `status` is `posted`, `pending`, `declined` or `inferred`. Only gap rows are
+  `inferred`.
+- `shape_hash` is the first 16 hex characters of the SHA-256 of the normalised text with
+  every digit replaced by `#`. It lets `passbook status` say how many distinct unknown
+  messages arrived without keeping any of them.
+
+Migrations are numbered SQL steps applied in order inside a transaction. The collector
+runs them. The MCP server refuses to start on a ledger newer than it understands.
+
+### 8.2 Queries
+
+`src/ledger/queries.ts` holds every read the MCP tools need, as plain functions that
+take an open database and typed parameters. Milestone 2 calls the same functions from
+the HTTP server, so no query logic lives in `src/mcp`.
+
+## 9. A collector run
+
+`passbook collect` does one run and exits.
+
+1. Open the ledger, apply migrations, insert a `runs` row.
+2. Load built-in packs and local packs, and the config. Compute `packs_hash` and
+   `config_hash`.
+3. Read messages above `cursor_rowid` for every pack sender. Skip a message older than
+   its bank's `since`.
+4. For each message, run the matcher and insert a `messages` row. A matched message
+   keeps its text and parsed event. Any other outcome keeps neither.
+5. If `packs_hash` changed, parse everything again. Matched rows are parsed from their
+   stored text. Every other row is read again from Messages by guid, where it still
+   exists. A row that now matches gains text and a parsed event, and a row that no
+   longer matches loses them.
+6. Rebuild `accounts`, `cards` and `transactions` from the matched rows and the config
+   (section 10), in one transaction.
+7. Store the cursor and hashes, and finish the `runs` row with counts.
+
+A second run with no new messages changes nothing. `passbook collect --rebuild` forces
+step 5.
+
+If Messages cannot be opened, the run row records `ok = 0` and the error name, and the
+derived tables are left as they were.
+
+## 10. Deriving transactions
+
+`src/derive` is a pure function from matched events, pack labels and config to accounts,
+cards and transactions. It does no I/O, which keeps it easy to test.
+
+Events are ordered by `received_at`, then `rowid`.
+
+### 10.1 Which account
+
+Each event resolves to an account, and `account_resolution` records how.
+
+| Event carries | Account | `account_resolution` |
+|---|---|---|
+| a deposit label | that account | `label` |
+| a credit card label | that card's account | `label` |
+| a debit card label | the card's linked deposit account | `card_link` |
+| no label | see below | `chain`, `default`, `sole` or `none` |
+
+A debit card's linked account comes from `[cards."<id>"] account` in config when set.
+Otherwise it is inferred from the balance chain. For each deposit account of the same
+bank, count how often the card's events continue that account's balance. The account
+with the most continuations wins when it has at least three and at least twice the
+runner-up. With no winner the card is unlinked, `link_source` is `none`, and its events
+have no account.
+
+An event with no label, such as a QNB Fawran transfer, is resolved in this order:
+
+1. `chain`: exactly one deposit account of the bank has a last known balance that this
+   event's amount turns into this event's balance.
+2. `default`: the bank's `default_account` in config.
+3. `sole`: the bank has exactly one deposit account.
+4. `none`: no account. `passbook status` counts these.
+
+### 10.2 Balance chain and gaps
+
+For each account, walk its events in order, skipping declined ones and events without a
+balance. Let `expected` be the previous balance minus a debit or plus a credit. For a
+credit card account the balance is available credit, so a purchase lowers it the same
+way.
+
+- If the event's balance equals `expected`, allowing one minor unit, the chain holds.
+- Otherwise money moved without a matched message. Insert a gap row between the two
+  events: kind `gap`, status `inferred`, amount the absolute difference, direction from
+  its sign, `window_start` the earlier event's time, `occurred_at` the later event's
+  time, and `balance_minor` null.
+
+Texts can arrive out of order. When the chain breaks at an event, and swapping it with
+the next event on the same account received within 120 seconds makes both hold, the
+derivation uses the swapped order and inserts no gap.
+
+The first event of an account starts the chain and produces no gap.
+
+### 10.3 Internal transfers
+
+A debit on one of the user's accounts and a credit of the same amount and currency on
+another, within ten minutes, are two sides of one move. Both rows get `internal = 1`.
+Gap rows take part, so a card payment whose credit side sent no text is still paired.
+Each row pairs at most once, with the nearest candidate in time.
+
+### 10.4 Spending
+
+A transaction counts as spending when its direction is debit, its status is `posted` or
+`pending`, its kind is `purchase`, `cash_withdrawal`, `transfer_out`, `debit` or `fee`,
+and `internal` is 0. Declined rows, gap rows and credits never count.
+
+## 11. Config
+
+```toml
+timezone = "Asia/Qatar"
+
+[packs]
+dir = "~/.config/passbook/packs"
+
+[banks.qnb]
+since = "2025-01-01"
+default_account = "SAVPLUS1"
+
+[accounts."qnb:SAVPLUS1"]
+nickname = "Savings"
+
+[accounts."qnb:VISA2"]
+nickname = "Visa"
+credit_limit = 20000
+
+[cards."qnb:MDEBIT2"]
+account = "qnb:SAVPLUS1"
+```
+
+Every key is optional and a missing file is an empty config. `credit_limit` is in major
+units. An unknown key or a wrong type is an error that names the key. A config entry for
+an account no message has mentioned is not an error.
+
+## 12. MCP tools
+
+`passbook mcp` serves six read-only tools over stdio. Names and filters follow the Fold
+MCP server where the meaning matches, so an assistant can use both the same way.
+
+Amounts appear twice: `amount` as a decimal number in major units and `amount_minor` as
+the integer. Dates in filters are `YYYY-MM-DD` in the config timezone, start inclusive
+and end exclusive.
+
+| Tool | Input | Output |
+|---|---|---|
+| `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured |
+| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant or counterparty), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
+| `get_transaction` | `id` | The full row, including the original message text |
+| `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
+| `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance |
+| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts |
+
+`list_transactions` returns `posted`, `pending` and `inferred` rows by default. Declined
+rows appear only when `statuses` asks for them. `amount` cannot be combined with
+`min_amount` or `max_amount`. The cursor is opaque and fixes the sort, so a caller keeps
+the same sort across pages.
+
+Tool descriptions say what each field means, and say that a gap row is money that moved
+without a text, not a transaction the bank reported.
+
+## 13. Command line
+
+| Command | Does |
+|---|---|
+| `passbook collect [--rebuild]` | one collector run |
+| `passbook mcp` | the stdio MCP server |
+| `passbook status` | the same facts as `get_status`, as text |
+| `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
+| `passbook pack test <dir>` | runs a pack's fixtures |
+| `passbook mask --sender <name> --out <file>` | writes masked fixtures for a sender |
+| `passbook setup` | installs the launchd agent and checks permission |
+| `passbook uninstall` | removes the launchd agent. Leaves the ledger and config |
+
+Every command exits non-zero on failure and prints one line that names the problem.
+
+## 14. Masking
+
+`passbook mask` exists so that someone can contribute a pack for their bank without
+publishing their finances.
+
+1. Read every message from the sender. Group messages by the first five words of the
+   digit-stripped text.
+2. Skip a group with fewer than `--min-count` messages (default 3). One message cannot
+   show which words are fixed.
+3. Within a group, compare messages line by line. The words every message shares at the
+   start and end of a line are fixed text. Words between them vary.
+4. Replace every digit with a random digit. Replace a date or time with a random valid
+   one in the same format.
+5. Replace each varying word with a made-up word of the same length and capitalisation.
+   Account and card labels are kept when a pack for the sender defines them.
+6. Write up to `--samples` messages per group (default 3) as fixtures with an empty
+   `expect`.
+
+The command prints how many groups it skipped, and tells the user to read the file
+before sharing it. Masking by rule can miss a name.
+
+## 15. Setup, launchd and signing
+
+`passbook setup`:
+
+1. Creates the data and config directories. Writes a commented example config when none
+   exists.
+2. Writes `~/Library/LaunchAgents/io.github.aayushxr.passbook.collect.plist`. The agent
+   runs `<this binary> collect` when `chat.db` or `chat.db-wal` changes, and every 15
+   minutes as a fallback, throttled to once per 10 seconds, logging to the collector log.
+3. Loads the agent and starts one run.
+4. Reads that run's row. On `MessagesPermissionError` it explains that the binary needs
+   Full Disk Access, opens the Privacy pane of System Settings and exits non-zero. The
+   check reads the agent's run because a run from a terminal borrows the terminal's
+   permission and proves nothing.
+5. Prints the command that registers the server with Claude Code.
+
+`scripts/build.sh` compiles `dist/passbook` with `bun build --compile`. Built-in packs
+are embedded in the binary. When `PASSBOOK_SIGN_IDENTITY` is set the script signs the
+binary with that identity and the identifier `io.github.aayushxr.passbook`. macOS ties
+a Full Disk Access grant to the signature, so a stable identity keeps the grant across
+rebuilds. Without the variable the build is signed ad hoc and the grant is lost on each
+rebuild.
+
+## 16. Testing and done
+
+Unit tests cover the template compiler and each field type, the Messages reader against
+a synthetic database, ledger writes and every query, the derivation rules of section 10
+with hand-built event lists, config validation, the MCP tools against a seeded ledger,
+and masking.
+
+One end-to-end test builds a synthetic Messages database from the QNB fixtures, runs
+the collector twice, and checks that the second run changes nothing, that no row with an
+outcome other than `matched` has text, and that the transaction count equals the number
+of fixtures expecting `matched`.
+
+Milestone 1 is done when, on the owner's real history:
+
+- every transactional QNB text matches a template, and `passbook unmatched` lists only
+  messages that are not transactions
+- no passcode or PIN text is anywhere in the ledger
+- each account's balance agrees with the bank's app on the day of the check
+- an assistant can answer "what did I spend last week, and where" through the MCP tools

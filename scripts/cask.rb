@@ -4,13 +4,14 @@ cask "passbook" do
 
   url "https://github.com/aayushxr/passbook/releases/download/v#{version}/passbook-#{version}.zip"
   name "passbook"
-  desc "Local ledger made from the texts your bank sends"
+  desc "MCP server and API for your bank transactions, made from bank texts"
   homepage "https://github.com/aayushxr/passbook"
 
   depends_on arch: :arm64
   depends_on macos: ">= :tahoe"
 
   app "passbook.app"
+  binary "#{appdir}/passbook.app/Contents/Helpers/passbook"
 
   uninstall quit: "io.github.aayushxr.passbook.app"
 
@@ -22,7 +23,9 @@ cask "passbook" do
       trash:     "~/Library/Preferences/io.github.aayushxr.passbook.app.plist"
 
   caveats <<~EOS
-    Before you uninstall passbook, open its Settings, General, and click Remove… beside
-    Background jobs. Your ledger stays in ~/Library/Application Support/passbook.
+    To start reading your bank's texts, run `passbook setup` or open the app.
+
+    Before you uninstall the cask, run `passbook uninstall` to remove the background jobs.
+    Your ledger stays in ~/Library/Application Support/passbook.
   EOS
 end

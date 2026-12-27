@@ -12,6 +12,7 @@ import type {
   ParsedEvent,
   Transaction,
   TransactionKind,
+  TransactionSource,
   TransactionStatus,
 } from "../types.ts";
 
@@ -118,6 +119,14 @@ export interface TransactionRecord {
   account_resolution: AccountResolution;
   internal: number;
   window_start: string | null;
+  source: TransactionSource;
+  posted_on: string | null;
+  text_amount_minor: number | null;
+  text_currency: string | null;
+  foreign_amount_minor: number | null;
+  foreign_currency: string | null;
+  statement_name: string | null;
+  possible_duplicate: number;
   position: number;
 }
 
@@ -126,7 +135,8 @@ export const TRANSACTION_COLUMNS =
   "id, message_guid, bank, account_id, card_id, kind, direction, status, amount_minor, " +
   "currency, approximate, merchant, counterparty, balance_minor, balance_currency, " +
   "reference, occurred_at, value_date, template_id, account_resolution, internal, window_start, " +
-  "position";
+  "source, posted_on, text_amount_minor, text_currency, foreign_amount_minor, foreign_currency, " +
+  "statement_name, possible_duplicate, position";
 
 export function transactionFromRecord(r: TransactionRecord): Transaction {
   return {
@@ -152,6 +162,14 @@ export function transactionFromRecord(r: TransactionRecord): Transaction {
     accountResolution: r.account_resolution,
     internal: r.internal !== 0,
     windowStart: r.window_start,
+    source: r.source,
+    postedOn: r.posted_on,
+    textAmountMinor: r.text_amount_minor,
+    textCurrency: r.text_currency,
+    foreignAmountMinor: r.foreign_amount_minor,
+    foreignCurrency: r.foreign_currency,
+    statementName: r.statement_name,
+    possibleDuplicate: r.possible_duplicate !== 0,
   };
 }
 

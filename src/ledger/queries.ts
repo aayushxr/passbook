@@ -51,17 +51,26 @@ export const SPENDING_KINDS: readonly TransactionKind[] = [
 const SPENDING_STATUSES: readonly TransactionStatus[] = ["posted", "pending"];
 
 /** What `listTransactions` returns when `statuses` is not given. Declined rows are opt-in. */
-export const DEFAULT_STATUSES: readonly TransactionStatus[] = ["posted", "pending", "inferred"];
+export const DEFAULT_STATUSES: readonly TransactionStatus[] = [
+  "posted",
+  "pending",
+  "inferred",
+  "not_on_statement",
+];
 
 /** The spending rule of SPEC 10.4, for a row already in hand. */
 export function isSpending(
-  t: Pick<Transaction, "direction" | "status" | "kind" | "internal">,
+  t: Pick<
+    Transaction,
+    "direction" | "status" | "kind" | "internal" | "possibleDuplicate" | "source"
+  >,
 ): boolean {
   return (
     t.direction === "debit" &&
     SPENDING_STATUSES.includes(t.status) &&
     SPENDING_KINDS.includes(t.kind) &&
-    !t.internal
+    !t.internal &&
+    (!t.possibleDuplicate || t.source === "statement")
   );
 }
 
@@ -70,7 +79,8 @@ const quoted = (values: readonly string[]): string => values.map((v) => `'${v}'`
 /** The same rule in SQL. Built from the constants above, so the two cannot drift. */
 const SPENDING_SQL =
   `direction = 'debit' AND status IN (${quoted(SPENDING_STATUSES)}) ` +
-  `AND kind IN (${quoted(SPENDING_KINDS)}) AND internal = 0`;
+  `AND kind IN (${quoted(SPENDING_KINDS)}) AND internal = 0 ` +
+  "AND (possible_duplicate = 0 OR source = 'statement')";
 
 /** Collects WHERE terms and their bindings. Column names are literals from this file. */
 class Where {
@@ -196,14 +206,14 @@ export interface ListTransactionsParams {
   accountIds?: string[];
   banks?: string[];
   kinds?: TransactionKind[];
-  /** Default `posted`, `pending` and `inferred`. Declined rows appear only when named. */
+  /** Default every status but `declined`. Declined rows appear only when named. */
   statuses?: TransactionStatus[];
   /** Inclusive bounds in major units, compared with each row's amount in its own currency. */
   minAmount?: number;
   maxAmount?: number;
   /** Exact amount in major units. Cannot be combined with a bound. */
   amount?: number;
-  /** Text to find in the merchant or the counterparty, ignoring ASCII case. */
+  /** Text to find in the merchant, the counterparty or the statement's name for either. */
   query?: string;
   /** Keep only rows that count as spending (SPEC 10.4). */
   spendingOnly?: boolean;
@@ -358,7 +368,11 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
   const text = params.query?.trim();
   if (text) {
     const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
-    where.add("(merchant LIKE ? ESCAPE '\\' OR counterparty LIKE ? ESCAPE '\\')", pattern, pattern);
+    const columns = ["merchant", "counterparty", "statement_name"];
+    where.add(
+      `(${columns.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(" OR ")})`,
+      ...columns.map(() => pattern),
+    );
   }
   if (params.spendingOnly) where.add(SPENDING_SQL);
 
@@ -652,6 +666,8 @@ export interface LedgerStatus {
   transactions: number;
   transactionsWithoutAccount: number;
   gaps: number;
+  /** What each imported statement covers, by account and then by date. */
+  statements: { accountId: string; startsOn: string; endsOn: string }[];
 }
 
 /**
@@ -682,6 +698,12 @@ export function ledgerStatus(db: Database): LedgerStatus {
       )
       .get();
     const accounts = db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM accounts").get();
+    const statements = db
+      .query<{ accountId: string; startsOn: string; endsOn: string }, []>(
+        `SELECT account_id AS accountId, starts_on AS startsOn, ends_on AS endsOn
+         FROM statements ORDER BY account_id, starts_on, imported_at`,
+      )
+      .all();
     const run = db
       .query<RunRecord, []>(
         `SELECT id, started_at, finished_at, ok, error, seen, matched, ignored, unmatched, rejected
@@ -710,6 +732,7 @@ export function ledgerStatus(db: Database): LedgerStatus {
       transactions: derived?.total ?? 0,
       transactionsWithoutAccount: derived?.orphans ?? 0,
       gaps: derived?.gaps ?? 0,
+      statements,
     };
   });
 }

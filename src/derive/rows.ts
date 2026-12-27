@@ -83,6 +83,14 @@ export function readRows({ messages, packs }: DeriveInput): Row[] {
         accountResolution: "none",
         internal: false,
         windowStart: null,
+        source: "text",
+        postedOn: null,
+        textAmountMinor: null,
+        textCurrency: null,
+        foreignAmountMinor: null,
+        foreignCurrency: null,
+        statementName: null,
+        possibleDuplicate: false,
       },
     };
   });

@@ -30,8 +30,14 @@ export type TransactionKind = EventKind | "gap";
 
 export type EventStatus = "posted" | "pending" | "declined";
 
-/** `inferred` exists only on gap rows. */
-export type TransactionStatus = EventStatus | "inferred";
+/**
+ * `inferred` exists only on gap rows. `not_on_statement` is a text the bank's own statement
+ * should have shown and did not (SPEC 18.4).
+ */
+export type TransactionStatus = EventStatus | "inferred" | "not_on_statement";
+
+/** What a transaction is known from. A gap row is worked out from texts. */
+export type TransactionSource = "text" | "statement" | "both";
 
 // ---------------------------------------------------------------- Messages
 
@@ -81,8 +87,53 @@ export interface Pack {
   senders: string[];
   labels: PackLabel[];
   templates: PackTemplate[];
+  /** How to read the bank's statements. Absent when the pack describes none. */
+  statements?: StatementLayout[];
   /** SHA-256 of the pack file's text. Changes when the pack changes. */
   hash: string;
+}
+
+/** The columns of a statement's table, by what the bank prints above each. */
+export interface StatementColumns {
+  date: string;
+  description: string;
+  debit: string;
+  credit: string;
+  balance: string;
+}
+
+/** The table that sums up the statement, by what the bank prints above each value. */
+export interface StatementSummary {
+  account: string;
+  currency: string;
+  debit: string;
+  credit: string;
+  opening: string;
+  closing: string;
+}
+
+/** One type of statement line, by the code the bank prints on its first row. */
+export interface StatementLineType {
+  type: string;
+  kind: EventKind;
+  /** Tried in order on the rows below the first, joined by newlines. The first match wins. */
+  details: RegExp[];
+}
+
+/** Where one bank's statement keeps things (SPEC 18.2). */
+export interface StatementLayout {
+  id: string;
+  accountKind: AccountKind;
+  /** Format of the date column, as in `{field:date(FORMAT)}`. */
+  date: string;
+  columns: StatementColumns;
+  summary: StatementSummary;
+  /** Descriptions of the rows that carry the first and the last balance. */
+  opening: string;
+  closing: string;
+  /** The bank's name for a currency, to its ISO 4217 code. */
+  currencies: Record<string, string>;
+  lines: StatementLineType[];
 }
 
 /** One loaded pack as the ledger records it and `get_status` reports it. */
@@ -219,11 +270,13 @@ export interface Card {
   linkSource: CardLinkSource;
 }
 
-export type AccountResolution = "label" | "card_link" | "chain" | "default" | "sole" | "none";
+/** `statement`: the row exists only because a statement of that account has it. */
+export type AccountResolution =
+  "label" | "card_link" | "chain" | "default" | "sole" | "statement" | "none";
 
 export interface Transaction {
   id: string;
-  /** Null on gap rows. */
+  /** Null on gap rows, and on rows only a statement has. */
   messageGuid: string | null;
   bank: string;
   accountId: string | null;
@@ -241,7 +294,10 @@ export interface Transaction {
   balanceCurrency: string | null;
   /** The bank's reference for the transaction. */
   reference: string | null;
-  /** UTC ISO. The bank's printed time when it gave one, else the time the text arrived. */
+  /**
+   * UTC ISO. The bank's printed time when it gave one, else the time the text arrived. A row
+   * only a statement has, and with no time on it, is at the start of the day it was posted.
+   */
   occurredAt: string;
   valueDate: string | null;
   templateId: string | null;
@@ -249,6 +305,68 @@ export interface Transaction {
   internal: boolean;
   /** Gap rows only: the time of the event before the gap. */
   windowStart: string | null;
+  source: TransactionSource;
+  /** `YYYY-MM-DD`, the day the statement gives. Null when no statement has the row. */
+  postedOn: string | null;
+  /** What the text said, when the statement settled another amount or currency. */
+  textAmountMinor: number | null;
+  textCurrency: string | null;
+  /** The amount in the currency of the purchase, when a statement prints one. */
+  foreignAmountMinor: number | null;
+  foreignCurrency: string | null;
+  /** The shop or person as the statement names it. */
+  statementName: string | null;
+  /** A text and a statement line may be the same, and nobody has said (SPEC 18.3). */
+  possibleDuplicate: boolean;
+}
+
+/** One line of a statement, reduced to what the ledger keeps of it (SPEC 18.1). */
+export interface StatementLine {
+  /** `YYYY-MM-DD`. */
+  postedOn: string;
+  /** UTC ISO time of the purchase, when the bank printed one. */
+  occurredAt: string | null;
+  /** `YYYY-MM-DD` of the purchase, when the bank printed one. */
+  purchasedOn: string | null;
+  /** Negative for a debit. In the statement's currency. */
+  amountMinor: number;
+  balanceMinor: number;
+  kind: EventKind;
+  /** The shop or the person. */
+  name: string | null;
+  reference: string | null;
+  foreignAmountMinor: number | null;
+  foreignCurrency: string | null;
+}
+
+/** A statement as read from its file. */
+export interface ParsedStatement {
+  currency: string;
+  openingMinor: number;
+  closingMinor: number;
+  /** `YYYY-MM-DD` of the first and the last line. */
+  startsOn: string;
+  endsOn: string;
+  lines: StatementLine[];
+}
+
+/** A statement in the ledger. */
+export interface Statement extends ParsedStatement {
+  id: string;
+  bank: string;
+  accountId: string;
+  /** Fingerprint of the account number, and its last four digits. The number is not kept. */
+  numberHash: string;
+  last4: string;
+  fileName: string;
+  fileHash: string;
+  /** UTC ISO. */
+  importedAt: string;
+  /**
+   * What the user said about unclear lines: position in `lines` to the id of the
+   * transaction it is, or null for none of them.
+   */
+  picks: Map<number, string | null>;
 }
 
 /** One matched message, as the derivation reads it from the ledger. */

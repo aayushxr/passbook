@@ -11,8 +11,8 @@ leave the machine.
 
 ## 1. Scope
 
-This spec covers milestones 1 and 2. Section 17 holds milestone 2. The third is listed so
-that nothing built now blocks it.
+This spec covers all three milestones. Section 17 holds milestone 2 and section 18 what is
+built of milestone 3: savings account statements from QNB. Credit card statements are next.
 
 | Milestone | Contents |
 |---|---|
@@ -43,8 +43,10 @@ These hold everywhere in the code. A change that breaks one is a bug.
    messages, and only to the terminal or a file the user names.
 6. Fixtures in the repository are masked. No real amount, balance, card number, phone
    number, reference, alias, merchant or person name is committed.
-
-7. The text of a message never leaves this Mac through `passbook serve`, whatever
+7. The ledger keeps no statement file, password, IBAN, account number or card number, and
+   not the text a statement prints about a line. Section 18.1 lists what it does keep.
+   Importing works only in a terminal on this Mac, never through MCP or HTTP.
+8. The text of a message never leaves this Mac through `passbook serve`, whatever
    `include_message_text` says. Programs on this Mac still get it unless that is false.
 
 ## 3. Processes and files
@@ -56,6 +58,9 @@ Three processes share one SQLite file.
 | `passbook collect` | launchd, when Messages writes | Messages database, config, packs | ledger | yes |
 | `passbook mcp` | the MCP client, over stdio | ledger, config | nothing | no |
 | `passbook serve` | launchd, once installed | ledger, config, `expose.json`, its Keychain item | nothing | no |
+
+`passbook import`, which the user runs, reads one statement file and writes the ledger too.
+It holds the collector's lock while it does.
 
 | Path | Purpose | Override |
 |---|---|---|
@@ -94,7 +99,8 @@ src/packs/                  pack loader, template compiler, matcher, field parse
 src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
 src/derive/                 account resolution, balance chain, gaps, internal transfers
-src/collect/                one collector run, end to end
+src/collect/                one collector run, end to end, and the rebuild it ends in
+src/statements/             PDF reader, statement layout, matching, import and its preview
 src/mcp/                    the tools, the MCP server and stdio
 src/serve/                  HTTP server, JSON API, who may connect, expose
 src/mask/                   fixture masking
@@ -111,8 +117,9 @@ Rules for all code:
   arithmetic on money. QAR has two decimal places.
 - Times are stored as UTC ISO 8601 strings with a `Z`. Date filters and display use the
   `timezone` from config, default `Asia/Qatar`.
-- Runtime dependencies are `@modelcontextprotocol/sdk` and `zod`. YAML, TOML and SQLite
-  come from Bun. Add another dependency only when a ticket says so.
+- Runtime dependencies are `@modelcontextprotocol/sdk`, `zod` and, for statements,
+  `pdfjs-dist`. The last is loaded only when a PDF is read, and nothing is ever fetched for
+  it. YAML, TOML and SQLite come from Bun. Add another dependency only when a ticket says so.
 - `bun test`, `bun run typecheck` and `bun run lint` pass on every commit.
 
 ## 5. Shared types
@@ -296,8 +303,8 @@ one.
 
 ### 8.1 Tables
 
-`messages` is the ingest log and the source of truth. Everything else is derived from it
-and from config, and the collector rebuilds the derived tables on every run.
+`messages` is the ingest log. It and the imported statements (section 18.1) are the source of
+truth. Everything else is derived from them and from config, and the collector rebuilds the derived tables on every run.
 
 ```
 meta(key, value)
@@ -325,6 +332,10 @@ transactions(id, message_guid, bank, account_id, card_id,
              merchant, counterparty, balance_minor, balance_currency, reference,
              occurred_at, value_date, template_id, account_resolution, internal,
              window_start,
+             source,         -- text | statement | both
+             posted_on, text_amount_minor, text_currency,
+             foreign_amount_minor, foreign_currency,
+             statement_name, possible_duplicate,
              position)       -- order of derivation, which breaks ties in time
 ```
 
@@ -338,9 +349,11 @@ transactions(id, message_guid, bank, account_id, card_id,
   a card named by its digits when no text says what it is, or when two texts disagree.
 - A transaction id is `tx_` plus the first 16 hex characters of the SHA-256 of the
   message guid. A gap row's id is `gap_` plus the same hash over the account id and the
-  ids of the transactions on each side. Ids therefore survive a rebuild.
-- `status` is `posted`, `pending`, `declined` or `inferred`. Only gap rows are
-  `inferred`.
+  ids of the transactions on each side. A row only a statement has gets `st_` plus the same
+  hash over the account id and the line's date, amount and balance. Ids therefore survive a
+  rebuild.
+- `status` is `posted`, `pending`, `declined`, `inferred` or `not_on_statement`. Only gap
+  rows are `inferred`. Section 18.4 explains the last one.
 - `shape_hash` is the first 16 hex characters of the SHA-256 of the normalised text with
   every digit, of any script, replaced by `#`. It lets `passbook status` say how many
   distinct unknown messages arrived without keeping any of them.
@@ -374,7 +387,7 @@ the HTTP server, so no query logic lives in `src/mcp`.
    Messages still has the message. If the message is gone from there, the row keeps its old
    text, event and template, because nothing could bring the transaction back.
 6. Rebuild `accounts`, `cards` and `transactions` from the matched rows and the config
-   (section 10), in one transaction.
+   (section 10), with the imported statements laid over them (section 18), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
 
 While a local pack is skipped, step 5 leaves its stored rows as they are, whatever their
@@ -520,7 +533,9 @@ preferred to a gap row.
 
 A transaction counts as spending when its direction is debit, its status is `posted` or
 `pending`, its kind is `purchase`, `cash_withdrawal`, `transfer_out`, `debit` or `fee`,
-and `internal` is 0. Declined rows, gap rows and credits never count.
+and `internal` is 0. Declined rows, gap rows and credits never count, nor does a text that is
+`not_on_statement`. When a text and a statement row are marked `possible_duplicate`, only the
+statement's counts.
 
 ## 11. Config
 
@@ -575,14 +590,14 @@ and end exclusive.
 | Tool | Input | Output |
 |---|---|---|
 | `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured, and the accounts that share the limit |
-| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant or counterparty), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
+| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant, counterparty or the statement's name for them), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
 | `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
 | `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
-| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts, local packs skipped with their directory and error |
+| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, the period of each statement, packs loaded with template counts, local packs skipped with their directory and error |
 
-`list_transactions` returns `posted`, `pending` and `inferred` rows by default. Declined
-rows appear only when `statuses` asks for them. `amount` cannot be combined with
+`list_transactions` returns rows of every status but `declined` by default. Declined rows
+appear only when `statuses` asks for them. `amount` cannot be combined with
 `min_amount` or `max_amount`. An amount filter is in major units, and each row is compared
 in the decimal places of its own currency. The cursor is opaque and fixes the sort, so a caller keeps
 the same sort across pages.
@@ -595,6 +610,9 @@ without a text, not a transaction the bank reported.
 | Command | Does |
 |---|---|
 | `passbook collect [--rebuild]` | one collector run. Prints its counts and each pack it skipped |
+| `passbook import <file>` | adds a bank statement, after showing what it changes (section 18) |
+| `passbook import list` | the statements added so far |
+| `passbook import undo <id>` | takes one out again |
 | `passbook mcp` | the stdio MCP server |
 | `passbook serve [install \| uninstall]` | the HTTP server, or its launchd agent (section 17) |
 | `passbook expose [status]` | whether the server is running and who can reach it |
@@ -775,3 +793,93 @@ claude.ai connects from Anthropic's servers and only to port 443, so it needs `c
 cloudflared logs only fatal errors, because its other errors quote the address of a request
 with its query. Ending the exposure stops the agent. The tunnel and its DNS record stay,
 because cloudflared cannot delete the record, and the command says so.
+
+## 18. Statements
+
+`passbook import <file>` reads a bank's own statement and lays it over what the texts gave. It
+fills in what no text told of, settles amounts that were not final, and closes gaps.
+
+### 18.1 What is kept
+
+```
+statements(id, bank, account_id, number_hash, last4, file_name, file_hash, currency,
+           opening_minor, closing_minor, starts_on, ends_on, imported_at)
+
+statement_lines(statement_id, position, posted_on, occurred_at, purchased_on,
+                amount_minor, balance_minor, kind, name, reference,
+                foreign_amount_minor, foreign_currency)
+
+statement_picks(statement_id, position, transaction_id)
+```
+
+`number_hash` is the SHA-256 of the account number, which recognises the account next time.
+Someone who has the ledger could find the number from it by trying them all. `file_hash` stops
+a file from being imported twice. A name or reference that looks like an IBAN or a card number
+is dropped.
+
+### 18.2 Reading a file
+
+A pack describes its bank's statements under `statements`: the headings of the table and of the
+summary, the date format, the words of the opening and closing rows, the bank's names for
+currencies, and for each type of line its `kind` and patterns for its `details`. Headings give
+the columns their place, so a layout that shifts sideways still reads. A pattern may name the
+groups `name`, `reference`, `day`, `month`, `year`, `hour`, `minute`, `currency` and `amount`. A
+line of a type the pack does not list is kept as a plain debit or credit.
+
+The statement must add up. Every balance is the one before it plus the line's amount, the lines
+lead from the opening balance to the closing one and to both totals, and dates never go back.
+Anything else refuses the whole file and names the line. Nothing is ever imported in part.
+
+The period runs from the first line's date to the last one's.
+
+### 18.3 Matching
+
+Statements are laid over the derived rows on every rebuild, by a pure function. A text on the
+account can match a line of the same direction posted from one day before it to seven days
+after. The strongest reason comes first:
+
+1. the same amount, and a printed time within two minutes
+2. the same amount, a similar name and the printed day
+3. the same amount and a similar name
+4. the same amount and the printed day
+5. the same amount
+6. an amount that was approximate or pending, within 5%, and a similar name
+
+The same amount can be in the account's currency or in that of the purchase. Lines and texts
+that are alike pair in order. Where 4 to 6 leave more than one way, the import asks. When the
+user does not say, both rows stay and are marked `possible_duplicate`.
+
+A matched row takes the amount, status and posting date of the statement and keeps the time of
+the text. `text_amount_minor` holds what the text said when that was another amount. The name
+stays the text's when it has one, and `statement_name` holds the other. A line with no text is
+a row of its own, at its printed time or else at the start of its day.
+
+### 18.4 What a statement rules out
+
+Statements whose periods touch cover one stretch. So do two at most 31 days apart when one ends
+on the balance the next begins with.
+
+- A text none of whose possible posting days lies outside the stretch, and that is on none of
+  them, becomes `not_on_statement`. A text from the last seven days waits for the next
+  statement.
+- A gap row that lies wholly inside goes.
+- The account's balance still comes from texts. They give what is available and a statement
+  gives what is posted, so a row that only a statement has carries no balance.
+
+Moves between own accounts (section 10.3) are paired again afterwards. A row with no time of day
+can be anywhere from the day before it was posted to the end of that day.
+
+### 18.5 An import
+
+1. Refuse a file that was imported before. Ask for the password when the file is locked. It is
+   never stored.
+2. Read the file and check it.
+3. Compare it with each account the bank's texts named, propose the one that shares the most
+   lines, and ask. The next statement with the same account number is not asked about.
+4. Refuse it when it lists other lines than an earlier statement for days both cover. Lines
+   they share become one row.
+5. Ask about unclear lines, show what would change with the spending before and after, and save
+   only on a yes. The save and the rebuild are one transaction.
+
+`passbook import undo <id>` deletes the statement and rebuilds, which gives back every row as it
+was.

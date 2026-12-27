@@ -20,8 +20,9 @@ Any break of the rules in [section 2 of the spec](SPEC.md#2-privacy-rules) is a 
 - The collector or the MCP server makes a network connection, or `passbook serve` listens on anything but 127.0.0.1.
 - Someone reads the ledger through `passbook expose` without being let in: another person on the tailnet, or anyone without the token.
 - The text of a message reaches another device through `passbook serve`.
+- The ledger or a log holds a statement's password, an IBAN, or a full account or card number.
 - The MCP server changes the ledger or opens the Messages database.
-- A crafted text message makes passbook run code, or read or write files it should not.
+- A crafted text message or statement file makes passbook run code, or read or write files it should not.
 - A real name, number or amount appears in a committed fixture.
 
 ## Known limits

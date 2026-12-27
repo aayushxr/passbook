@@ -3,6 +3,7 @@
 
 import { run as collect } from "./commands/collect.ts";
 import { run as expose } from "./commands/expose.ts";
+import { run as importStatement } from "./commands/import.ts";
 import { run as mask } from "./commands/mask.ts";
 import { run as mcp } from "./commands/mcp.ts";
 import { run as packTest } from "./commands/pack-test.ts";
@@ -17,6 +18,9 @@ type Command = (args: string[]) => Promise<number>;
 const USAGE = `passbook <command>
 
   collect [--rebuild]                 read new bank messages into the ledger
+  import <file>                       add a bank statement, after showing what it changes
+  import list                         the statements added so far
+  import undo <id>                    take one out again
   mcp                                 serve the ledger over MCP on stdio
   serve                               serve the ledger over HTTP to programs on this Mac
   serve install | uninstall           keep that server running in the background, or remove it
@@ -39,6 +43,7 @@ const USAGE = `passbook <command>
 
 const commands: Record<string, Command> = {
   collect,
+  import: importStatement,
   mcp,
   serve,
   expose,

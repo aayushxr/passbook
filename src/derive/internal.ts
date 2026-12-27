@@ -47,14 +47,25 @@ function isGap(side: Side): boolean {
  *
  * Each row pairs once. Pairs of two real rows are taken before pairs with a gap row,
  * and nearer pairs before farther ones.
+ *
+ * `spans` holds the rows whose time is only known roughly, each with the stretch it is in.
  */
-export function markInternal(transactions: Transaction[]): void {
+export function markInternal(
+  transactions: Transaction[],
+  spans: ReadonlyMap<Transaction, { start: number; end: number }> = new Map(),
+): void {
   const groups = new Map<string, { debits: Side[]; credits: Side[] }>();
   transactions.forEach((tx, index) => {
     if (!MOVES.has(tx.kind)) return;
-    if (tx.accountId === null || tx.amountMinor === null || tx.status === "declined") return;
-    const end = Date.parse(tx.occurredAt);
-    const start = tx.windowStart === null ? end : Math.min(end, Date.parse(tx.windowStart));
+    if (tx.accountId === null || tx.amountMinor === null) return;
+    // A declined payment and one the statement does not have moved nothing. A possible
+    // duplicate leaves it to the statement's own row.
+    if (tx.status === "declined" || tx.status === "not_on_statement") return;
+    if (tx.possibleDuplicate && tx.source !== "statement") return;
+    const span = spans.get(tx);
+    const end = span?.end ?? Date.parse(tx.occurredAt);
+    const start =
+      span?.start ?? (tx.windowStart === null ? end : Math.min(end, Date.parse(tx.windowStart)));
     const key = `${tx.currency}|${tx.amountMinor}`;
     const group = groups.get(key) ?? { debits: [], credits: [] };
     (tx.direction === "debit" ? group.debits : group.credits).push({ tx, index, start, end });

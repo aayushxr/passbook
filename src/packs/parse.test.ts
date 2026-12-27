@@ -410,3 +410,58 @@ describe("pack errors", () => {
     );
   });
 });
+
+describe("the statements of a pack", () => {
+  const layout = {
+    id: "savings",
+    account_kind: "deposit",
+    date: "DD/MM/YYYY",
+    columns: { date: "Day", description: "What", debit: "Out", credit: "In", balance: "Left" },
+    summary: {
+      account: "No",
+      currency: "Money",
+      debit: "Outs",
+      credit: "Ins",
+      opening: "First",
+      closing: "Last",
+    },
+    opening: "START",
+    closing: "END",
+    currencies: { RIYAL: "QAR" },
+    lines: [{ type: "SHOP", kind: "purchase", details: ["^(?<name>.+)"] }],
+  };
+  const parse = (over: object) =>
+    parsePack(
+      JSON.stringify({
+        id: "sbx",
+        name: "Sandbox",
+        country: "QA",
+        currency: "QAR",
+        timezone: "Asia/Qatar",
+        senders: ["SBX"],
+        templates: [{ id: "t", kind: "purchase", text: "Paid {amount:money}" }],
+        statements: [{ ...layout, ...over }],
+      }),
+      "sbx.yaml",
+    );
+
+  test("are read with their patterns compiled", () => {
+    const [statement] = parse({}).statements ?? [];
+    expect(statement).toMatchObject({ accountKind: "deposit", currencies: { RIYAL: "QAR" } });
+    expect(statement?.lines[0]?.details[0]?.exec("KIOSK")?.groups?.name).toBe("KIOSK");
+  });
+
+  test.each([
+    [{ colour: 1 }, "statement savings: unknown key colour"],
+    [{ account_kind: "loan" }, "account_kind must be one of"],
+    [{ date: "DD/MM/YYYY HH:mm" }, "date must be a date with no time"],
+    [{ columns: { ...layout.columns, debit: "" } }, "columns: debit must be text"],
+    [{ currencies: { RIYAL: "riyal" } }, "RIYAL must be three capital letters"],
+    [{ lines: [{ type: "SHOP", kind: "gap" }] }, "line SHOP: kind must be one of"],
+    [{ lines: [layout.lines[0], layout.lines[0]] }, "line type SHOP is listed twice"],
+    [{ lines: [{ type: "A", kind: "fee", details: ["("] }] }, "line A: details:"],
+    [{ lines: [{ type: "A", kind: "fee", details: ["(?<iban>.)"] }] }, "unknown group iban"],
+  ])("a mistake %j names what is wrong", (over, problem) => {
+    expect(() => parse(over)).toThrow(problem);
+  });
+});

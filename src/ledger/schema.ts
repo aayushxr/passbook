@@ -99,6 +99,59 @@ export const MIGRATIONS: readonly string[] = [
   `,
   // 2: credit cards that share a limit. The next rebuild fills it in.
   "ALTER TABLE accounts ADD COLUMN limit_id TEXT",
+  // 3: bank statements (SPEC 18). Like messages, these are a source of truth: a rebuild
+  // reads them and never changes them.
+  `
+  CREATE TABLE statements (
+    id            TEXT PRIMARY KEY NOT NULL,
+    bank          TEXT NOT NULL,
+    account_id    TEXT NOT NULL,
+    -- Never the account number itself.
+    number_hash   TEXT NOT NULL,
+    last4         TEXT NOT NULL,
+    file_name     TEXT NOT NULL,
+    file_hash     TEXT NOT NULL UNIQUE,
+    currency      TEXT NOT NULL,
+    opening_minor INTEGER NOT NULL,
+    closing_minor INTEGER NOT NULL,
+    starts_on     TEXT NOT NULL,
+    ends_on       TEXT NOT NULL,
+    imported_at   TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE statement_lines (
+    statement_id         TEXT NOT NULL REFERENCES statements (id),
+    position             INTEGER NOT NULL,
+    posted_on            TEXT NOT NULL,
+    occurred_at          TEXT,
+    purchased_on         TEXT,
+    amount_minor         INTEGER NOT NULL,
+    balance_minor        INTEGER NOT NULL,
+    kind                 TEXT NOT NULL,
+    name                 TEXT,
+    reference            TEXT,
+    foreign_amount_minor INTEGER,
+    foreign_currency     TEXT,
+    PRIMARY KEY (statement_id, position)
+  ) WITHOUT ROWID;
+
+  -- What the user said an unclear line is. A null transaction means none of them.
+  CREATE TABLE statement_picks (
+    statement_id   TEXT NOT NULL REFERENCES statements (id),
+    position       INTEGER NOT NULL,
+    transaction_id TEXT,
+    PRIMARY KEY (statement_id, position)
+  ) WITHOUT ROWID;
+
+  ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'text';
+  ALTER TABLE transactions ADD COLUMN posted_on TEXT;
+  ALTER TABLE transactions ADD COLUMN text_amount_minor INTEGER;
+  ALTER TABLE transactions ADD COLUMN text_currency TEXT;
+  ALTER TABLE transactions ADD COLUMN foreign_amount_minor INTEGER;
+  ALTER TABLE transactions ADD COLUMN foreign_currency TEXT;
+  ALTER TABLE transactions ADD COLUMN statement_name TEXT;
+  ALTER TABLE transactions ADD COLUMN possible_duplicate INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** The schema this build reads and writes. */

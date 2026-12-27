@@ -1,13 +1,19 @@
 # The Mac app
 
-passbook.app sets up passbook, shows your accounts and transactions, imports statements and shares the ledger. It needs macOS 26 and contains the whole program, so there is nothing else to install.
+passbook.app sets up passbook, shows your accounts and transactions, imports statements and shares the ledger. It needs macOS 26 on a Mac with Apple silicon, and contains the whole program, so there is nothing else to install.
 
-There is no download yet. [Build it](#build-it) from source.
+Get it with [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask aayushxr/tap/passbook
+```
+
+Or download the zip from [the latest release](https://github.com/aayushxr/passbook/releases/latest) and open it. The download is signed and notarised by Apple. You can also [build it](#build-it) yourself.
 
 ## Set it up
 
 1. Check that Messages on this Mac receives your bank's texts. If not, turn on Text Message Forwarding on your iPhone: Settings, Apps, Messages.
-2. Move passbook to Applications and open it.
+2. Move passbook to Applications, unless Homebrew did, and open it.
 3. Click **Open System Settings** and switch passbook on under Full Disk Access. macOS protects Messages, and has no permission for a single sender.
 4. Go back to passbook. It reads your bank's texts and shows the ledger.
 
@@ -75,6 +81,10 @@ If somebody else may have seen the token, click **Replace…**. Apps with the ol
 
 The app contacts the internet itself only to check for updates, when you click the button or turn on the daily check. It asks GitHub for the newest version.
 
+## Update it
+
+In Settings, click **Check for updates**. Then download the new version and replace the one in Applications, or run `brew upgrade --cask passbook` if you installed it with Homebrew.
+
 ## Fix a problem
 
 | What you see | What to do |
@@ -89,7 +99,7 @@ The app contacts the internet itself only to check for updates, when you click t
 ## Remove it
 
 1. In Settings, General, click **Remove…** beside Background jobs. This also stops sharing.
-2. Quit passbook and move it to the Trash.
+2. Quit passbook and move it to the Trash, or run `brew uninstall --cask passbook`.
 
 Your ledger and settings stay. [Privacy](privacy.md#deleting-your-data) says how to delete them.
 

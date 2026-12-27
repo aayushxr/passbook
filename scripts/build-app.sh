@@ -6,6 +6,9 @@ set -eu
 cd "$(dirname "$0")/.."
 
 identity=${PASSBOOK_SIGN_IDENTITY:-}
+# Apple notarises only signatures with a time from its server. An ad hoc one cannot have that.
+timestamp=--timestamp=none
+case $identity in "Developer ID"*) timestamp=--timestamp ;; esac
 version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
 
 scripts/build.sh
@@ -26,7 +29,7 @@ rm dist/new/icon.plist
 sed "s/VERSION/$version/" app/Resources/Info.plist >"$app/Contents/Info.plist"
 
 # build.sh has signed the program inside. That one needs entitlements, and the app does not.
-codesign --force --sign "${identity:--}" --options runtime "$app"
+codesign --force --sign "${identity:--}" --options runtime "$timestamp" "$app"
 codesign --verify --strict --deep "$app"
 
 rm -rf dist/passbook.app

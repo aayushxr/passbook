@@ -8,6 +8,9 @@ cd "$(dirname "$0")/.."
 
 identifier=io.github.aayushxr.passbook # CODE_SIGN_IDENTIFIER in src/paths.ts
 identity=${PASSBOOK_SIGN_IDENTITY:-}
+# Apple notarises only signatures with a time from its server. An ad hoc one cannot have that.
+timestamp=--timestamp=none
+case $identity in "Developer ID"*) timestamp=--timestamp ;; esac
 
 # Build beside the old binary and move it into place at the end. macOS kills a program
 # whose signed file is overwritten, and a failed build leaves the old one working.
@@ -21,7 +24,7 @@ bun build --compile --minify --no-compile-autoload-dotenv --no-compile-autoload-
   src/cli.ts --outfile "$built"
 
 if [ "$(uname)" = Darwin ]; then
-  codesign --force --sign "${identity:--}" --identifier "$identifier" \
+  codesign --force --sign "${identity:--}" --identifier "$identifier" "$timestamp" \
     --options runtime --entitlements scripts/entitlements.plist "$built"
   codesign --verify --strict "$built"
   echo "signed ${identity:+as }${identity:-ad hoc}"

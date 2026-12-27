@@ -2,1281 +2,3358 @@
   {
     "id": "m001",
     "sender": "cbsms",
-    "text": "145103 is your internet banking login authorization code for login attempt # 3. This code will expire in 2 minutes. Thank you."
+    "text": "145103 is your internet banking login authorization code for login attempt # 3. This code will expire in 2 minutes. Thank you.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-code"
+    }
   },
   {
     "id": "m002",
     "sender": "cbsms",
-    "text": "Dear Customer, The Ooredoo account topup of QAR 58 for Service Number 18011999 is successful. The Ref# is CBQRIB08621212080339157. Thank you. Commercial Bank"
+    "text": "Dear Customer, The Ooredoo account topup of QAR 58 for Service Number 18011999 is successful. The Ref# is CBQRIB08621212080339157. Thank you. Commercial Bank",
+    "expect": {
+      "outcome": "matched",
+      "template": "biller-topup",
+      "fields": {
+        "amount": 5800,
+        "currency": "QAR",
+        "counterparty": "Ooredoo",
+        "reference": "CBQRIB08621212080339157"
+      }
+    }
   },
   {
     "id": "m003",
     "sender": "cbsms",
-    "text": "Dear Customer, The Ooredoo account topup of QAR 424 for Service Number 14639592 is successful. The Ref# is CBQRIB23861842559038525. Thank you. Commercial Bank"
+    "text": "Dear Customer, The Ooredoo account topup of QAR 424 for Service Number 14639592 is successful. The Ref# is CBQRIB23861842559038525. Thank you. Commercial Bank",
+    "expect": {
+      "outcome": "matched",
+      "template": "biller-topup",
+      "fields": {
+        "amount": 42400,
+        "currency": "QAR",
+        "counterparty": "Ooredoo",
+        "reference": "CBQRIB23861842559038525"
+      }
+    }
   },
   {
     "id": "m004",
     "sender": "cbsms",
-    "text": "Dear Customer, The Ooredoo account topup of QAR 22.00 for Service Number 18554946 is successful. The Ref# is CBQMOB34931594494696271. Thank you. Commercial Bank"
+    "text": "Dear Customer, The Ooredoo account topup of QAR 22.00 for Service Number 18554946 is successful. The Ref# is CBQMOB34931594494696271. Thank you. Commercial Bank",
+    "expect": {
+      "outcome": "matched",
+      "template": "biller-topup",
+      "fields": {
+        "amount": 2200,
+        "currency": "QAR",
+        "counterparty": "Ooredoo",
+        "reference": "CBQMOB34931594494696271"
+      }
+    }
   },
   {
     "id": "m005",
     "sender": "cbsms",
-    "text": "Your Credit Card ending  5622 was debited,  QAR57.00  at NOOR MINI MART at 01:18, 15-Jul-20.Available Limit: QAR77.59.For all enquiries Call 5459 0000, else if suspicious Call 7615 6462."
+    "text": "Your Credit Card ending  5622 was debited,  QAR57.00  at NOOR MINI MART at 01:18, 15-Jul-20.Available Limit: QAR77.59.For all enquiries Call 5459 0000, else if suspicious Call 7615 6462.",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-debited",
+      "fields": {
+        "card": "5622",
+        "amount": 5700,
+        "currency": "QAR",
+        "merchant": "NOOR MINI MART",
+        "balance": 7759,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-07-14T22:18:00.000Z"
+      }
+    }
   },
   {
     "id": "m006",
     "sender": "cbsms",
-    "text": "Your Credit Card ending  9023 was debited,  USD4.98  at BLUE PALM CAFE at 06:44, 18-Mar-20.Available Limit: QAR47.43.For all enquiries Call 4267 0000, else if suspicious Call 6488 9437."
+    "text": "Your Credit Card ending  9023 was debited,  USD4.98  at BLUE PALM CAFE at 06:44, 18-Mar-20.Available Limit: QAR47.43.For all enquiries Call 4267 0000, else if suspicious Call 6488 9437.",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-debited",
+      "fields": {
+        "card": "9023",
+        "amount": 498,
+        "currency": "USD",
+        "merchant": "BLUE PALM CAFE",
+        "balance": 4743,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-03-18T03:44:00.000Z"
+      }
+    }
   },
   {
     "id": "m007",
     "sender": "cbsms",
-    "text": "Your Credit Card ending  1619 was debited,  QAR20.00  at Speedy Delivery LLC at 15:42, 18-Jan-26.Available Limit: QAR88.22.For all enquiries Call 6585 0000, else if suspicious Call 3198 8557."
+    "text": "Your Credit Card ending  1619 was debited,  QAR20.00  at Speedy Delivery LLC at 15:42, 18-Jan-26.Available Limit: QAR88.22.For all enquiries Call 6585 0000, else if suspicious Call 3198 8557.",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-debited",
+      "fields": {
+        "card": "1619",
+        "amount": 2000,
+        "currency": "QAR",
+        "merchant": "Speedy Delivery LLC",
+        "balance": 8822,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-01-18T12:42:00.000Z"
+      }
+    }
   },
   {
     "id": "m008",
     "sender": "cbsms",
-    "text": "Dear Customer, your Cheque book is ready, please collect it from Commercial Bank Collection Centre at City Centre Mall from 7:03 am to 3:36 pm Sunday to Thursday."
+    "text": "Dear Customer, your Cheque book is ready, please collect it from Commercial Bank Collection Centre at City Centre Mall from 7:03 am to 3:36 pm Sunday to Thursday.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m009",
     "sender": "cbsms",
-    "text": "Your Debit Card ending 9381 was used for a purchase of CNY425.71 at BLUE PALM CAFE at 12:10, 14-Dec-26. For all enquiries Call 5905 0000, else if suspicious Call 2121 3424."
+    "text": "Your Debit Card ending 9381 was used for a purchase of CNY425.71 at BLUE PALM CAFE at 12:10, 14-Dec-26. For all enquiries Call 5905 0000, else if suspicious Call 2121 3424.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "9381",
+        "amount": 42571,
+        "currency": "CNY",
+        "merchant": "BLUE PALM CAFE",
+        "occurred_at": "2026-12-14T09:10:00.000Z"
+      }
+    }
   },
   {
     "id": "m010",
     "sender": "cbsms",
-    "text": "Your Debit Card ending 8413 was used for a purchase of USD26.00 at ORYX ELECTRONICS W.L.L at 01:11, 23-Jul-22. For all enquiries Call 6757 0000, else if suspicious Call 4001 5398."
+    "text": "Your Debit Card ending 8413 was used for a purchase of USD26.00 at ORYX ELECTRONICS W.L.L at 01:11, 23-Jul-22. For all enquiries Call 6757 0000, else if suspicious Call 4001 5398.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "8413",
+        "amount": 2600,
+        "currency": "USD",
+        "merchant": "ORYX ELECTRONICS W.L.L",
+        "occurred_at": "2022-07-22T22:11:00.000Z"
+      }
+    }
   },
   {
     "id": "m011",
     "sender": "cbsms",
-    "text": "Your Debit Card ending 7741 was used for a purchase of USD57.00 at ORYX ELECTRONICS W.L.L at 04:51, 12-Nov-21. For all enquiries Call 9792 0000, else if suspicious Call 6931 6136."
+    "text": "Your Debit Card ending 7741 was used for a purchase of USD57.00 at ORYX ELECTRONICS W.L.L at 04:51, 12-Nov-21. For all enquiries Call 9792 0000, else if suspicious Call 6931 6136.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "7741",
+        "amount": 5700,
+        "currency": "USD",
+        "merchant": "ORYX ELECTRONICS W.L.L",
+        "occurred_at": "2021-11-12T01:51:00.000Z"
+      }
+    }
   },
   {
     "id": "m012",
     "sender": "cbsms",
-    "text": "234149 is your mobile banking login authorization code for login attempt # 2. This code will expire in 8 minutes. Thank you."
+    "text": "234149 is your mobile banking login authorization code for login attempt # 2. This code will expire in 8 minutes. Thank you.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-code"
+    }
   },
   {
     "id": "m013",
     "sender": "cbsms",
-    "text": "645443 is your PIN change authorization code for card ending with 1135"
+    "text": "645443 is your PIN change authorization code for card ending with 1135",
+    "expect": {
+      "outcome": "ignored",
+      "template": "pin-change-code"
+    }
   },
   {
     "id": "m014",
     "sender": "cbsms",
-    "text": "A new online card PIN change request has been successfully processed on 21-06-2020, at 17:00 for your card number ending with 7799.For suspicious transaction, call 53273509"
+    "text": "A new online card PIN change request has been successfully processed on 21-06-2020, at 17:00 for your card number ending with 7799.For suspicious transaction, call 53273509",
+    "expect": {
+      "outcome": "ignored",
+      "template": "pin-changed"
+    }
   },
   {
     "id": "m015",
     "sender": "cbsms",
-    "text": "Your Debit Card ending  1904 , debitedQAR40.00at SAFFRON KITCHEN RESTA DOHA at 02:52, 20-Mar-17. Balance: QAR503.50. For all enquiries Call 4578 0000, else if suspicious Call 5012 8571."
+    "text": "Your Debit Card ending  1904 , debitedQAR40.00at SAFFRON KITCHEN RESTA DOHA at 02:52, 20-Mar-17. Balance: QAR503.50. For all enquiries Call 4578 0000, else if suspicious Call 5012 8571.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-debited",
+      "fields": {
+        "card": "1904",
+        "amount": 4000,
+        "currency": "QAR",
+        "merchant": "SAFFRON KITCHEN RESTA DOHA",
+        "balance": 50350,
+        "balance_currency": "QAR",
+        "occurred_at": "2017-03-19T23:52:00.000Z"
+      }
+    }
   },
   {
     "id": "m016",
     "sender": "cbsms",
-    "text": "Your Debit Card ending  3337 , debitedQAR16.00at HARBOUR BANK ATM    DOHA            QA at 15:24, 04-Feb-26. Balance: QAR8.33. For all enquiries Call 6217 0000, else if suspicious Call 7278 7057."
+    "text": "Your Debit Card ending  3337 , debitedQAR16.00at HARBOUR BANK ATM    DOHA            QA at 15:24, 04-Feb-26. Balance: QAR8.33. For all enquiries Call 6217 0000, else if suspicious Call 7278 7057.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-debited",
+      "fields": {
+        "card": "3337",
+        "amount": 1600,
+        "currency": "QAR",
+        "merchant": "HARBOUR BANK ATM DOHA QA",
+        "balance": 833,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-02-04T12:24:00.000Z"
+      }
+    }
   },
   {
     "id": "m017",
     "sender": "cbsms",
-    "text": "Your Debit Card ending  1102 , debitedQAR48.00at CRESCENT BANK AL-SADD 1 at 02:56, 09-Nov-24. Balance: QAR1.30. For all enquiries Call 7876 0000, else if suspicious Call 2076 4541."
+    "text": "Your Debit Card ending  1102 , debitedQAR48.00at CRESCENT BANK AL-SADD 1 at 02:56, 09-Nov-24. Balance: QAR1.30. For all enquiries Call 7876 0000, else if suspicious Call 2076 4541.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-debited",
+      "fields": {
+        "card": "1102",
+        "amount": 4800,
+        "currency": "QAR",
+        "merchant": "CRESCENT BANK AL-SADD 1",
+        "balance": 130,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-11-08T23:56:00.000Z"
+      }
+    }
   },
   {
     "id": "m018",
     "sender": "cbsms",
-    "text": "Dear Customer, \n\nPlease fill the transaction dispute form from the below link.\n\nhttp://www.cbq.qa/EN/Pages/customer-card-Dispute.aspx\n\nCommercial Bank SMS"
+    "text": "Dear Customer, \n\nPlease fill the transaction dispute form from the below link.\n\nhttp://www.cbq.qa/EN/Pages/customer-card-Dispute.aspx\n\nCommercial Bank SMS",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m019",
     "sender": "cbsms",
-    "text": "724473 is your authorisation code to activate the new Ooredoo Account - SARA KHOURY created on 04/05/2023"
+    "text": "724473 is your authorisation code to activate the new Ooredoo Account - SARA KHOURY created on 04/05/2023",
+    "expect": {
+      "outcome": "ignored",
+      "template": "beneficiary-code"
+    }
   },
   {
     "id": "m020",
     "sender": "cbsms",
-    "text": "Dear Customer, we have noticed that your transaction on Credit Card ending with 2037 for USD 25.79 at CITY PHARMACY - SADD on 21:15, 01-Dec-20 has not been successful due to insufficient funds. Your current available limit is QAR 82.95.\r\rCommercial Bank SMS"
+    "text": "Dear Customer, we have noticed that your transaction on Credit Card ending with 2037 for USD 25.79 at CITY PHARMACY - SADD on 21:15, 01-Dec-20 has not been successful due to insufficient funds. Your current available limit is QAR 82.95.\r\rCommercial Bank SMS",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-declined",
+      "fields": {
+        "card": "2037",
+        "amount": 2579,
+        "currency": "USD",
+        "merchant": "CITY PHARMACY - SADD",
+        "balance": 8295,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-12-01T18:15:00.000Z"
+      }
+    }
   },
   {
     "id": "m021",
     "sender": "cbsms",
-    "text": "Dear Customer, we have noticed that your transaction on Credit Card ending with 6404 for USD 855.00 at AL RAYYAN GROCERY   DOHA on 07:07, 24-Aug-25 has not been successful due to insufficient funds. Your current available limit is QAR 303.62.\r\rCommercial Bank SMS"
+    "text": "Dear Customer, we have noticed that your transaction on Credit Card ending with 6404 for USD 855.00 at AL RAYYAN GROCERY   DOHA on 07:07, 24-Aug-25 has not been successful due to insufficient funds. Your current available limit is QAR 303.62.\r\rCommercial Bank SMS",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-declined",
+      "fields": {
+        "card": "6404",
+        "amount": 85500,
+        "currency": "USD",
+        "merchant": "AL RAYYAN GROCERY DOHA",
+        "balance": 30362,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-08-24T04:07:00.000Z"
+      }
+    }
   },
   {
     "id": "m022",
     "sender": "cbsms",
-    "text": "Dear Customer, we have noticed that your transaction on Credit Card ending with 5152 for QAR 22.00 at CORNICHE BOOKS on 00:41, 06-Jul-22 has not been successful due to insufficient funds. Your current available limit is QAR 27.26.\r\rCommercial Bank SMS"
+    "text": "Dear Customer, we have noticed that your transaction on Credit Card ending with 5152 for QAR 22.00 at CORNICHE BOOKS on 00:41, 06-Jul-22 has not been successful due to insufficient funds. Your current available limit is QAR 27.26.\r\rCommercial Bank SMS",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-declined",
+      "fields": {
+        "card": "5152",
+        "amount": 2200,
+        "currency": "QAR",
+        "merchant": "CORNICHE BOOKS",
+        "balance": 2726,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-07-05T21:41:00.000Z"
+      }
+    }
   },
   {
     "id": "m023",
     "sender": "cbsms",
-    "text": "Dear Customer, your PayCard is ready, please collect it from Commercial Bank Collection Centre at City Centre Mall from 6:07 am to 7:36 pm Sunday to Thursday."
+    "text": "Dear Customer, your PayCard is ready, please collect it from Commercial Bank Collection Centre at City Centre Mall from 6:07 am to 7:36 pm Sunday to Thursday.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m024",
     "sender": "cbsms",
-    "text": "Dear Customer, your new / renewed Debit Card has been dispatched to Q Post with barcode reference is QP552821390CL: CB Kindly ignore this message if you have already collected your card. :CB"
+    "text": "Dear Customer, your new / renewed Debit Card has been dispatched to Q Post with barcode reference is QP552821390CL: CB Kindly ignore this message if you have already collected your card. :CB",
+    "expect": {
+      "outcome": "ignored",
+      "template": "debit-card-dispatched-barcode"
+    }
   },
   {
     "id": "m025",
     "sender": "cbsms",
-    "text": "Your CUR1 has been debited with QAR 116.00 for Credit Card Bill Payment Using bankDirect at 13:40, 24-Dec-25.Current Account Balance: QAR 5.72. For enquiries, call 89282711."
+    "text": "Your CUR1 has been debited with QAR 116.00 for Credit Card Bill Payment Using bankDirect at 13:40, 24-Dec-25.Current Account Balance: QAR 5.72. For enquiries, call 89282711.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-bankdirect",
+      "fields": {
+        "account": "CUR1",
+        "amount": 11600,
+        "currency": "QAR",
+        "balance": 572,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-12-24T10:40:00.000Z"
+      }
+    }
   },
   {
     "id": "m026",
     "sender": "cbsms",
-    "text": "Your CUR1 has been debited with QAR 279.00 for Credit Card Bill Payment Using bankDirect at 16:21, 06-Jul-26.Current Account Balance: QAR 77.15. For enquiries, call 44761528."
+    "text": "Your CUR1 has been debited with QAR 279.00 for Credit Card Bill Payment Using bankDirect at 16:21, 06-Jul-26.Current Account Balance: QAR 77.15. For enquiries, call 44761528.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-bankdirect",
+      "fields": {
+        "account": "CUR1",
+        "amount": 27900,
+        "currency": "QAR",
+        "balance": 7715,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-07-06T13:21:00.000Z"
+      }
+    }
   },
   {
     "id": "m027",
     "sender": "cbsms",
-    "text": "Your CUR1 has been debited with QAR 3,104.00 for Cheque Paid at 08:55, 07-Dec-26.Current Account Balance: QAR 351.43. For enquiries, call 65753060."
+    "text": "Your CUR1 has been debited with QAR 3,104.00 for Cheque Paid at 08:55, 07-Dec-26.Current Account Balance: QAR 351.43. For enquiries, call 65753060.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-paid-long",
+      "fields": {
+        "account": "CUR1",
+        "amount": 310400,
+        "currency": "QAR",
+        "balance": 35143,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-12-07T05:55:00.000Z"
+      }
+    }
   },
   {
     "id": "m028",
     "sender": "cbsms",
-    "text": "Thank you for your Credit Card payment, DCCARD5:\n QAR853.00 at 22:53, 07-Mar-26.\nAvailable limit: QAR854.43"
+    "text": "Thank you for your Credit Card payment, DCCARD5:\n QAR853.00 at 22:53, 07-Mar-26.\nAvailable limit: QAR854.43",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-payment",
+      "fields": {
+        "card": "DCCARD5",
+        "amount": 85300,
+        "currency": "QAR",
+        "balance": 85443,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-03-07T19:53:00.000Z"
+      }
+    }
   },
   {
     "id": "m029",
     "sender": "cbsms",
-    "text": "Thank you for your Credit Card payment, MASTERCARD1:\n QAR915.00 at 13:56, 01-Apr-18.\nAvailable limit: QAR124.19"
+    "text": "Thank you for your Credit Card payment, MASTERCARD1:\n QAR915.00 at 13:56, 01-Apr-18.\nAvailable limit: QAR124.19",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-payment",
+      "fields": {
+        "card": "MASTERCARD1",
+        "amount": 91500,
+        "currency": "QAR",
+        "balance": 12419,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-04-01T10:56:00.000Z"
+      }
+    }
   },
   {
     "id": "m030",
     "sender": "cbsms",
-    "text": "Thank you for your Credit Card payment, DCCARD5:\n QAR0.87 at 03:01, 10-Nov-19.\nAvailable limit: QAR2,829.99"
+    "text": "Thank you for your Credit Card payment, DCCARD5:\n QAR0.87 at 03:01, 10-Nov-19.\nAvailable limit: QAR2,829.99",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-payment",
+      "fields": {
+        "card": "DCCARD5",
+        "amount": 87,
+        "currency": "QAR",
+        "balance": 282999,
+        "balance_currency": "QAR",
+        "occurred_at": "2019-11-10T00:01:00.000Z"
+      }
+    }
   },
   {
     "id": "m031",
     "sender": "cbsms",
-    "text": "Dear Customer, your reissued PayCard PIN is ready, please collect it from Commercial Bank Collection Centre at City Centre Mall from 6:40 am to 1:59 pm Sunday to Thursday."
+    "text": "Dear Customer, your reissued PayCard PIN is ready, please collect it from Commercial Bank Collection Centre at City Centre Mall from 6:40 am to 1:59 pm Sunday to Thursday.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m032",
     "sender": "cbsms",
-    "text": "495254 is your authorisation code to Activate debit card 609519xx"
+    "text": "495254 is your authorisation code to Activate debit card 609519xx",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-activation-code"
+    }
   },
   {
     "id": "m033",
     "sender": "cbsms",
-    "text": "Your CUR1 has been credited with QAR 3,236.00 for ATM Cash Deposit at 14:29, 14-Mar-20.Current Account Balance: QAR 3,840.53. For enquiries, call 98197832."
+    "text": "Your CUR1 has been credited with QAR 3,236.00 for ATM Cash Deposit at 14:29, 14-Mar-20.Current Account Balance: QAR 3,840.53. For enquiries, call 98197832.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-atm-cash-deposit-long",
+      "fields": {
+        "account": "CUR1",
+        "amount": 323600,
+        "currency": "QAR",
+        "balance": 384053,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-03-14T11:29:00.000Z"
+      }
+    }
   },
   {
     "id": "m034",
     "sender": "cbsms",
-    "text": "Your CUR1 has been credited with QAR 5,000.00 for ATM Cash Deposit at 00:26, 06-Apr-23.Current Account Balance: QAR 2,338.88. For enquiries, call 94655062."
+    "text": "Your CUR1 has been credited with QAR 5,000.00 for ATM Cash Deposit at 00:26, 06-Apr-23.Current Account Balance: QAR 2,338.88. For enquiries, call 94655062.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-atm-cash-deposit-long",
+      "fields": {
+        "account": "CUR1",
+        "amount": 500000,
+        "currency": "QAR",
+        "balance": 233888,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-04-05T21:26:00.000Z"
+      }
+    }
   },
   {
     "id": "m035",
     "sender": "cbsms",
-    "text": "Your CUR1 has been credited with QAR 7,462.00 for Miscellaneous Credit at 16:31, 16-May-24.Current Account Balance: QAR 2,803.79. For enquiries, call 69111573."
+    "text": "Your CUR1 has been credited with QAR 7,462.00 for Miscellaneous Credit at 16:31, 16-May-24.Current Account Balance: QAR 2,803.79. For enquiries, call 69111573.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-miscellaneous-long",
+      "fields": {
+        "account": "CUR1",
+        "amount": 746200,
+        "currency": "QAR",
+        "balance": 280379,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-05-16T13:31:00.000Z"
+      }
+    }
   },
   {
     "id": "m036",
     "sender": "cbsms",
-    "text": "607558 is your One Time Password to complete your Online purchase on card ending 3954. This Password will expire in 71 minutes."
+    "text": "607558 is your One Time Password to complete your Online purchase on card ending 3954. This Password will expire in 71 minutes.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "purchase-otp"
+    }
   },
   {
     "id": "m037",
     "sender": "cbsms",
-    "text": "280969 is your One Time Password to complete your Online purchase on card ending 7113. This Password will expire in 43 minutes"
+    "text": "280969 is your One Time Password to complete your Online purchase on card ending 7113. This Password will expire in 43 minutes",
+    "expect": {
+      "outcome": "ignored",
+      "template": "purchase-otp"
+    }
   },
   {
     "id": "m038",
     "sender": "cbsms",
-    "text": "816164 is your One Time Password to complete your Online purchase on card ending 4872. This Password will expire in 61 minutes."
+    "text": "816164 is your One Time Password to complete your Online purchase on card ending 4872. This Password will expire in 61 minutes.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "purchase-otp"
+    }
   },
   {
     "id": "m039",
     "sender": "cbsms",
-    "text": "Dear Customer, have you tried Commercial Bank's new EasyPay feature? EasyPay gives you the convenience to convert your transactions to 0% instalment over 2, 3 or 49 months. It's simple. All you require to do is pay with your Commercial Bank credit card and once the transaction appears on your Internet Banking select \"Pay Later at 0% interest\""
+    "text": "Dear Customer, have you tried Commercial Bank's new EasyPay feature? EasyPay gives you the convenience to convert your transactions to 0% instalment over 2, 3 or 49 months. It's simple. All you require to do is pay with your Commercial Bank credit card and once the transaction appears on your Internet Banking select \"Pay Later at 0% interest\"",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m040",
     "sender": "cbsms",
-    "text": "Your salary has been credited to account CUR1 \nwith QAR98,855.00. Balance: QAR67,502.24"
+    "text": "Your salary has been credited to account CUR1 \nwith QAR98,855.00. Balance: QAR67,502.24",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary",
+      "fields": {
+        "account": "CUR1",
+        "amount": 9885500,
+        "currency": "QAR",
+        "balance": 6750224,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m041",
     "sender": "cbsms",
-    "text": "Your salary has been credited to account CUR1 \nwith QAR34,769.00. Balance: QAR37,648.46"
+    "text": "Your salary has been credited to account CUR1 \nwith QAR34,769.00. Balance: QAR37,648.46",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary",
+      "fields": {
+        "account": "CUR1",
+        "amount": 3476900,
+        "currency": "QAR",
+        "balance": 3764846,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m042",
     "sender": "cbsms",
-    "text": "Your salary has been credited to account CUR1 \nwith QAR68,902.00. Balance: QAR89,134.14"
+    "text": "Your salary has been credited to account CUR1 \nwith QAR68,902.00. Balance: QAR89,134.14",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary",
+      "fields": {
+        "account": "CUR1",
+        "amount": 6890200,
+        "currency": "QAR",
+        "balance": 8913414,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m043",
     "sender": "cbsms",
-    "text": "Dear customer, you can now transfer money overseas with your Commercial Bank Credit Card. For more information call us at 4906 0000"
+    "text": "Dear customer, you can now transfer money overseas with your Commercial Bank Credit Card. For more information call us at 4906 0000",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m044",
     "sender": "cbsms",
-    "text": "Dear Customer, shop online with your Commercial Bank Visa Debit Card between 41 October to 12 December 2026 and stand a chance to be one of the 63 lucky customers to win back your online spends as cashback (up to a maximum of QAR 1,000). Terms and conditions apply. Visit www.cbq.qa/general for details"
+    "text": "Dear Customer, shop online with your Commercial Bank Visa Debit Card between 41 October to 12 December 2026 and stand a chance to be one of the 63 lucky customers to win back your online spends as cashback (up to a maximum of QAR 1,000). Terms and conditions apply. Visit www.cbq.qa/general for details",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m045",
     "sender": "cbsms",
-    "text": "Debit Card ending 2361 was used for Cash Withdrawal: QAR9,275.00 at CORNICHE BOOKS at 20:16, 11-May-17. Balance:QAR2,442.78. For all enquiries Call 3791 0000, else if suspicious Call 7112 4184."
+    "text": "Debit Card ending 2361 was used for Cash Withdrawal: QAR9,275.00 at CORNICHE BOOKS at 20:16, 11-May-17. Balance:QAR2,442.78. For all enquiries Call 3791 0000, else if suspicious Call 7112 4184.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-cash-withdrawal",
+      "fields": {
+        "card": "2361",
+        "amount": 927500,
+        "currency": "QAR",
+        "merchant": "CORNICHE BOOKS",
+        "balance": 244278,
+        "balance_currency": "QAR",
+        "occurred_at": "2017-05-11T17:16:00.000Z"
+      }
+    }
   },
   {
     "id": "m046",
     "sender": "cbsms",
-    "text": "Debit Card ending 5051 was used for Cash Withdrawal: QAR7,762.00 at APPSTORE *Media 800-55 at 15:33, 05-Aug-20. Balance:QAR7,852.43. For all enquiries Call 6556 0000, else if suspicious Call 2645 5503."
+    "text": "Debit Card ending 5051 was used for Cash Withdrawal: QAR7,762.00 at APPSTORE *Media 800-55 at 15:33, 05-Aug-20. Balance:QAR7,852.43. For all enquiries Call 6556 0000, else if suspicious Call 2645 5503.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-cash-withdrawal",
+      "fields": {
+        "card": "5051",
+        "amount": 776200,
+        "currency": "QAR",
+        "merchant": "APPSTORE *Media 800-55",
+        "balance": 785243,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-08-05T12:33:00.000Z"
+      }
+    }
   },
   {
     "id": "m047",
     "sender": "cbsms",
-    "text": "Debit Card ending 5537 was used for Cash Withdrawal: QAR258.00 at FALCON TAILORS at 21:38, 03-Sep-20. Balance:QAR88.48. For all enquiries Call 5734 0000, else if suspicious Call 2184 6165."
+    "text": "Debit Card ending 5537 was used for Cash Withdrawal: QAR258.00 at FALCON TAILORS at 21:38, 03-Sep-20. Balance:QAR88.48. For all enquiries Call 5734 0000, else if suspicious Call 2184 6165.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-cash-withdrawal",
+      "fields": {
+        "card": "5537",
+        "amount": 25800,
+        "currency": "QAR",
+        "merchant": "FALCON TAILORS",
+        "balance": 8848,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-09-03T18:38:00.000Z"
+      }
+    }
   },
   {
     "id": "m048",
     "sender": "cbsms",
-    "text": "Dear Customer, here is your chance to be the biggest winner with Commercial Bank Visa credit cards. 488 lucky customers will win 55,000 points and 7 customers will win the Grand Prizes totalling 769,000 points. Spend QAR 4,203 or more to qualify. Promotion valid from 5 October to 13 December 2021. For details visit www.cbq.qa/WinWithVisa  \nTerms and conditions apply"
+    "text": "Dear Customer, here is your chance to be the biggest winner with Commercial Bank Visa credit cards. 488 lucky customers will win 55,000 points and 7 customers will win the Grand Prizes totalling 769,000 points. Spend QAR 4,203 or more to qualify. Promotion valid from 5 October to 13 December 2021. For details visit www.cbq.qa/WinWithVisa  \nTerms and conditions apply",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m049",
     "sender": "cbsms",
-    "text": "Dear customer, Commercial Bank's Telephone Banking service gives you instant access to your accounts over your phone making it easier to manage your banking requirements at your comfort.  To access Telephone Banking, please call 5989 0000. For more details, please visit www.cbq.qa/EN/TB"
+    "text": "Dear customer, Commercial Bank's Telephone Banking service gives you instant access to your accounts over your phone making it easier to manage your banking requirements at your comfort.  To access Telephone Banking, please call 5989 0000. For more details, please visit www.cbq.qa/EN/TB",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m050",
     "sender": "cbsms",
-    "text": "عملاءنا الكرام،\nنود إعلامكم أن جميع أفرع البنك التجاري ستكون مغلقة يوم الأحد الموافق 18 ديسمبر 6656 باستثناء الأفرع التالية: الحياة بلازا، فيلاجيو، اللاندمارك، دار السلام، اللؤلؤة بورتو أريبيا، ومول الخليج ستكون متاحة لخدمة العملاء من الساعة 8 إلى 2 مساءً\n\nDear Customers,\nPlease note all our branches will be closed on Sunday 36 December expect for Hyatt Plaza, Villaggio, Landmark, Dar Al Salam, The Pearl Porto Arabia and Gulf Mall branches which will be open to serve customers from 11:44 pm to 5:10 pm"
+    "text": "عملاءنا الكرام،\nنود إعلامكم أن جميع أفرع البنك التجاري ستكون مغلقة يوم الأحد الموافق 18 ديسمبر 6656 باستثناء الأفرع التالية: الحياة بلازا، فيلاجيو، اللاندمارك، دار السلام، اللؤلؤة بورتو أريبيا، ومول الخليج ستكون متاحة لخدمة العملاء من الساعة 8 إلى 2 مساءً\n\nDear Customers,\nPlease note all our branches will be closed on Sunday 36 December expect for Hyatt Plaza, Villaggio, Landmark, Dar Al Salam, The Pearl Porto Arabia and Gulf Mall branches which will be open to serve customers from 11:44 pm to 5:10 pm",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m051",
     "sender": "cbsms",
-    "text": "Dear Customer, if you have plans to travel overseas soon, please inform us by calling +592 2030 0000 in advance. We will ensure that your cards are enabled for international purchases and that we continue to offer you a seamless customer experience."
+    "text": "Dear Customer, if you have plans to travel overseas soon, please inform us by calling +592 2030 0000 in advance. We will ensure that your cards are enabled for international purchases and that we continue to offer you a seamless customer experience.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m052",
     "sender": "cbsms",
-    "text": "Dear Customer, you are kindly reminded to collect your cheque book, from Commercial Bank Collection Centre at City Centre Mall from 7:12 am to 7:28 pm Sunday to Thursday within 97 days, after which it will be cancelled."
+    "text": "Dear Customer, you are kindly reminded to collect your cheque book, from Commercial Bank Collection Centre at City Centre Mall from 7:12 am to 7:28 pm Sunday to Thursday within 97 days, after which it will be cancelled.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-collection-reminder"
+    }
   },
   {
     "id": "m053",
     "sender": "cbsms",
-    "text": "عميلنا العزيز، توفر لك الخدمات المصرفية عبر الهاتف من البنك التجاري سرعة الوصول لحساباتك وإدارتها بكل راحة وأمان. لتسجيل الدخول إلى هذه الخدمة، يرجى الاتصال على 70020175. لمزيد من المعلومات يرجى زيارة www.cbq.qa/ar/TB"
+    "text": "عميلنا العزيز، توفر لك الخدمات المصرفية عبر الهاتف من البنك التجاري سرعة الوصول لحساباتك وإدارتها بكل راحة وأمان. لتسجيل الدخول إلى هذه الخدمة، يرجى الاتصال على 70020175. لمزيد من المعلومات يرجى زيارة www.cbq.qa/ar/TB",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m054",
     "sender": "cbsms",
-    "text": "عميلنا العزيز،\nنود إعلامك أن جميع أفرع البنك التجاري ستكون مغلقة يوم الثلاثاء الموافق 54 فبراير باستثناء سيتي سنتر، حياة بلازا، فيلاجيو، لاندمارك، دار السلام، اللؤلؤة بورتو أرابيا ومول الخليج ستكون متاحة لخدمة العملاء من الساعة 2:35 مساءً حتى 23:47 مساءً \n\nDear Customer,\nPlease note all our branches will be closed on Tuesday, 73 February except for City Centre, Hyatt Plaza, Villaggio, Landmark, Dar Al Salam, The Pearl Porto Arabia and Gulf Mall branches which will be open to serve customers from 9:28 pm to 3:06 pm"
+    "text": "عميلنا العزيز،\nنود إعلامك أن جميع أفرع البنك التجاري ستكون مغلقة يوم الثلاثاء الموافق 54 فبراير باستثناء سيتي سنتر، حياة بلازا، فيلاجيو، لاندمارك، دار السلام، اللؤلؤة بورتو أرابيا ومول الخليج ستكون متاحة لخدمة العملاء من الساعة 2:35 مساءً حتى 23:47 مساءً \n\nDear Customer,\nPlease note all our branches will be closed on Tuesday, 73 February except for City Centre, Hyatt Plaza, Villaggio, Landmark, Dar Al Salam, The Pearl Porto Arabia and Gulf Mall branches which will be open to serve customers from 9:28 pm to 3:06 pm",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m055",
     "sender": "cbsms",
-    "text": "Dear Customer, Save QAR 485 when you shop with your Commercial Bank Credit or Debit Card at Centrepoint for QAR 177 or more. What’s more, you can save QAR 370 when you spend QAR 7,000 or more at Home Centre. This offer is valid from 3 February until 39 February. Terms and conditions apply"
+    "text": "Dear Customer, Save QAR 485 when you shop with your Commercial Bank Credit or Debit Card at Centrepoint for QAR 177 or more. What’s more, you can save QAR 370 when you spend QAR 7,000 or more at Home Centre. This offer is valid from 3 February until 39 February. Terms and conditions apply",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m056",
     "sender": "cbsms",
-    "text": "عميلنا العزيز،\nيرجى العلم أن يوم الأحد الموافق 1 مارس 5103 سيكون عطلة رسمية للبنوك، لذلك ستكون جميع أفرع البنك مغلقة في هذا اليوم بما في ذلك أفرع المجمعات التجارية.\n\nDear Customer,\nPlease note that Sunday, 17 March 2021 is an official bank holiday. Therefore all of our branches including mall branches will be closed for the day."
+    "text": "عميلنا العزيز،\nيرجى العلم أن يوم الأحد الموافق 1 مارس 5103 سيكون عطلة رسمية للبنوك، لذلك ستكون جميع أفرع البنك مغلقة في هذا اليوم بما في ذلك أفرع المجمعات التجارية.\n\nDear Customer,\nPlease note that Sunday, 17 March 2021 is an official bank holiday. Therefore all of our branches including mall branches will be closed for the day.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m057",
     "sender": "cbsms",
-    "text": "Thank you for redeeming your Commercial Bank Rewards points for gift vouchers. Your voucher number 8642528738337061 has a value of QAR 536. Please visit any of our participating partners and present this voucher number.To check the balance on any of your gift vouchers  please visit www.cbqrewards.com click \"My Account\" and scroll down to \"Voucher Summary\""
+    "text": "Thank you for redeeming your Commercial Bank Rewards points for gift vouchers. Your voucher number 8642528738337061 has a value of QAR 536. Please visit any of our participating partners and present this voucher number.To check the balance on any of your gift vouchers  please visit www.cbqrewards.com click \"My Account\" and scroll down to \"Voucher Summary\"",
+    "expect": {
+      "outcome": "ignored",
+      "template": "voucher-issued"
+    }
   },
   {
     "id": "m058",
     "sender": "cbsms",
-    "text": "You have successfully redeemed your voucher number 2556846949272355 for an amount of QAR 500 on 25/12/2025 18:55:45 at SANDS HOTEL DOHA . To check the balance on any of your gift vouchers please visit www.cbqrewards.com click \"My Account\" and scroll down to \"Voucher Summary\""
+    "text": "You have successfully redeemed your voucher number 2556846949272355 for an amount of QAR 500 on 25/12/2025 18:55:45 at SANDS HOTEL DOHA . To check the balance on any of your gift vouchers please visit www.cbqrewards.com click \"My Account\" and scroll down to \"Voucher Summary\"",
+    "expect": {
+      "outcome": "ignored",
+      "template": "voucher-redeemed"
+    }
   },
   {
     "id": "m059",
     "sender": "cbsms",
-    "text": "Dear Customer, Pay Card PIN is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 10:45 AM to 8:52 PM Sunday to Thursday"
+    "text": "Dear Customer, Pay Card PIN is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 10:45 AM to 8:52 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m060",
     "sender": "cbsms",
-    "text": "Dear Customer, Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 4:55 AM to 11:08 PM Sunday to Thursday"
+    "text": "Dear Customer, Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 4:55 AM to 11:08 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m061",
     "sender": "cbsms",
-    "text": "276870 is your authorisation code for your request to enable your magstripe transactions abroad."
+    "text": "276870 is your authorisation code for your request to enable your magstripe transactions abroad.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "magstripe-code"
+    }
   },
   {
     "id": "m062",
     "sender": "cbsms",
-    "text": "Dear Customer, your captured Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 7:11 AM to 10:42 PM Sunday to Thursday"
+    "text": "Dear Customer, your captured Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 7:11 AM to 10:42 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m063",
     "sender": "cbsms",
-    "text": "A new device registration for Mobile banking is recorded using your credentials for device: HMD Global Nokia 1 plus at 12:08 18-Dec-2021. If suspicious, please call 24974161."
+    "text": "A new device registration for Mobile banking is recorded using your credentials for device: HMD Global Nokia 1 plus at 12:08 18-Dec-2021. If suspicious, please call 24974161.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "device-registered"
+    }
   },
   {
     "id": "m064",
     "sender": "cbsms",
-    "text": "578917 is the authorisation code to register your device for Biometric/Face ID Login."
+    "text": "578917 is the authorisation code to register your device for Biometric/Face ID Login.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "biometric-code"
+    }
   },
   {
     "id": "m065",
     "sender": "cbsms",
-    "text": "Your CUR1 account was debited with QAR 922.00 for Credit Card Bill Payment at 08:32, 11-Jul-18. Account Balance: QAR 6,432.72, Credit Card Available Limit: QAR 233.87. For all enquiries Call 9689 0000."
+    "text": "Your CUR1 account was debited with QAR 922.00 for Credit Card Bill Payment at 08:32, 11-Jul-18. Account Balance: QAR 6,432.72, Credit Card Available Limit: QAR 233.87. For all enquiries Call 9689 0000.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-with-limit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 92200,
+        "currency": "QAR",
+        "balance": 643272,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-07-11T05:32:00.000Z"
+      }
+    }
   },
   {
     "id": "m066",
     "sender": "cbsms",
-    "text": "Your CUR1 account was debited with QAR 741.00 for Credit Card Bill Payment at 16:06, 20-Apr-24. Account Balance: QAR 7,407.77, Credit Card Available Limit: QAR 947.38. For all enquiries Call 5741 0000."
+    "text": "Your CUR1 account was debited with QAR 741.00 for Credit Card Bill Payment at 16:06, 20-Apr-24. Account Balance: QAR 7,407.77, Credit Card Available Limit: QAR 947.38. For all enquiries Call 5741 0000.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-with-limit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 74100,
+        "currency": "QAR",
+        "balance": 740777,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-04-20T13:06:00.000Z"
+      }
+    }
   },
   {
     "id": "m067",
     "sender": "cbsms",
-    "text": "Your CUR1 account was debited with QAR 6,657.68 for Credit Card Bill Payment at 18:48, 25-May-22. Account Balance: QAR 3,248.22, Credit Card Available Limit: QAR 8,000.00. For all enquiries Call 6039 0000."
+    "text": "Your CUR1 account was debited with QAR 6,657.68 for Credit Card Bill Payment at 18:48, 25-May-22. Account Balance: QAR 3,248.22, Credit Card Available Limit: QAR 8,000.00. For all enquiries Call 6039 0000.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-with-limit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 665768,
+        "currency": "QAR",
+        "balance": 324822,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-05-25T15:48:00.000Z"
+      }
+    }
   },
   {
     "id": "m068",
     "sender": "cbsms",
-    "text": "Plan your dream summer vacation with Commercial Bank Cards. Spend and stand a chance to win back your travel spends up to QAR 9106. What's more, earn DOUBLE reward points on your international purchases when using your credit card. Offer valid 8 July - 95 Sep. Ts&Cs apply"
+    "text": "Plan your dream summer vacation with Commercial Bank Cards. Spend and stand a chance to win back your travel spends up to QAR 9106. What's more, earn DOUBLE reward points on your international purchases when using your credit card. Offer valid 8 July - 95 Sep. Ts&Cs apply",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m069",
     "sender": "cbsms",
-    "text": "In order to comply with banking regulations, we require an updated copy of your Qatar Identification Document (QID). Kindly upload your QID through Commercial Banks Internet Banking using \"Profile update\" or you may present it at any of our branches within 87 days, in order to avoid disruption of services."
+    "text": "In order to comply with banking regulations, we require an updated copy of your Qatar Identification Document (QID). Kindly upload your QID through Commercial Banks Internet Banking using \"Profile update\" or you may present it at any of our branches within 87 days, in order to avoid disruption of services.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "qid-update-required"
+    }
   },
   {
     "id": "m070",
     "sender": "cbsms",
-    "text": "217692 is your authorisation code to update your personal profile online"
+    "text": "217692 is your authorisation code to update your personal profile online",
+    "expect": {
+      "outcome": "ignored",
+      "template": "profile-update-code"
+    }
   },
   {
     "id": "m071",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 7,952.00 for Cheque Paid at 03:34, 18-May-17.CUR1 Balance: QAR 5.72. Enquiries 55534650."
+    "text": "CUR1 debited with QAR 7,952.00 for Cheque Paid at 03:34, 18-May-17.CUR1 Balance: QAR 5.72. Enquiries 55534650.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-paid",
+      "fields": {
+        "account": "CUR1",
+        "amount": 795200,
+        "currency": "QAR",
+        "balance": 572,
+        "balance_currency": "QAR",
+        "occurred_at": "2017-05-18T00:34:00.000Z"
+      }
+    }
   },
   {
     "id": "m072",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 7,105.00 for Cheque Paid at 20:29, 06-Jul-17.CUR1 Balance: QAR 164.70. Enquiries 53718377."
+    "text": "CUR1 debited with QAR 7,105.00 for Cheque Paid at 20:29, 06-Jul-17.CUR1 Balance: QAR 164.70. Enquiries 53718377.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-paid",
+      "fields": {
+        "account": "CUR1",
+        "amount": 710500,
+        "currency": "QAR",
+        "balance": 16470,
+        "balance_currency": "QAR",
+        "occurred_at": "2017-07-06T17:29:00.000Z"
+      }
+    }
   },
   {
     "id": "m073",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 441.00 for Cheque Bouncing Fee at 19:03, 26-May-23.CUR1 Balance: QAR 575.63. Enquiry call 68153259."
+    "text": "CUR1 debited with QAR 441.00 for Cheque Bouncing Fee at 19:03, 26-May-23.CUR1 Balance: QAR 575.63. Enquiry call 68153259.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-bouncing-fee",
+      "fields": {
+        "account": "CUR1",
+        "amount": 44100,
+        "currency": "QAR",
+        "balance": 57563,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-05-26T16:03:00.000Z"
+      }
+    }
   },
   {
     "id": "m074",
     "sender": "cbsms",
-    "text": "Card **3899 used for QAR712.00 at WEBSHOP *Services w.co/help# at 19:46, 02-Feb-22 Available Limit: QAR13.65.Enquiry 55961410, suspicious 29578034"
+    "text": "Card **3899 used for QAR712.00 at WEBSHOP *Services w.co/help# at 19:46, 02-Feb-22 Available Limit: QAR13.65.Enquiry 55961410, suspicious 29578034",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used",
+      "fields": {
+        "card": "3899",
+        "amount": 71200,
+        "currency": "QAR",
+        "merchant": "WEBSHOP *Services w.co/help#",
+        "balance": 1365,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-02-02T16:46:00.000Z"
+      }
+    }
   },
   {
     "id": "m075",
     "sender": "cbsms",
-    "text": "Card **8933 used for QAR17.00 at Speedy Delivery LLC at 09:11, 20-Nov-20 Available Limit: QAR379.62.Enquiry 77149594, suspicious 57075052"
+    "text": "Card **8933 used for QAR17.00 at Speedy Delivery LLC at 09:11, 20-Nov-20 Available Limit: QAR379.62.Enquiry 77149594, suspicious 57075052",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used",
+      "fields": {
+        "card": "8933",
+        "amount": 1700,
+        "currency": "QAR",
+        "merchant": "Speedy Delivery LLC",
+        "balance": 37962,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-11-20T06:11:00.000Z"
+      }
+    }
   },
   {
     "id": "m076",
     "sender": "cbsms",
-    "text": "Card **3270 used for QAR10.00 at Speedy Delivery LLC at 11:46, 24-Jan-20 Available Limit: QAR277.90.Enquiry 68519369, suspicious 11043654"
+    "text": "Card **3270 used for QAR10.00 at Speedy Delivery LLC at 11:46, 24-Jan-20 Available Limit: QAR277.90.Enquiry 68519369, suspicious 11043654",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used",
+      "fields": {
+        "card": "3270",
+        "amount": 1000,
+        "currency": "QAR",
+        "merchant": "Speedy Delivery LLC",
+        "balance": 27790,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-01-24T08:46:00.000Z"
+      }
+    }
   },
   {
     "id": "m077",
     "sender": "cbsms",
-    "text": "Transaction on Card **7033 for QAR 95.12 at DESERT ROSE BAKERY on 05:42, 16-Aug-23 declined for insufficient funds. Available limit QAR 69.46"
+    "text": "Transaction on Card **7033 for QAR 95.12 at DESERT ROSE BAKERY on 05:42, 16-Aug-23 declined for insufficient funds. Available limit QAR 69.46",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "7033",
+        "amount": 9512,
+        "currency": "QAR",
+        "merchant": "DESERT ROSE BAKERY",
+        "balance": 6946,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-08-16T02:42:00.000Z"
+      }
+    }
   },
   {
     "id": "m078",
     "sender": "cbsms",
-    "text": "Transaction on Card **8450 for QAR 64.00 at GULF HYPERMARKET   SADD on 03:04, 23-Apr-25 declined for insufficient funds. Available limit QAR 77.25"
+    "text": "Transaction on Card **8450 for QAR 64.00 at GULF HYPERMARKET   SADD on 03:04, 23-Apr-25 declined for insufficient funds. Available limit QAR 77.25",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "8450",
+        "amount": 6400,
+        "currency": "QAR",
+        "merchant": "GULF HYPERMARKET SADD",
+        "balance": 7725,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-04-23T00:04:00.000Z"
+      }
+    }
   },
   {
     "id": "m079",
     "sender": "cbsms",
-    "text": "Transaction on Card **9658 for QAR 975.12 at APPSTORE *Media 800-55 on 03:08, 05-Apr-20 declined for insufficient funds. Available limit QAR 10.00"
+    "text": "Transaction on Card **9658 for QAR 975.12 at APPSTORE *Media 800-55 on 03:08, 05-Apr-20 declined for insufficient funds. Available limit QAR 10.00",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "9658",
+        "amount": 97512,
+        "currency": "QAR",
+        "merchant": "APPSTORE *Media 800-55",
+        "balance": 1000,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-04-05T00:08:00.000Z"
+      }
+    }
   },
   {
     "id": "m080",
     "sender": "cbsms",
-    "text": "Card **5305 used for USD4.27 at BLUE PALM CAFE at 17:42, 09-Jul-20 Available Limit: QAR95.12.Enquiry 63969837, suspicious 26885938"
+    "text": "Card **5305 used for USD4.27 at BLUE PALM CAFE at 17:42, 09-Jul-20 Available Limit: QAR95.12.Enquiry 63969837, suspicious 26885938",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used",
+      "fields": {
+        "card": "5305",
+        "amount": 427,
+        "currency": "USD",
+        "merchant": "BLUE PALM CAFE",
+        "balance": 9512,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-07-09T14:42:00.000Z"
+      }
+    }
   },
   {
     "id": "m081",
     "sender": "cbsms",
-    "text": "Card **7416 used for USD872.00 at LANTERN STATIONERY at 14:48, 19-Feb-23 Available Limit: QAR592.28.Enquiry 18892720, suspicious 59275660"
+    "text": "Card **7416 used for USD872.00 at LANTERN STATIONERY at 14:48, 19-Feb-23 Available Limit: QAR592.28.Enquiry 18892720, suspicious 59275660",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used",
+      "fields": {
+        "card": "7416",
+        "amount": 87200,
+        "currency": "USD",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 59228,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-02-19T11:48:00.000Z"
+      }
+    }
   },
   {
     "id": "m082",
     "sender": "cbsms",
-    "text": "Card **5519 used for USD159.00 at LANTERN STATIONERY at 20:16, 19-Nov-25 Available Limit: QAR10.66.Enquiry 49812472, suspicious 14697906"
+    "text": "Card **5519 used for USD159.00 at LANTERN STATIONERY at 20:16, 19-Nov-25 Available Limit: QAR10.66.Enquiry 49812472, suspicious 14697906",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used",
+      "fields": {
+        "card": "5519",
+        "amount": 15900,
+        "currency": "USD",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 1066,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-11-19T17:16:00.000Z"
+      }
+    }
   },
   {
     "id": "m083",
     "sender": "cbsms",
-    "text": "Transaction on Card **1020 for USD 8.19 at BLUE PALM CAFE on 06:46, 20-Mar-22 declined for insufficient funds. Available limit QAR 15.70"
+    "text": "Transaction on Card **1020 for USD 8.19 at BLUE PALM CAFE on 06:46, 20-Mar-22 declined for insufficient funds. Available limit QAR 15.70",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "1020",
+        "amount": 819,
+        "currency": "USD",
+        "merchant": "BLUE PALM CAFE",
+        "balance": 1570,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-03-20T03:46:00.000Z"
+      }
+    }
   },
   {
     "id": "m084",
     "sender": "cbsms",
-    "text": "Transaction on Card **3384 for USD 493.00 at NOOR MINI MART on 10:26, 05-Jul-26 declined for insufficient funds. Available limit QAR -480.47"
+    "text": "Transaction on Card **3384 for USD 493.00 at NOOR MINI MART on 10:26, 05-Jul-26 declined for insufficient funds. Available limit QAR -480.47",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "3384",
+        "amount": 49300,
+        "currency": "USD",
+        "merchant": "NOOR MINI MART",
+        "balance": -48047,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-07-05T07:26:00.000Z"
+      }
+    }
   },
   {
     "id": "m085",
     "sender": "cbsms",
-    "text": "Transaction on Card **2374 for USD 24.00 at LANTERN STATIONERY on 11:16, 24-Jan-24 declined for insufficient funds. Available limit QAR 632.90"
+    "text": "Transaction on Card **2374 for USD 24.00 at LANTERN STATIONERY on 11:16, 24-Jan-24 declined for insufficient funds. Available limit QAR 632.90",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "2374",
+        "amount": 2400,
+        "currency": "USD",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 63290,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-01-24T08:16:00.000Z"
+      }
+    }
   },
   {
     "id": "m086",
     "sender": "cbsms",
-    "text": "Dear Cb Customer,\rThe transaction done with your MASTERCARD1 Credit Card titled RAVI MENON has been reversed.Amount: QAR 2.00at DUNE SPORTSOn 06:37, 14-Feb-25 Available limit: 31.55\r\rFor further information, please contact us on 72270627 Commercialbank SMS"
+    "text": "Dear Cb Customer,\rThe transaction done with your MASTERCARD1 Credit Card titled RAVI MENON has been reversed.Amount: QAR 2.00at DUNE SPORTSOn 06:37, 14-Feb-25 Available limit: 31.55\r\rFor further information, please contact us on 72270627 Commercialbank SMS",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-reversal-titled",
+      "fields": {
+        "card": "MASTERCARD1",
+        "amount": 200,
+        "currency": "QAR",
+        "merchant": "DUNE SPORTS",
+        "balance": 3155,
+        "occurred_at": "2025-02-14T03:37:00.000Z"
+      }
+    }
   },
   {
     "id": "m087",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 5,000.00 for Telex Transfer at 15:50, 16-Jul-25.CUR1 Balance: QAR 5,724.93. Enquiries 18465865."
+    "text": "CUR1 debited with QAR 5,000.00 for Telex Transfer at 15:50, 16-Jul-25.CUR1 Balance: QAR 5,724.93. Enquiries 18465865.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-telex-transfer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 500000,
+        "currency": "QAR",
+        "balance": 572493,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-07-16T12:50:00.000Z"
+      }
+    }
   },
   {
     "id": "m088",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 1,000.00 for Telex Transfer at 11:13, 22-Feb-23.CUR1 Balance: QAR 5,236.84. Enquiries 70969655."
+    "text": "CUR1 debited with QAR 1,000.00 for Telex Transfer at 11:13, 22-Feb-23.CUR1 Balance: QAR 5,236.84. Enquiries 70969655.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-telex-transfer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 100000,
+        "currency": "QAR",
+        "balance": 523684,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-02-22T08:13:00.000Z"
+      }
+    }
   },
   {
     "id": "m089",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 88,000.00 for Telex Transfer at 09:36, 05-Mar-17.CUR1 Balance: QAR 95,509.30. Enquiry call 47735921."
+    "text": "CUR1 debited with QAR 88,000.00 for Telex Transfer at 09:36, 05-Mar-17.CUR1 Balance: QAR 95,509.30. Enquiry call 47735921.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-telex-transfer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 8800000,
+        "currency": "QAR",
+        "balance": 9550930,
+        "balance_currency": "QAR",
+        "occurred_at": "2017-03-05T06:36:00.000Z"
+      }
+    }
   },
   {
     "id": "m090",
     "sender": "cbsms",
-    "text": "Card **7939 used for cash QAR40.00 at GULF HYPERMARKET   SADD at 16:43, 22-Feb-24. Balance QAR3,753.26. Enquiry 15371429, suspicious 54088418"
+    "text": "Card **7939 used for cash QAR40.00 at GULF HYPERMARKET   SADD at 16:43, 22-Feb-24. Balance QAR3,753.26. Enquiry 15371429, suspicious 54088418",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used-for-cash",
+      "fields": {
+        "card": "7939",
+        "amount": 4000,
+        "currency": "QAR",
+        "merchant": "GULF HYPERMARKET SADD",
+        "balance": 375326,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-02-22T13:43:00.000Z"
+      }
+    }
   },
   {
     "id": "m091",
     "sender": "cbsms",
-    "text": "Card **4037 used for cash QAR514.00 at LANTERN STATIONERY at 16:33, 12-Apr-21. Balance QAR8,527.94. Enquiry 67395694, suspicious 58286729"
+    "text": "Card **4037 used for cash QAR514.00 at LANTERN STATIONERY at 16:33, 12-Apr-21. Balance QAR8,527.94. Enquiry 67395694, suspicious 58286729",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used-for-cash",
+      "fields": {
+        "card": "4037",
+        "amount": 51400,
+        "currency": "QAR",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 852794,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-04-12T13:33:00.000Z"
+      }
+    }
   },
   {
     "id": "m092",
     "sender": "cbsms",
-    "text": "Card **2355 used for cash QAR615.00 at FALCON TAILORS at 20:54, 09-Jul-19. Balance QAR82,498.11. Enquiry 20629577, suspicious 29992796"
+    "text": "Card **2355 used for cash QAR615.00 at FALCON TAILORS at 20:54, 09-Jul-19. Balance QAR82,498.11. Enquiry 20629577, suspicious 29992796",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used-for-cash",
+      "fields": {
+        "card": "2355",
+        "amount": 61500,
+        "currency": "QAR",
+        "merchant": "FALCON TAILORS",
+        "balance": 8249811,
+        "balance_currency": "QAR",
+        "occurred_at": "2019-07-09T17:54:00.000Z"
+      }
+    }
   },
   {
     "id": "m093",
     "sender": "cbsms",
-    "text": "اربح مليون ريال قطري أوغيرها من الجوائز الشهرية. كيف ستنفق مبلغ جائزتك؟ أخبرنا عبر #Cbsaveandwin. لمعرفة المزيد يرجى زيارة www.cbq.qa/cbsaveandwin \n\nWin QAR 5 million or other monthly cash prizes. What will you do with your winnings? Tell us using #CBsaveandwin. Find out more at www.cbq.qa/cbsaveandwin"
+    "text": "اربح مليون ريال قطري أوغيرها من الجوائز الشهرية. كيف ستنفق مبلغ جائزتك؟ أخبرنا عبر #Cbsaveandwin. لمعرفة المزيد يرجى زيارة www.cbq.qa/cbsaveandwin \n\nWin QAR 5 million or other monthly cash prizes. What will you do with your winnings? Tell us using #CBsaveandwin. Find out more at www.cbq.qa/cbsaveandwin",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m094",
     "sender": "cbsms",
-    "text": "Dear Customer, Be aware of phone calls claiming you have won cash prize or requesting your personal or account information. A caller asking for your OTP is a Scam. Please report it to 53420602."
+    "text": "Dear Customer, Be aware of phone calls claiming you have won cash prize or requesting your personal or account information. A caller asking for your OTP is a Scam. Please report it to 53420602.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m095",
     "sender": "cbsms",
-    "text": "267729 is your Internet Banking OTP for login attempt # 6. Do not share this OTP with anyone. Thank you."
+    "text": "267729 is your Internet Banking OTP for login attempt # 6. Do not share this OTP with anyone. Thank you.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-otp"
+    }
   },
   {
     "id": "m096",
     "sender": "cbsms",
-    "text": "Dear Customer, use your Commercial Bank Mastercard when you travel abroad and get a chance to win a travel voucher worth QR 9259. Hurry! Offer valid only till Feb 20th.Visit www.mastercard.qa/travel for more information."
+    "text": "Dear Customer, use your Commercial Bank Mastercard when you travel abroad and get a chance to win a travel voucher worth QR 9259. Hurry! Offer valid only till Feb 20th.Visit www.mastercard.qa/travel for more information.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m097",
     "sender": "cbsms",
-    "text": "Dear Customer, your cheque book with reference number REQ-690105-900239 has been submitted successfully. Please  use the above reference number for any enquiries ."
+    "text": "Dear Customer, your cheque book with reference number REQ-690105-900239 has been submitted successfully. Please  use the above reference number for any enquiries .",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-request-submitted"
+    }
   },
   {
     "id": "m098",
     "sender": "cbsms",
-    "text": "Dear Customer, your cheque book with reference number REQ-424972-398447 is available for collection at D Ring Road Collection Centre.  Please have your cheque book collected after one working day. Kindly visit our website www.cbq.qa for our Branch & Collection Centre working hours"
+    "text": "Dear Customer, your cheque book with reference number REQ-424972-398447 is available for collection at D Ring Road Collection Centre.  Please have your cheque book collected after one working day. Kindly visit our website www.cbq.qa for our Branch & Collection Centre working hours",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-available"
+    }
   },
   {
     "id": "m099",
     "sender": "cbsms",
-    "text": "We confirm receipt of your new cheque book request. It is currently being processed and will be delivered as requested."
+    "text": "We confirm receipt of your new cheque book request. It is currently being processed and will be delivered as requested.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-request-received"
+    }
   },
   {
     "id": "m100",
     "sender": "cbsms",
-    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at D Ring Road Branch Collection Centre, request you to collect the same from 8:18 AM to4:00 PM, Sunday to Thursday. The dispatch reference is QP165566673CI"
+    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at D Ring Road Branch Collection Centre, request you to collect the same from 8:18 AM to4:00 PM, Sunday to Thursday. The dispatch reference is QP165566673CI",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-ready"
+    }
   },
   {
     "id": "m101",
     "sender": "cbsms",
-    "text": "Transaction on Card **6576 for CNY 831.15 at AL RAYYAN GROCERY   DOHA on 06:41, 24-Oct-18 declined for insufficient funds. Available limit QAR -828.17"
+    "text": "Transaction on Card **6576 for CNY 831.15 at AL RAYYAN GROCERY   DOHA on 06:41, 24-Oct-18 declined for insufficient funds. Available limit QAR -828.17",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-limit",
+      "fields": {
+        "card": "6576",
+        "amount": 83115,
+        "currency": "CNY",
+        "merchant": "AL RAYYAN GROCERY DOHA",
+        "balance": -82817,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-10-24T03:41:00.000Z"
+      }
+    }
   },
   {
     "id": "m102",
     "sender": "cbsms",
-    "text": "Dear valued customer, Commercial Bank will be doing an upgrade of the card management system starting from 0:26 p.m. on Thursday, 8th February 2023. There might be service interruptions on internet banking, mobile banking during the weekend. Credit card POS and ATM transactions will be impacted for one hour between 15:07 p.m. to 12:51 a.m. on Friday, 14th February 2020. Please bear with us and we apologize for any inconvenience you may face during this upgrade."
+    "text": "Dear valued customer, Commercial Bank will be doing an upgrade of the card management system starting from 0:26 p.m. on Thursday, 8th February 2023. There might be service interruptions on internet banking, mobile banking during the weekend. Credit card POS and ATM transactions will be impacted for one hour between 15:07 p.m. to 12:51 a.m. on Friday, 14th February 2020. Please bear with us and we apologize for any inconvenience you may face during this upgrade.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m103",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 749.00 for Ac Debited at 13:49, 20-Sep-21.CUR1 Balance: QAR 85,969.54. Enquiries 59005112."
+    "text": "CUR1 debited with QAR 749.00 for Ac Debited at 13:49, 20-Sep-21.CUR1 Balance: QAR 85,969.54. Enquiries 59005112.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "CUR1",
+        "amount": 74900,
+        "currency": "QAR",
+        "balance": 8596954,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-09-20T10:49:00.000Z"
+      }
+    }
   },
   {
     "id": "m104",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 381.00 for Ac Debited at 19:45, 08-Oct-26.CUR1 Balance: QAR 99.88. Enquiry call 80899447."
+    "text": "CUR1 debited with QAR 381.00 for Ac Debited at 19:45, 08-Oct-26.CUR1 Balance: QAR 99.88. Enquiry call 80899447.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "CUR1",
+        "amount": 38100,
+        "currency": "QAR",
+        "balance": 9988,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-10-08T16:45:00.000Z"
+      }
+    }
   },
   {
     "id": "m105",
     "sender": "cbsms",
-    "text": "CUR1 debited with QAR 79.00 for Ac Debited at 07:12, 23-May-26.CUR1 Balance: QAR 7,463.88. Enquiry call 33902518."
+    "text": "CUR1 debited with QAR 79.00 for Ac Debited at 07:12, 23-May-26.CUR1 Balance: QAR 7,463.88. Enquiry call 33902518.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "CUR1",
+        "amount": 7900,
+        "currency": "QAR",
+        "balance": 746388,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-05-23T04:12:00.000Z"
+      }
+    }
   },
   {
     "id": "m106",
     "sender": "cbsms",
-    "text": "Cheque number 7899606 for QAR 5,997.00 has been debited from your account xxx103041.\nBalance QAR 95.53\nEnquiry 86045617"
+    "text": "Cheque number 7899606 for QAR 5,997.00 has been debited from your account xxx103041.\nBalance QAR 95.53\nEnquiry 86045617",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-debited",
+      "fields": {
+        "amount": 599700,
+        "currency": "QAR",
+        "balance": 9553,
+        "balance_currency": "QAR",
+        "reference": "7899606"
+      }
+    }
   },
   {
     "id": "m107",
     "sender": "cbsms",
-    "text": "Cheque number 2204888 for QAR 3,876.00 has been debited from your account xxx127067.\nBalance QAR 975.51\nEnquiry 57044852"
+    "text": "Cheque number 2204888 for QAR 3,876.00 has been debited from your account xxx127067.\nBalance QAR 975.51\nEnquiry 57044852",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-debited",
+      "fields": {
+        "amount": 387600,
+        "currency": "QAR",
+        "balance": 97551,
+        "balance_currency": "QAR",
+        "reference": "2204888"
+      }
+    }
   },
   {
     "id": "m108",
     "sender": "cbsms",
-    "text": "Cheque number 9955355 for QAR 1,413.00 has been debited from your account xxx146819.\nBalance QAR 0.00\nEnquiry 50625482"
+    "text": "Cheque number 9955355 for QAR 1,413.00 has been debited from your account xxx146819.\nBalance QAR 0.00\nEnquiry 50625482",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-debited",
+      "fields": {
+        "amount": 141300,
+        "currency": "QAR",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "reference": "9955355"
+      }
+    }
   },
   {
     "id": "m109",
     "sender": "cbsms",
-    "text": "Credit Card **6963 used\nfor QAR 12.00\nat SOUQ SPICE TRADING\nat 01:03, 25-Jan-23\nAvailable Limit: QAR 940.67\nEnquiry 59737956"
+    "text": "Credit Card **6963 used\nfor QAR 12.00\nat SOUQ SPICE TRADING\nat 01:03, 25-Jan-23\nAvailable Limit: QAR 940.67\nEnquiry 59737956",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used",
+      "fields": {
+        "card": "6963",
+        "amount": 1200,
+        "currency": "QAR",
+        "merchant": "SOUQ SPICE TRADING",
+        "balance": 94067,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-01-24T22:03:00.000Z"
+      }
+    }
   },
   {
     "id": "m110",
     "sender": "cbsms",
-    "text": "Credit Card **3843 used\nfor QAR 32.00\nat Speedy Delivery LLC\nat 18:00\n23-Dec-18\nAvailable Limit: QAR 55.14\nEnquiry 21067589"
+    "text": "Credit Card **3843 used\nfor QAR 32.00\nat Speedy Delivery LLC\nat 18:00\n23-Dec-18\nAvailable Limit: QAR 55.14\nEnquiry 21067589",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "3843",
+        "amount": 3200,
+        "currency": "QAR",
+        "merchant": "Speedy Delivery LLC",
+        "balance": 5514,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-12-23T15:00:00.000Z"
+      }
+    }
   },
   {
     "id": "m111",
     "sender": "cbsms",
-    "text": "Credit Card **6413 used\nfor QAR 39.00\nat PALM TELECOM SHOP\nat 10:57\n24-Jan-25\nAvailable Limit: QAR 89.00\nEnquiry 80151370"
+    "text": "Credit Card **6413 used\nfor QAR 39.00\nat PALM TELECOM SHOP\nat 10:57\n24-Jan-25\nAvailable Limit: QAR 89.00\nEnquiry 80151370",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "6413",
+        "amount": 3900,
+        "currency": "QAR",
+        "merchant": "PALM TELECOM SHOP",
+        "balance": 8900,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-01-24T07:57:00.000Z"
+      }
+    }
   },
   {
     "id": "m112",
     "sender": "cbsms",
-    "text": "Dear Customer, your Commercial Bank Debit Card has been dispatched to Q Post for delivery. Please collect it immediately. Kindly ignore the message if you have already collected your card."
+    "text": "Dear Customer, your Commercial Bank Debit Card has been dispatched to Q Post for delivery. Please collect it immediately. Kindly ignore the message if you have already collected your card.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "debit-card-dispatched"
+    }
   },
   {
     "id": "m113",
     "sender": "cbsms",
-    "text": "Debit Card **1221 used\nfor QAR 40.00\nat HARBOUR BANK ATM    DOHA            QA\nat 21:26, 25-Feb-24\nBalance QAR 11,168.31\nEnquiry 48394667"
+    "text": "Debit Card **1221 used\nfor QAR 40.00\nat HARBOUR BANK ATM    DOHA            QA\nat 21:26, 25-Feb-24\nBalance QAR 11,168.31\nEnquiry 48394667",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used",
+      "fields": {
+        "card": "1221",
+        "amount": 4000,
+        "currency": "QAR",
+        "merchant": "HARBOUR BANK ATM DOHA QA",
+        "balance": 1116831,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-02-25T18:26:00.000Z"
+      }
+    }
   },
   {
     "id": "m114",
     "sender": "cbsms",
-    "text": "Debit Card **6211 used\nfor QAR 58.00\nat Speedy Delivery LLC\nat 00:11\n28-Mar-18 \nBalance QAR 3,777.13\nEnquiry 31182242"
+    "text": "Debit Card **6211 used\nfor QAR 58.00\nat Speedy Delivery LLC\nat 00:11\n28-Mar-18 \nBalance QAR 3,777.13\nEnquiry 31182242",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used-date-line",
+      "fields": {
+        "card": "6211",
+        "amount": 5800,
+        "currency": "QAR",
+        "merchant": "Speedy Delivery LLC",
+        "balance": 377713,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-03-27T21:11:00.000Z"
+      }
+    }
   },
   {
     "id": "m115",
     "sender": "cbsms",
-    "text": "Debit Card **1456 used\nfor QAR 92.00\nat PALM TELECOM SHOP\nat 19:28\n03-Oct-18 \nBalance QAR 0.62\nEnquiry 39234922"
+    "text": "Debit Card **1456 used\nfor QAR 92.00\nat PALM TELECOM SHOP\nat 19:28\n03-Oct-18 \nBalance QAR 0.62\nEnquiry 39234922",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used-date-line",
+      "fields": {
+        "card": "1456",
+        "amount": 9200,
+        "currency": "QAR",
+        "merchant": "PALM TELECOM SHOP",
+        "balance": 62,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-10-03T16:28:00.000Z"
+      }
+    }
   },
   {
     "id": "m116",
     "sender": "cbsms",
-    "text": "CUR1 credited with QAR 7,384.00 for Misc Credit at 15:47, 10-Sep-18.CUR1 Balance: QAR 65,799.20. Enquiries 92782213."
+    "text": "CUR1 credited with QAR 7,384.00 for Misc Credit at 15:47, 10-Sep-18.CUR1 Balance: QAR 65,799.20. Enquiries 92782213.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-miscellaneous",
+      "fields": {
+        "account": "CUR1",
+        "amount": 738400,
+        "currency": "QAR",
+        "balance": 6579920,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-09-10T12:47:00.000Z"
+      }
+    }
   },
   {
     "id": "m117",
     "sender": "cbsms",
-    "text": "Credit Card **7017 used\nfor USD 328.00\nat LANTERN STATIONERY\nat 08:32, 08-Jun-18\nAvailable Limit: QAR 6,648.83\nEnquiry 36808987"
+    "text": "Credit Card **7017 used\nfor USD 328.00\nat LANTERN STATIONERY\nat 08:32, 08-Jun-18\nAvailable Limit: QAR 6,648.83\nEnquiry 36808987",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used",
+      "fields": {
+        "card": "7017",
+        "amount": 32800,
+        "currency": "USD",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 664883,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-06-08T05:32:00.000Z"
+      }
+    }
   },
   {
     "id": "m118",
     "sender": "cbsms",
-    "text": "Credit Card **2664 used\nfor USD 18.00\nat LANTERN STATIONERY\nat 15:40\n07-Jun-21\nAvailable Limit: QAR 60.45\nEnquiry 64463261"
+    "text": "Credit Card **2664 used\nfor USD 18.00\nat LANTERN STATIONERY\nat 15:40\n07-Jun-21\nAvailable Limit: QAR 60.45\nEnquiry 64463261",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "2664",
+        "amount": 1800,
+        "currency": "USD",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 6045,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-06-07T12:40:00.000Z"
+      }
+    }
   },
   {
     "id": "m119",
     "sender": "cbsms",
-    "text": "Credit Card **6748 used\nfor USD 2.11\nat TEA HOUSE 24\nat 21:52\n17-Mar-24\nAvailable Limit: QAR 41.80\nEnquiry 24056035"
+    "text": "Credit Card **6748 used\nfor USD 2.11\nat TEA HOUSE 24\nat 21:52\n17-Mar-24\nAvailable Limit: QAR 41.80\nEnquiry 24056035",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "6748",
+        "amount": 211,
+        "currency": "USD",
+        "merchant": "TEA HOUSE 24",
+        "balance": 4180,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-03-17T18:52:00.000Z"
+      }
+    }
   },
   {
     "id": "m120",
     "sender": "cbsms",
-    "text": "Fly to any destination & Save up to QAR 8699 on flights & hotels on cleartrip.com/cbq with your Commercial Bank card. Valid until 6 June 2026. T&C apply"
+    "text": "Fly to any destination & Save up to QAR 8699 on flights & hotels on cleartrip.com/cbq with your Commercial Bank card. Valid until 6 June 2026. T&C apply",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m121",
     "sender": "cbsms",
-    "text": "Commercial Bank's new Mobile App is now available from your app store.\nUpgrade your experience now  by downloading \"CBQ Mobile\""
+    "text": "Commercial Bank's new Mobile App is now available from your app store.\nUpgrade your experience now  by downloading \"CBQ Mobile\"",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m122",
     "sender": "cbsms",
-    "text": "CUR1 a/c debit QAR596.00 for Credit Card Bill Payment at 20:48, 08-Sep-21.CUR1 Bal: QAR 356.92, Credit Card Avbl Lmt: QAR 565.98. Enquiry 72376450"
+    "text": "CUR1 a/c debit QAR596.00 for Credit Card Bill Payment at 20:48, 08-Sep-21.CUR1 Bal: QAR 356.92, Credit Card Avbl Lmt: QAR 565.98. Enquiry 72376450",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-short",
+      "fields": {
+        "account": "CUR1",
+        "amount": 59600,
+        "currency": "QAR",
+        "balance": 35692,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-09-08T17:48:00.000Z"
+      }
+    }
   },
   {
     "id": "m123",
     "sender": "cbsms",
-    "text": "CUR1 a/c debit QAR8,111.00 for Credit Card Bill Pay at 00:34, 26-Mar-20.CUR1 Bal: QAR 4,440.68, Credit Card Avbl Lmt: QAR 415.28. Enquiry 51832553"
+    "text": "CUR1 a/c debit QAR8,111.00 for Credit Card Bill Pay at 00:34, 26-Mar-20.CUR1 Bal: QAR 4,440.68, Credit Card Avbl Lmt: QAR 415.28. Enquiry 51832553",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-short",
+      "fields": {
+        "account": "CUR1",
+        "amount": 811100,
+        "currency": "QAR",
+        "balance": 444068,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-03-25T21:34:00.000Z"
+      }
+    }
   },
   {
     "id": "m124",
     "sender": "cbsms",
-    "text": "CUR1 a/c debit QAR374.00 for Credit Card Bill Pay at 10:08, 23-Sep-21.CUR1 Bal: QAR 2,824.93, Credit Card Avbl Lmt: QAR 506.86. Enquiry 30452237"
+    "text": "CUR1 a/c debit QAR374.00 for Credit Card Bill Pay at 10:08, 23-Sep-21.CUR1 Bal: QAR 2,824.93, Credit Card Avbl Lmt: QAR 506.86. Enquiry 30452237",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-short",
+      "fields": {
+        "account": "CUR1",
+        "amount": 37400,
+        "currency": "QAR",
+        "balance": 282493,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-09-23T07:08:00.000Z"
+      }
+    }
   },
   {
     "id": "m125",
     "sender": "cbsms",
-    "text": "Same day approvals and attractive rates on Personal Loans. Book your dream vacation today. Call 7078 2129 or visit cbq.qa/pls for more information. T&Cs apply"
+    "text": "Same day approvals and attractive rates on Personal Loans. Book your dream vacation today. Call 7078 2129 or visit cbq.qa/pls for more information. T&Cs apply",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m126",
     "sender": "cbsms",
-    "text": "Ac CUR1 debited\nfor QAR 31.11\nfor Credit Card Payment\nat 05:08\n14-Aug-23\nBalance: QAR 0.00\nEnquiry 28716469"
+    "text": "Ac CUR1 debited\nfor QAR 31.11\nfor Credit Card Payment\nat 05:08\n14-Aug-23\nBalance: QAR 0.00\nEnquiry 28716469",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-date-line",
+      "fields": {
+        "account": "CUR1",
+        "amount": 3111,
+        "currency": "QAR",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-08-14T02:08:00.000Z"
+      }
+    }
   },
   {
     "id": "m127",
     "sender": "cbsms",
-    "text": "Ac CUR1 debited\nfor QAR 788.00\nfor Credit Card Payment\nat 15:32\n06-Dec-26\nBalance: QAR 222.37\nEnquiry 97200070"
+    "text": "Ac CUR1 debited\nfor QAR 788.00\nfor Credit Card Payment\nat 15:32\n06-Dec-26\nBalance: QAR 222.37\nEnquiry 97200070",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-date-line",
+      "fields": {
+        "account": "CUR1",
+        "amount": 78800,
+        "currency": "QAR",
+        "balance": 22237,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-12-06T12:32:00.000Z"
+      }
+    }
   },
   {
     "id": "m128",
     "sender": "cbsms",
-    "text": "Ac CUR1 debited\nfor QAR 0.29\nfor Credit Card Payment\nat 00:08\n05-Oct-19\nBalance: QAR 0.00\nEnquiry 24849913"
+    "text": "Ac CUR1 debited\nfor QAR 0.29\nfor Credit Card Payment\nat 00:08\n05-Oct-19\nBalance: QAR 0.00\nEnquiry 24849913",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-date-line",
+      "fields": {
+        "account": "CUR1",
+        "amount": 29,
+        "currency": "QAR",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2019-10-04T21:08:00.000Z"
+      }
+    }
   },
   {
     "id": "m129",
     "sender": "cbsms",
-    "text": "Don't miss out! 4 months left, 71 prizes remain including our grand prize QAR 9 Million. For details please visit www.cbq.qa/cbsaveandwin \nT&Cs apply"
+    "text": "Don't miss out! 4 months left, 71 prizes remain including our grand prize QAR 9 Million. For details please visit www.cbq.qa/cbsaveandwin \nT&Cs apply",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m130",
     "sender": "cbsms",
-    "text": "Credit Card **6250 used\nfor INR 69.00\nat FALCON TAILORS\nat 03:53\n15-Jan-22\nAvailable Limit: QAR 892.34\nEnquiry 73015770"
+    "text": "Credit Card **6250 used\nfor INR 69.00\nat FALCON TAILORS\nat 03:53\n15-Jan-22\nAvailable Limit: QAR 892.34\nEnquiry 73015770",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "6250",
+        "amount": 6900,
+        "currency": "INR",
+        "merchant": "FALCON TAILORS",
+        "balance": 89234,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-01-15T00:53:00.000Z"
+      }
+    }
   },
   {
     "id": "m131",
     "sender": "cbsms",
-    "text": "Credit Card **5810 used\nfor INR 8,293.00\nat LAGOON CINEMAS\nat 01:55\n22-Sep-25\nAvailable Limit: QAR 454.27\nEnquiry 42564428"
+    "text": "Credit Card **5810 used\nfor INR 8,293.00\nat LAGOON CINEMAS\nat 01:55\n22-Sep-25\nAvailable Limit: QAR 454.27\nEnquiry 42564428",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "5810",
+        "amount": 829300,
+        "currency": "INR",
+        "merchant": "LAGOON CINEMAS",
+        "balance": 45427,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-09-21T22:55:00.000Z"
+      }
+    }
   },
   {
     "id": "m132",
     "sender": "cbsms",
-    "text": "Credit Card **4485 used\nfor INR 10.00\nat WEBSHOP *Services w.co/help#\nat 02:14\n25-Mar-18\nAvailable Limit: QAR 79.73\nEnquiry 52639294"
+    "text": "Credit Card **4485 used\nfor INR 10.00\nat WEBSHOP *Services w.co/help#\nat 02:14\n25-Mar-18\nAvailable Limit: QAR 79.73\nEnquiry 52639294",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-used-date-line",
+      "fields": {
+        "card": "4485",
+        "amount": 1000,
+        "currency": "INR",
+        "merchant": "WEBSHOP *Services w.co/help#",
+        "balance": 7973,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-03-24T23:14:00.000Z"
+      }
+    }
   },
   {
     "id": "m133",
     "sender": "cbsms",
-    "text": "Transaction reversed\nINR 75.00\nat FALCON TAILORS\non 18:05, 18-Jun-18\non Credit Card XX5225.\nAvbl Lmt 321.98.\nEnquiry 73062262"
+    "text": "Transaction reversed\nINR 75.00\nat FALCON TAILORS\non 18:05, 18-Jun-18\non Credit Card XX5225.\nAvbl Lmt 321.98.\nEnquiry 73062262",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-reversal",
+      "fields": {
+        "card": "5225",
+        "amount": 7500,
+        "currency": "INR",
+        "merchant": "FALCON TAILORS",
+        "balance": 32198,
+        "occurred_at": "2018-06-18T15:05:00.000Z"
+      }
+    }
   },
   {
     "id": "m134",
     "sender": "cbsms",
-    "text": "Your CB profile details has been changed on 27/02/21 at 01:40 .If suspicious, please contact us at 37684740 or alternatively you can email us at fraudcontrol@cbq.qa"
+    "text": "Your CB profile details has been changed on 27/02/21 at 01:40 .If suspicious, please contact us at 37684740 or alternatively you can email us at fraudcontrol@cbq.qa",
+    "expect": {
+      "outcome": "ignored",
+      "template": "profile-changed"
+    }
   },
   {
     "id": "m135",
     "sender": "cbsms",
-    "text": "Dear Customer, The Ooredoo bill payment of QAR 31 for Service Number 54621165 is successful. The Ref# is CBQRIB14207849354896443. Thank you. Commercial Bank"
+    "text": "Dear Customer, The Ooredoo bill payment of QAR 31 for Service Number 54621165 is successful. The Ref# is CBQRIB14207849354896443. Thank you. Commercial Bank",
+    "expect": {
+      "outcome": "matched",
+      "template": "biller-bill-payment",
+      "fields": {
+        "amount": 3100,
+        "currency": "QAR",
+        "counterparty": "Ooredoo",
+        "reference": "CBQRIB14207849354896443"
+      }
+    }
   },
   {
     "id": "m136",
     "sender": "cbsms",
-    "text": "#Dear Customer, we strongly suggest that you do not share your personal login ID, password, PIN or account number, Credit Card number and expiry date with anyone, under any circumstances."
+    "text": "#Dear Customer, we strongly suggest that you do not share your personal login ID, password, PIN or account number, Credit Card number and expiry date with anyone, under any circumstances.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "credentials-advice"
+    }
   },
   {
     "id": "m137",
     "sender": "cbsms",
-    "text": "#Dear Customer, we strongly suggest that you do not share your personal login ID, password, PIN or account number, Credit Card number and expiry date with anyone, under any circumstances."
+    "text": "#Dear Customer, we strongly suggest that you do not share your personal login ID, password, PIN or account number, Credit Card number and expiry date with anyone, under any circumstances.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "credentials-advice"
+    }
   },
   {
     "id": "m138",
     "sender": "cbsms",
-    "text": "#Dear Customer, we strongly suggest that you do not share your personal login ID, password, PIN or account number, Credit Card number and expiry date with anyone, under any circumstances."
+    "text": "#Dear Customer, we strongly suggest that you do not share your personal login ID, password, PIN or account number, Credit Card number and expiry date with anyone, under any circumstances.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "credentials-advice"
+    }
   },
   {
     "id": "m139",
     "sender": "cbsms",
-    "text": "CUR1 a/c debit\nQAR 993.81 \nfor Credit Card Bill Pay \nat 12:12, 28-Dec-26\nCUR1 Bal: QAR 5,277.98\nCredit Card Avbl Lmt: QAR -34.41\nEnquiry 61351787"
+    "text": "CUR1 a/c debit\nQAR 993.81 \nfor Credit Card Bill Pay \nat 12:12, 28-Dec-26\nCUR1 Bal: QAR 5,277.98\nCredit Card Avbl Lmt: QAR -34.41\nEnquiry 61351787",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-lines",
+      "fields": {
+        "account": "CUR1",
+        "amount": 99381,
+        "currency": "QAR",
+        "balance": 527798,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-12-28T09:12:00.000Z"
+      }
+    }
   },
   {
     "id": "m140",
     "sender": "cbsms",
-    "text": "Cheque number 3134089\nfor QAR 2,534.00 returned\nBalance QAR 6,923.88\nEnquiry 39302920"
+    "text": "Cheque number 3134089\nfor QAR 2,534.00 returned\nBalance QAR 6,923.88\nEnquiry 39302920",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned",
+      "fields": {
+        "amount": 253400,
+        "currency": "QAR",
+        "balance": 692388,
+        "balance_currency": "QAR",
+        "reference": "3134089"
+      }
+    }
   },
   {
     "id": "m141",
     "sender": "cbsms",
-    "text": "Cheque number 6417562\nfor QAR 2,516.00 returned\nBalance QAR 597.31\nEnquiry 58718357"
+    "text": "Cheque number 6417562\nfor QAR 2,516.00 returned\nBalance QAR 597.31\nEnquiry 58718357",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned",
+      "fields": {
+        "amount": 251600,
+        "currency": "QAR",
+        "balance": 59731,
+        "balance_currency": "QAR",
+        "reference": "6417562"
+      }
+    }
   },
   {
     "id": "m142",
     "sender": "cbsms",
-    "text": "Cheque number 8960888\nfor QAR 4,318.00 returned\nBalance QAR 0.00\nEnquiry 44832683"
+    "text": "Cheque number 8960888\nfor QAR 4,318.00 returned\nBalance QAR 0.00\nEnquiry 44832683",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned",
+      "fields": {
+        "amount": 431800,
+        "currency": "QAR",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "reference": "8960888"
+      }
+    }
   },
   {
     "id": "m143",
     "sender": "cbsms",
-    "text": "CUR1 credited with QAR 14,367.00 for Cheque Deposit at 17:19, 14-Dec-18.CUR1 Balance: QAR 25,498.93. Enquiry call 96237988."
+    "text": "CUR1 credited with QAR 14,367.00 for Cheque Deposit at 17:19, 14-Dec-18.CUR1 Balance: QAR 25,498.93. Enquiry call 96237988.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-cheque-deposit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 1436700,
+        "currency": "QAR",
+        "balance": 2549893,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-12-14T14:19:00.000Z"
+      }
+    }
   },
   {
     "id": "m144",
     "sender": "cbsms",
-    "text": "Your CUR1 was debited, QAR99.00 as fee at 03:13, 26-Dec-26 Balance: QAR 25,244.60 For more information call 79346407"
+    "text": "Your CUR1 was debited, QAR99.00 as fee at 03:13, 26-Dec-26 Balance: QAR 25,244.60 For more information call 79346407",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-fee",
+      "fields": {
+        "account": "CUR1",
+        "amount": 9900,
+        "currency": "QAR",
+        "balance": 2524460,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-12-26T00:13:00.000Z"
+      }
+    }
   },
   {
     "id": "m145",
     "sender": "cbsms",
-    "text": "Debit Card **3126 used\nfor EUR 70.90\nat FALCON TAILORS\nat 22:01\n05-May-23\nEnquiry 38061674"
+    "text": "Debit Card **3126 used\nfor EUR 70.90\nat FALCON TAILORS\nat 22:01\n05-May-23\nEnquiry 38061674",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used-no-balance",
+      "fields": {
+        "card": "3126",
+        "amount": 7090,
+        "currency": "EUR",
+        "merchant": "FALCON TAILORS",
+        "occurred_at": "2023-05-05T19:01:00.000Z"
+      }
+    }
   },
   {
     "id": "m146",
     "sender": "cbsms",
-    "text": "Account CUR1 credit QAR 4,321.00 at 01:49, 18-Sep-17 for Cash Deposit. Bal: QAR1,801.46. Enquiry 66657558"
+    "text": "Account CUR1 credit QAR 4,321.00 at 01:49, 18-Sep-17 for Cash Deposit. Bal: QAR1,801.46. Enquiry 66657558",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-cash-deposit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 432100,
+        "currency": "QAR",
+        "balance": 180146,
+        "balance_currency": "QAR",
+        "occurred_at": "2017-09-17T22:49:00.000Z"
+      }
+    }
   },
   {
     "id": "m147",
     "sender": "cb sms",
-    "text": "Cheque number 7005414 for QAR 9,830.00 has been debited from your account xxx904595.\nBalance QAR -55.51\nEnquiry 14552574"
+    "text": "Cheque number 7005414 for QAR 9,830.00 has been debited from your account xxx904595.\nBalance QAR -55.51\nEnquiry 14552574",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-debited",
+      "fields": {
+        "amount": 983000,
+        "currency": "QAR",
+        "balance": -5551,
+        "balance_currency": "QAR",
+        "reference": "7005414"
+      }
+    }
   },
   {
     "id": "m148",
     "sender": "cb sms",
-    "text": "Cheque number 9273812 for QAR 1,210.00 has been debited from your account xxx870349 to HORIZON TRADING &.\nBalance QAR -637.24\nEnquiry 94120734"
+    "text": "Cheque number 9273812 for QAR 1,210.00 has been debited from your account xxx870349 to HORIZON TRADING &.\nBalance QAR -637.24\nEnquiry 94120734",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-debited-to-payee",
+      "fields": {
+        "amount": 121000,
+        "currency": "QAR",
+        "counterparty": "HORIZON TRADING &",
+        "balance": -63724,
+        "balance_currency": "QAR",
+        "reference": "9273812"
+      }
+    }
   },
   {
     "id": "m149",
     "sender": "cb sms",
-    "text": "Cheque number 3202917 for QAR 8,896.00 has been debited from your account xxx538634 to HORIZON TRADING &.\nBalance QAR -30.00\nEnquiry 24685585"
+    "text": "Cheque number 3202917 for QAR 8,896.00 has been debited from your account xxx538634 to HORIZON TRADING &.\nBalance QAR -30.00\nEnquiry 24685585",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-debited-to-payee",
+      "fields": {
+        "amount": 889600,
+        "currency": "QAR",
+        "counterparty": "HORIZON TRADING &",
+        "balance": -3000,
+        "balance_currency": "QAR",
+        "reference": "3202917"
+      }
+    }
   },
   {
     "id": "m150",
     "sender": "cb sms",
-    "text": "Cheque number 8135186\nfor QAR 1,447.00 returned\nBalance QAR -18.97\nEnquiry 67229346"
+    "text": "Cheque number 8135186\nfor QAR 1,447.00 returned\nBalance QAR -18.97\nEnquiry 67229346",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned",
+      "fields": {
+        "amount": 144700,
+        "currency": "QAR",
+        "balance": -1897,
+        "balance_currency": "QAR",
+        "reference": "8135186"
+      }
+    }
   },
   {
     "id": "m151",
     "sender": "cb sms",
-    "text": "Cheque number 4825103\nfor QAR 6,326.00 returned\nBalance QAR -877.96\nEnquiry 38470984"
+    "text": "Cheque number 4825103\nfor QAR 6,326.00 returned\nBalance QAR -877.96\nEnquiry 38470984",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned",
+      "fields": {
+        "amount": 632600,
+        "currency": "QAR",
+        "balance": -87796,
+        "balance_currency": "QAR",
+        "reference": "4825103"
+      }
+    }
   },
   {
     "id": "m152",
     "sender": "cb sms",
-    "text": "Cheque number 9893912\nfor QAR 8,715.00 returned\nBalance QAR 92.47\nEnquiry 99999223"
+    "text": "Cheque number 9893912\nfor QAR 8,715.00 returned\nBalance QAR 92.47\nEnquiry 99999223",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned",
+      "fields": {
+        "amount": 871500,
+        "currency": "QAR",
+        "balance": 9247,
+        "balance_currency": "QAR",
+        "reference": "9893912"
+      }
+    }
   },
   {
     "id": "m153",
     "sender": "cb sms",
-    "text": "Thank you for your Credit Card payment, DCCARD3:\n QAR667.12 at 20:04, 01-Mar-22.\nAvailable limit: QAR5,737.66"
+    "text": "Thank you for your Credit Card payment, DCCARD3:\n QAR667.12 at 20:04, 01-Mar-22.\nAvailable limit: QAR5,737.66",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-payment",
+      "fields": {
+        "card": "DCCARD3",
+        "amount": 66712,
+        "currency": "QAR",
+        "balance": 573766,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-03-01T17:04:00.000Z"
+      }
+    }
   },
   {
     "id": "m154",
     "sender": "cb sms",
-    "text": "Thank you for your Credit Card payment, DCCARD1:\n QAR897.27 at 15:17, 15-Oct-26.\nAvailable limit: QAR6,676.56"
+    "text": "Thank you for your Credit Card payment, DCCARD1:\n QAR897.27 at 15:17, 15-Oct-26.\nAvailable limit: QAR6,676.56",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-payment",
+      "fields": {
+        "card": "DCCARD1",
+        "amount": 89727,
+        "currency": "QAR",
+        "balance": 667656,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-10-15T12:17:00.000Z"
+      }
+    }
   },
   {
     "id": "m155",
     "sender": "cb sms",
-    "text": "Thank you for your Credit Card payment, DCCARD2:\n QAR36.66 at 15:29, 22-Sep-22.\nAvailable limit: QAR2,779.41"
+    "text": "Thank you for your Credit Card payment, DCCARD2:\n QAR36.66 at 15:29, 22-Sep-22.\nAvailable limit: QAR2,779.41",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-payment",
+      "fields": {
+        "card": "DCCARD2",
+        "amount": 3666,
+        "currency": "QAR",
+        "balance": 277941,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-09-22T12:29:00.000Z"
+      }
+    }
   },
   {
     "id": "m156",
     "sender": "cb sms",
-    "text": "Dear Customer, Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 9:58 AM to 04:37 PM Sunday to Thursday"
+    "text": "Dear Customer, Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 9:58 AM to 04:37 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m157",
     "sender": "cb sms",
-    "text": "Dear Customer, Pay Card PIN is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 9:34 AM to 04:52 PM Sunday to Thursday"
+    "text": "Dear Customer, Pay Card PIN is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 9:34 AM to 04:52 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m158",
     "sender": "cb sms",
-    "text": "A new device registration for Mobile banking is recorded using your credentials for device: iPhone 8 at 14:53 10-Sep-2026. If suspicious, please call 47833484. Please ignore this alert if it is a reinstallation of CB Mobile App on this device."
+    "text": "A new device registration for Mobile banking is recorded using your credentials for device: iPhone 8 at 14:53 10-Sep-2026. If suspicious, please call 47833484. Please ignore this alert if it is a reinstallation of CB Mobile App on this device.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "device-registered"
+    }
   },
   {
     "id": "m159",
     "sender": "cb sms",
-    "text": "916207 is your mobile banking login authorization code for login attempt # 8. This code will expire in 4 minutes. Thank you."
+    "text": "916207 is your mobile banking login authorization code for login attempt # 8. This code will expire in 4 minutes. Thank you.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-code"
+    }
   },
   {
     "id": "m160",
     "sender": "cb sms",
-    "text": "A new online card PIN change request has been successfully processed on 13-11-2026, at 07:11 for your card number ending with 6810.For suspicious transaction, call 76235110"
+    "text": "A new online card PIN change request has been successfully processed on 13-11-2026, at 07:11 for your card number ending with 6810.For suspicious transaction, call 76235110",
+    "expect": {
+      "outcome": "ignored",
+      "template": "pin-changed"
+    }
   },
   {
     "id": "m161",
     "sender": "cb sms",
-    "text": "112651 is the authorisation code to register your device for Biometric/Face ID Login."
+    "text": "112651 is the authorisation code to register your device for Biometric/Face ID Login.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "biometric-code"
+    }
   },
   {
     "id": "m162",
     "sender": "cb sms",
-    "text": "Do not respond to SMS or WhatsApp messages claiming that your ATM card is blocked. CB will never request you to call back a Mobile number for card activation. Do not share your PINs, Passwords, OTPs or Card Numbers with anyone. Only update your information by visiting CB or by use of Digital channels. Report suspicious messages by calling 76152254."
+    "text": "Do not respond to SMS or WhatsApp messages claiming that your ATM card is blocked. CB will never request you to call back a Mobile number for card activation. Do not share your PINs, Passwords, OTPs or Card Numbers with anyone. Only update your information by visiting CB or by use of Digital channels. Report suspicious messages by calling 76152254.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m163",
     "sender": "cb sms",
-    "text": "CUR1 credited with QAR 9,752.00 for Transfer Credit at 20:14, 07-Oct-21.CUR1 Balance: QAR 1,000.77. Enquiry call 72042825."
+    "text": "CUR1 credited with QAR 9,752.00 for Transfer Credit at 20:14, 07-Oct-21.CUR1 Balance: QAR 1,000.77. Enquiry call 72042825.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-transfer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 975200,
+        "currency": "QAR",
+        "balance": 100077,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-10-07T17:14:00.000Z"
+      }
+    }
   },
   {
     "id": "m164",
     "sender": "cb sms",
-    "text": "Debit Card **8158 used\nfor QAR 3,000.00\nat JASMINE FLOWERS\nat 09:56\n15-Jan-24\nBalance QAR 0.83\nEnquiry 53809054"
+    "text": "Debit Card **8158 used\nfor QAR 3,000.00\nat JASMINE FLOWERS\nat 09:56\n15-Jan-24\nBalance QAR 0.83\nEnquiry 53809054",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used-date-line",
+      "fields": {
+        "card": "8158",
+        "amount": 300000,
+        "currency": "QAR",
+        "merchant": "JASMINE FLOWERS",
+        "balance": 83,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-01-15T06:56:00.000Z"
+      }
+    }
   },
   {
     "id": "m165",
     "sender": "cb sms",
-    "text": "Debit Card **2720 used\nfor QAR 71.00\nat LANTERN STATIONERY\nat 12:27\n25-Mar-24 \nBalance QAR 3,276.00\nEnquiry 25106474"
+    "text": "Debit Card **2720 used\nfor QAR 71.00\nat LANTERN STATIONERY\nat 12:27\n25-Mar-24 \nBalance QAR 3,276.00\nEnquiry 25106474",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used-date-line",
+      "fields": {
+        "card": "2720",
+        "amount": 7100,
+        "currency": "QAR",
+        "merchant": "LANTERN STATIONERY",
+        "balance": 327600,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-03-25T09:27:00.000Z"
+      }
+    }
   },
   {
     "id": "m166",
     "sender": "cb sms",
-    "text": "Debit Card **7472 used\nfor QAR 2,291.00\nat CORNICHE BOOKS\nat 19:16\n02-Jun-18\nBalance QAR 0.00\nEnquiry 25542171"
+    "text": "Debit Card **7472 used\nfor QAR 2,291.00\nat CORNICHE BOOKS\nat 19:16\n02-Jun-18\nBalance QAR 0.00\nEnquiry 25542171",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used-date-line",
+      "fields": {
+        "card": "7472",
+        "amount": 229100,
+        "currency": "QAR",
+        "merchant": "CORNICHE BOOKS",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-06-02T16:16:00.000Z"
+      }
+    }
   },
   {
     "id": "m167",
     "sender": "cb sms",
-    "text": "Dear Customer, your captured Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 4:13 AM to 10:20 PM Sunday to Thursday"
+    "text": "Dear Customer, your captured Pay Card is ready, please collect it from Commercial Bank Collection Centre at D Ring Road Branch from 4:13 AM to 10:20 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "ignored",
+      "template": "ready-to-collect"
+    }
   },
   {
     "id": "m168",
     "sender": "cb sms",
-    "text": "The copy of your QID with us has expired, we require your QID / RP renewed within 23 days, in order to avoid disruption of services. Enquiry 38966477"
+    "text": "The copy of your QID with us has expired, we require your QID / RP renewed within 23 days, in order to avoid disruption of services. Enquiry 38966477",
+    "expect": {
+      "outcome": "ignored",
+      "template": "qid-expired"
+    }
   },
   {
     "id": "m169",
     "sender": "cb sms",
-    "text": "Ac CUR1 debited\nfor QAR 8.00\nfor Credit Card Payment\nat 04:42\n11-Jan-26\nBalance: QAR 0.00\nEnquiry 16350906"
+    "text": "Ac CUR1 debited\nfor QAR 8.00\nfor Credit Card Payment\nat 04:42\n11-Jan-26\nBalance: QAR 0.00\nEnquiry 16350906",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-date-line",
+      "fields": {
+        "account": "CUR1",
+        "amount": 800,
+        "currency": "QAR",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-01-11T01:42:00.000Z"
+      }
+    }
   },
   {
     "id": "m170",
     "sender": "cb sms",
-    "text": "Ac CUR1 debited\nfor QAR 10.00\nfor Credit Card Payment\nat 18:21\n24-Jun-20\nBalance: QAR 97.00\nEnquiry 24070345"
+    "text": "Ac CUR1 debited\nfor QAR 10.00\nfor Credit Card Payment\nat 18:21\n24-Jun-20\nBalance: QAR 97.00\nEnquiry 24070345",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-date-line",
+      "fields": {
+        "account": "CUR1",
+        "amount": 1000,
+        "currency": "QAR",
+        "balance": 9700,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-06-24T15:21:00.000Z"
+      }
+    }
   },
   {
     "id": "m171",
     "sender": "cb sms",
-    "text": "Ac CUR1 debited\nfor QAR 2.00\nfor Credit Card Payment \nat 11:22\n24-Jul-20\nBalance: QAR 0.00\nEnquiry 38781755"
+    "text": "Ac CUR1 debited\nfor QAR 2.00\nfor Credit Card Payment \nat 11:22\n24-Jul-20\nBalance: QAR 0.00\nEnquiry 38781755",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-date-line",
+      "fields": {
+        "account": "CUR1",
+        "amount": 200,
+        "currency": "QAR",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-07-24T08:22:00.000Z"
+      }
+    }
   },
   {
     "id": "m172",
     "sender": "cb sms",
-    "text": "CUR1 credited by QAR 5,000.00 Transfer Credit from/ref DANIEL REYES at 22:58, 18-Jul-18.CUR1 Balance: QAR 5,737.00. Enquiry call 64707116."
+    "text": "CUR1 credited by QAR 5,000.00 Transfer Credit from/ref DANIEL REYES at 22:58, 18-Jul-18.CUR1 Balance: QAR 5,737.00. Enquiry call 64707116.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-transfer-from",
+      "fields": {
+        "account": "CUR1",
+        "amount": 500000,
+        "currency": "QAR",
+        "counterparty": "DANIEL REYES",
+        "balance": 573700,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-07-18T19:58:00.000Z"
+      }
+    }
   },
   {
     "id": "m173",
     "sender": "cb sms",
-    "text": "CUR1 credited by QAR 3,000.00 Transfer Credit from/ref ANITA DSOUZA at 09:22, 01-Jan-25.CUR1 Balance: QAR 1,482.61. Enquiry call 96957219."
+    "text": "CUR1 credited by QAR 3,000.00 Transfer Credit from/ref ANITA DSOUZA at 09:22, 01-Jan-25.CUR1 Balance: QAR 1,482.61. Enquiry call 96957219.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-transfer-from",
+      "fields": {
+        "account": "CUR1",
+        "amount": 300000,
+        "currency": "QAR",
+        "counterparty": "ANITA DSOUZA",
+        "balance": 148261,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-01-01T06:22:00.000Z"
+      }
+    }
   },
   {
     "id": "m174",
     "sender": "cb sms",
-    "text": "CUR1 credited by QAR 3,000.00 Transfer Credit from/ref ANITA DSOUZA at 15:37, 09-Jul-21.CUR1 Balance: QAR 9,829.00. Enquiry call 94089053."
+    "text": "CUR1 credited by QAR 3,000.00 Transfer Credit from/ref ANITA DSOUZA at 15:37, 09-Jul-21.CUR1 Balance: QAR 9,829.00. Enquiry call 94089053.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-transfer-from",
+      "fields": {
+        "account": "CUR1",
+        "amount": 300000,
+        "currency": "QAR",
+        "counterparty": "ANITA DSOUZA",
+        "balance": 982900,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-07-09T12:37:00.000Z"
+      }
+    }
   },
   {
     "id": "m175",
     "sender": "cb sms",
-    "text": "CUR1 debited by QAR 473.00 Cheque Bouncing Fee at 18:37, 10-Dec-26.CUR1 Balance: QAR 7,492.00. Enquiry call 86464823."
+    "text": "CUR1 debited by QAR 473.00 Cheque Bouncing Fee at 18:37, 10-Dec-26.CUR1 Balance: QAR 7,492.00. Enquiry call 86464823.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-bouncing-fee",
+      "fields": {
+        "account": "CUR1",
+        "amount": 47300,
+        "currency": "QAR",
+        "balance": 749200,
+        "balance_currency": "QAR",
+        "occurred_at": "2026-12-10T15:37:00.000Z"
+      }
+    }
   },
   {
     "id": "m176",
     "sender": "cb sms",
-    "text": "CUR1 debited by QAR 982.00 Cheque Bouncing Fee at 05:26, 07-Jan-18.CUR1 Balance: QAR 8,122.65. Enquiry call 89191642."
+    "text": "CUR1 debited by QAR 982.00 Cheque Bouncing Fee at 05:26, 07-Jan-18.CUR1 Balance: QAR 8,122.65. Enquiry call 89191642.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-bouncing-fee",
+      "fields": {
+        "account": "CUR1",
+        "amount": 98200,
+        "currency": "QAR",
+        "balance": 812265,
+        "balance_currency": "QAR",
+        "occurred_at": "2018-01-07T02:26:00.000Z"
+      }
+    }
   },
   {
     "id": "m177",
     "sender": "cb sms",
-    "text": "CUR1 debited by QAR 800.00 Cheque Bouncing Fee at 08:55, 20-Dec-22.CUR1 Balance: QAR 2,985.93. Enquiry call 11144693."
+    "text": "CUR1 debited by QAR 800.00 Cheque Bouncing Fee at 08:55, 20-Dec-22.CUR1 Balance: QAR 2,985.93. Enquiry call 11144693.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-bouncing-fee",
+      "fields": {
+        "account": "CUR1",
+        "amount": 80000,
+        "currency": "QAR",
+        "balance": 298593,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-12-20T05:55:00.000Z"
+      }
+    }
   },
   {
     "id": "m178",
     "sender": "cb sms",
-    "text": "CUR1 debited by QAR 962.00 Ac Debited at 05:43, 20-Mar-21.CUR1 Balance: QAR 7,171.10. Enquiry call 11361981."
+    "text": "CUR1 debited by QAR 962.00 Ac Debited at 05:43, 20-Mar-21.CUR1 Balance: QAR 7,171.10. Enquiry call 11361981.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "CUR1",
+        "amount": 96200,
+        "currency": "QAR",
+        "balance": 717110,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-03-20T02:43:00.000Z"
+      }
+    }
   },
   {
     "id": "m179",
     "sender": "cb sms",
-    "text": "Dear Customer\nWe apologize if you are currently experiencing delays accessing our Mobile Banking App. We are working hard to resolve it. Please be aware that you may still use our Retail Internet Banking service operating as normal. \nCommercial Bank."
+    "text": "Dear Customer\nWe apologize if you are currently experiencing delays accessing our Mobile Banking App. We are working hard to resolve it. Please be aware that you may still use our Retail Internet Banking service operating as normal. \nCommercial Bank.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m180",
     "sender": "cb sms",
-    "text": "CUR1 credited by QAR 2,319.00 ATM Cash Deposit at 20:51, 20-Feb-23.CUR1 Balance: QAR 5,852.91. Enquiry call 90648432."
+    "text": "CUR1 credited by QAR 2,319.00 ATM Cash Deposit at 20:51, 20-Feb-23.CUR1 Balance: QAR 5,852.91. Enquiry call 90648432.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-atm-cash-deposit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 231900,
+        "currency": "QAR",
+        "balance": 585291,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-02-20T17:51:00.000Z"
+      }
+    }
   },
   {
     "id": "m181",
     "sender": "cb sms",
-    "text": "CUR1 credited by QAR 2,470.00 ATM Cash Deposit at 11:17, 18-Jan-20.CUR1 Balance: QAR 6,787.27. Enquiry call 39891515."
+    "text": "CUR1 credited by QAR 2,470.00 ATM Cash Deposit at 11:17, 18-Jan-20.CUR1 Balance: QAR 6,787.27. Enquiry call 39891515.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-atm-cash-deposit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 247000,
+        "currency": "QAR",
+        "balance": 678727,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-01-18T08:17:00.000Z"
+      }
+    }
   },
   {
     "id": "m182",
     "sender": "cb sms",
-    "text": "CUR1 credited by QAR 9,000.00 ATM Cash Deposit at 17:43, 07-Aug-21.CUR1 Balance: QAR 8,916.53. Enquiry call 70650676."
+    "text": "CUR1 credited by QAR 9,000.00 ATM Cash Deposit at 17:43, 07-Aug-21.CUR1 Balance: QAR 8,916.53. Enquiry call 70650676.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-atm-cash-deposit",
+      "fields": {
+        "account": "CUR1",
+        "amount": 900000,
+        "currency": "QAR",
+        "balance": 891653,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-08-07T14:43:00.000Z"
+      }
+    }
   },
   {
     "id": "m183",
     "sender": "cb sms",
-    "text": "448942 is your One Time Password to complete your Online purchase on card ending 9494. This Password will expire in 68 minutes."
+    "text": "448942 is your One Time Password to complete your Online purchase on card ending 9494. This Password will expire in 68 minutes.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "purchase-otp"
+    }
   },
   {
     "id": "m184",
     "sender": "cb sms",
-    "text": "340725 is your One Time Password to complete your Online purchase for QAR 29.00 on card ending 1900. This Password will expire in 31 minutes."
+    "text": "340725 is your One Time Password to complete your Online purchase for QAR 29.00 on card ending 1900. This Password will expire in 31 minutes.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "purchase-otp-amount"
+    }
   },
   {
     "id": "m185",
     "sender": "cb sms",
-    "text": "412776 is your One Time Password to complete your Online purchase for QAR 94.00 on card ending 4657. This Password will expire in 97 minutes."
+    "text": "412776 is your One Time Password to complete your Online purchase for QAR 94.00 on card ending 4657. This Password will expire in 97 minutes.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "purchase-otp-amount"
+    }
   },
   {
     "id": "m186",
     "sender": "cb sms",
-    "text": "CUR1 debited by QAR 6,000.00 Telex Transfer to/ref Leila Nasser at 05:52, 25-Feb-23.CUR1 Balance: QAR 4,962.71. Enquiry call 10596628."
+    "text": "CUR1 debited by QAR 6,000.00 Telex Transfer to/ref Leila Nasser at 05:52, 25-Feb-23.CUR1 Balance: QAR 4,962.71. Enquiry call 10596628.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-transfer-to",
+      "fields": {
+        "account": "CUR1",
+        "amount": 600000,
+        "currency": "QAR",
+        "counterparty": "Leila Nasser",
+        "balance": 496271,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-02-25T02:52:00.000Z"
+      }
+    }
   },
   {
     "id": "m187",
     "sender": "cb sms",
-    "text": "Your CUR1 was debited, QAR6.00 as fee at 05:15, 08-Aug-19 Balance: QAR 1,214.93 For more information call 60082042"
+    "text": "Your CUR1 was debited, QAR6.00 as fee at 05:15, 08-Aug-19 Balance: QAR 1,214.93 For more information call 60082042",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-fee",
+      "fields": {
+        "account": "CUR1",
+        "amount": 600,
+        "currency": "QAR",
+        "balance": 121493,
+        "balance_currency": "QAR",
+        "occurred_at": "2019-08-08T02:15:00.000Z"
+      }
+    }
   },
   {
     "id": "m188",
     "sender": "cb sms",
-    "text": "Thank you for your Credit Card bill payment of\nQAR 130.00 at 13:13, 14-Nov-23.\nYour available limit: QAR 9,444.90."
+    "text": "Thank you for your Credit Card bill payment of\nQAR 130.00 at 13:13, 14-Nov-23.\nYour available limit: QAR 9,444.90.",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-bill-payment",
+      "fields": {
+        "amount": 13000,
+        "currency": "QAR",
+        "balance": 944490,
+        "balance_currency": "QAR",
+        "occurred_at": "2023-11-14T10:13:00.000Z"
+      }
+    }
   },
   {
     "id": "m189",
     "sender": "cb sms",
-    "text": "Thank you for your Credit Card bill payment of\nQAR 6.00 at 23:26, 25-May-19.\nYour available limit: QAR 7,981.17."
+    "text": "Thank you for your Credit Card bill payment of\nQAR 6.00 at 23:26, 25-May-19.\nYour available limit: QAR 7,981.17.",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-bill-payment",
+      "fields": {
+        "amount": 600,
+        "currency": "QAR",
+        "balance": 798117,
+        "balance_currency": "QAR",
+        "occurred_at": "2019-05-25T20:26:00.000Z"
+      }
+    }
   },
   {
     "id": "m190",
     "sender": "cb sms",
-    "text": "Thank you for your Credit Card bill payment of\nQAR 165.92 at 02:01, 19-Apr-24.\nYour available limit: QAR 7,744.14."
+    "text": "Thank you for your Credit Card bill payment of\nQAR 165.92 at 02:01, 19-Apr-24.\nYour available limit: QAR 7,744.14.",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-bill-payment",
+      "fields": {
+        "amount": 16592,
+        "currency": "QAR",
+        "balance": 774414,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-04-18T23:01:00.000Z"
+      }
+    }
   },
   {
     "id": "m191",
     "sender": "cb sms",
-    "text": "175428 is your authorisation code to activate the new Local Beneficiary - PRIYA NAIR created on 07/02/2021"
+    "text": "175428 is your authorisation code to activate the new Local Beneficiary - PRIYA NAIR created on 07/02/2021",
+    "expect": {
+      "outcome": "ignored",
+      "template": "beneficiary-code"
+    }
   },
   {
     "id": "m192",
     "sender": "cb sms",
-    "text": "CUR1 debited by QAR 7,000.00 Transfer to/ref Priya Nair at 09:20, 16-Jun-22.CUR1 Balance: QAR 7,755.00. Enquiry call 68743736."
+    "text": "CUR1 debited by QAR 7,000.00 Transfer to/ref Priya Nair at 09:20, 16-Jun-22.CUR1 Balance: QAR 7,755.00. Enquiry call 68743736.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-transfer-to",
+      "fields": {
+        "account": "CUR1",
+        "amount": 700000,
+        "currency": "QAR",
+        "counterparty": "Priya Nair",
+        "balance": 775500,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-06-16T06:20:00.000Z"
+      }
+    }
   },
   {
     "id": "m193",
     "sender": "cb sms",
-    "text": "Dear Customer, Kindly be informed that effective 19th February 2026, Commercial Bank Collection Centre at D Ring - Pay Card Services will be relocating to Commercial Bank Collection Centre at City Centre. Pay Card Services working hours: 10:25 AM to 08:26 PM Sunday to Thursday"
+    "text": "Dear Customer, Kindly be informed that effective 19th February 2026, Commercial Bank Collection Centre at D Ring - Pay Card Services will be relocating to Commercial Bank Collection Centre at City Centre. Pay Card Services working hours: 10:25 AM to 08:26 PM Sunday to Thursday",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m194",
     "sender": "cb sms",
-    "text": "عزيزنا العميل، الرجاء العلم أنه ابتداءً من 26 فبراير 7441 سينتقل مركز التحصيل الواقع في البنك التجاري الدائري الرابع الى فرع السيتي سنتر. أوقات عمل الفرع كالاتي: من 4 صباحًا حتى 1:32 بعد الظهر، من الأحد إلى الخميس"
+    "text": "عزيزنا العميل، الرجاء العلم أنه ابتداءً من 26 فبراير 7441 سينتقل مركز التحصيل الواقع في البنك التجاري الدائري الرابع الى فرع السيتي سنتر. أوقات عمل الفرع كالاتي: من 4 صباحًا حتى 1:32 بعد الظهر، من الأحد إلى الخميس",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m195",
     "sender": "cb sms",
-    "text": "898112 is your Internet Banking OTP for login attempt # 3. Do not share this OTP with anyone. Thank you."
+    "text": "898112 is your Internet Banking OTP for login attempt # 3. Do not share this OTP with anyone. Thank you.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-otp"
+    }
   },
   {
     "id": "m196",
     "sender": "cb sms",
-    "text": "386766 is your authorisation code to update your personal profile online"
+    "text": "386766 is your authorisation code to update your personal profile online",
+    "expect": {
+      "outcome": "ignored",
+      "template": "profile-update-code"
+    }
   },
   {
     "id": "m197",
     "sender": "cb sms",
-    "text": "Dear Customer, Your Commercial Bank personal details have been amended via Mobile Banking on 01/04/24 at 02:59 PM. If suspicious, please call 22196869 oralternatively email us at fraudcontrol@cbq.qa"
+    "text": "Dear Customer, Your Commercial Bank personal details have been amended via Mobile Banking on 01/04/24 at 02:59 PM. If suspicious, please call 22196869 oralternatively email us at fraudcontrol@cbq.qa",
+    "expect": {
+      "outcome": "ignored",
+      "template": "personal-details-amended"
+    }
   },
   {
     "id": "m198",
     "sender": "cb sms",
-    "text": "Dear Customer, your cheque book with reference number REQ-236718-932127 has been submitted successfully. Please  use the above reference number for any enquiries ."
+    "text": "Dear Customer, your cheque book with reference number REQ-236718-932127 has been submitted successfully. Please  use the above reference number for any enquiries .",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-request-submitted"
+    }
   },
   {
     "id": "m199",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at Collection Centre   City Centre Mall, request you to collect the same between 02:27 AM to 11:30 PM and from 05:40 PM to 6:12 PM Saturday to Thursday, and from 01:15 PM to 4:52 PM on Friday. The dispatch reference is QP634811808CI"
+    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at Collection Centre   City Centre Mall, request you to collect the same between 02:27 AM to 11:30 PM and from 05:40 PM to 6:12 PM Saturday to Thursday, and from 01:15 PM to 4:52 PM on Friday. The dispatch reference is QP634811808CI",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-ready"
+    }
   },
   {
     "id": "m200",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at Collection Centre   City Centre Mall, request you to collect the same between 02:59 AM to 01:50 PM and from 10:48 PM to 10:16 PM Saturday to Thursday, and from 04:19 PM to 8:11 PM on Friday. The dispatch reference is QP113999169CI"
+    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at Collection Centre   City Centre Mall, request you to collect the same between 02:59 AM to 01:50 PM and from 10:48 PM to 10:16 PM Saturday to Thursday, and from 04:19 PM to 8:11 PM on Friday. The dispatch reference is QP113999169CI",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-ready"
+    }
   },
   {
     "id": "m201",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at D Ring Road Branch Collection Centre, request you to collect the same from 12:58 AM to3:00 PM, Sunday to Thursday. The dispatch reference is QP629976868CI"
+    "text": "Dear Customer, your Commercial Bank cheque book is ready for collection at D Ring Road Branch Collection Centre, request you to collect the same from 12:58 AM to3:00 PM, Sunday to Thursday. The dispatch reference is QP629976868CI",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cheque-book-ready"
+    }
   },
   {
     "id": "m202",
     "sender": "cb sms",
-    "text": "Dear Customer,\nFor your safety, we recommend when shopping or making payments to use your Commercial Bank debit /credit cards instead of making cash payments.\n\nYou can also use our online channels to conduct all your banking transactions. Login to Commercial Bank Mobile App or Internet Banking, or call our Contact Centre 52226697. All these services are available 38/4 for your convenience. Download our app now."
+    "text": "Dear Customer,\nFor your safety, we recommend when shopping or making payments to use your Commercial Bank debit /credit cards instead of making cash payments.\n\nYou can also use our online channels to conduct all your banking transactions. Login to Commercial Bank Mobile App or Internet Banking, or call our Contact Centre 52226697. All these services are available 38/4 for your convenience. Download our app now.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m203",
     "sender": "cb sms",
-    "text": "CB Pay is here. Enjoy easy in store payments by tapping your Android mobile on contactless enabled POS terminals, or shop online with only a few clicks. Log in to CBQ Mobile App, go to Card Services & click on CB Pay tab to enable your cards now."
+    "text": "CB Pay is here. Enjoy easy in store payments by tapping your Android mobile on contactless enabled POS terminals, or shop online with only a few clicks. Log in to CBQ Mobile App, go to Card Services & click on CB Pay tab to enable your cards now.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m204",
     "sender": "cb sms",
-    "text": "Dear Customer,\nPlease note that in light of the recent measures against COVID 68, CB will temporarily close HMC, DECC Metro & Ain Khaled branches. CB mall branches will stop night shifts starting today at Villaggio, DFC & Mall of Qatar.  Operation will be Sat Thu, 4 am to 7 pm & closed on Fridays."
+    "text": "Dear Customer,\nPlease note that in light of the recent measures against COVID 68, CB will temporarily close HMC, DECC Metro & Ain Khaled branches. CB mall branches will stop night shifts starting today at Villaggio, DFC & Mall of Qatar.  Operation will be Sat Thu, 4 am to 7 pm & closed on Fridays.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m205",
     "sender": "cb sms",
-    "text": "Dear Customer,\nFollowing the directive from the Supreme Committee for Crisis Management, all our Mall branches are now closed until further notice. We continue to operate other branches across the country and please ask you to refer to our website for up to date information regarding locations and operating hours. We encourage you to use our internet and mobile banking services and remind you of our contactless payments using debit and credit cards. For more information www.cbq.qa or 96743630"
+    "text": "Dear Customer,\nFollowing the directive from the Supreme Committee for Crisis Management, all our Mall branches are now closed until further notice. We continue to operate other branches across the country and please ask you to refer to our website for up to date information regarding locations and operating hours. We encourage you to use our internet and mobile banking services and remind you of our contactless payments using debit and credit cards. For more information www.cbq.qa or 96743630",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m206",
     "sender": "cb sms",
-    "text": "Dear Customer,\nFollowing our Country's directive, from the Supreme Committee for Crisis Management, all our Mall branches are now closed until further notice. Kindly be informed that effective 02/06/2026 Commercial Bank Collection Centre at City Centre will be relocating to D Ring Branch. Any uncollected deliverables previously chosen for delivery at City Centre will be available at D Ring, Working hours: 7:45 AM to 9:52 PM., Sunday to Thursday."
+    "text": "Dear Customer,\nFollowing our Country's directive, from the Supreme Committee for Crisis Management, all our Mall branches are now closed until further notice. Kindly be informed that effective 02/06/2026 Commercial Bank Collection Centre at City Centre will be relocating to D Ring Branch. Any uncollected deliverables previously chosen for delivery at City Centre will be available at D Ring, Working hours: 7:45 AM to 9:52 PM., Sunday to Thursday.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m207",
     "sender": "cb sms",
-    "text": "Dear Customer, \n \nYour health matters to us! Practice good hygiene even while conducting banking transactions.\n \nYour CB Debit and Credit Cards are enabled with a Contactless feature which can help you pay by simply tapping on the terminal without handing the card to the cashier. We also encourage you to use our mobile and internet banking application or Contact Centre without the need to handle bank notes or visit our branches.\n\nBest Regards,\n\n"
+    "text": "Dear Customer, \n \nYour health matters to us! Practice good hygiene even while conducting banking transactions.\n \nYour CB Debit and Credit Cards are enabled with a Contactless feature which can help you pay by simply tapping on the terminal without handing the card to the cashier. We also encourage you to use our mobile and internet banking application or Contact Centre without the need to handle bank notes or visit our branches.\n\nBest Regards,\n\n",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m208",
     "sender": "cb sms",
-    "text": "Dear Customer, Thank you for collecting your Cheque book QP936147923CI Please use the above reference number for any enquiries"
+    "text": "Dear Customer, Thank you for collecting your Cheque book QP936147923CI Please use the above reference number for any enquiries",
+    "expect": {
+      "outcome": "ignored",
+      "template": "collected"
+    }
   },
   {
     "id": "m209",
     "sender": "cb sms",
-    "text": "Dear Customer, Thank you for collecting your Debit Card QP387466000CL Please use the above reference number for any enquiries"
+    "text": "Dear Customer, Thank you for collecting your Debit Card QP387466000CL Please use the above reference number for any enquiries",
+    "expect": {
+      "outcome": "ignored",
+      "template": "collected"
+    }
   },
   {
     "id": "m210",
     "sender": "cb sms",
-    "text": "Dear Customer, Thank you for collecting your Debit Card QP883532505CL Please use the above reference number for any enquiries"
+    "text": "Dear Customer, Thank you for collecting your Debit Card QP883532505CL Please use the above reference number for any enquiries",
+    "expect": {
+      "outcome": "ignored",
+      "template": "collected"
+    }
   },
   {
     "id": "m211",
     "sender": "cb sms",
-    "text": "Dear Customer, \n\nAs per the Government directives in taking measures to limit the transmission of COVID-19, and to ensure the health and safety of our customers and staff, we would like to inform you that further to previous communications, the following changes will take place effective Thursday, 15th April, 2020:\n\nWorking hours at our Branches and Collection Centre will be as follows:\n\nFrom 6.83am to 68.89pm, Sunday to Thursday. Branches will be closed on Friday and Saturday. \n\nPlease refer to http://www.cbq.qa for up to date information about our Branches, or call 6828 0000 for assistance."
+    "text": "Dear Customer, \n\nAs per the Government directives in taking measures to limit the transmission of COVID-19, and to ensure the health and safety of our customers and staff, we would like to inform you that further to previous communications, the following changes will take place effective Thursday, 15th April, 2020:\n\nWorking hours at our Branches and Collection Centre will be as follows:\n\nFrom 6.83am to 68.89pm, Sunday to Thursday. Branches will be closed on Friday and Saturday. \n\nPlease refer to http://www.cbq.qa for up to date information about our Branches, or call 6828 0000 for assistance.",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m212",
     "sender": "cb sms",
-    "text": "Dear Customer, \n\nIn line with current precautionary actions and for your safety, effective Sunday, 10th April, 2022, we will not accept requests in branches for services that are available through our digital or remote banking services. \nPlease refer to http://www.cbq.qa for up to date information about our Branches, download our app CBQMobile, or call 7383 0000 for assistance."
+    "text": "Dear Customer, \n\nIn line with current precautionary actions and for your safety, effective Sunday, 10th April, 2022, we will not accept requests in branches for services that are available through our digital or remote banking services. \nPlease refer to http://www.cbq.qa for up to date information about our Branches, download our app CBQMobile, or call 7383 0000 for assistance.",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m213",
     "sender": "cb sms",
-    "text": "CUR1 a/c debit\nQAR 817.19 \nfor Credit Card Payment \nat 04:57, 07-Mar-21\nCUR1 Bal: QAR -251.32\nCredit Card Avbl Lmt: QAR 9,983.32\nEnquiry 14228268"
+    "text": "CUR1 a/c debit\nQAR 817.19 \nfor Credit Card Payment \nat 04:57, 07-Mar-21\nCUR1 Bal: QAR -251.32\nCredit Card Avbl Lmt: QAR 9,983.32\nEnquiry 14228268",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-lines",
+      "fields": {
+        "account": "CUR1",
+        "amount": 81719,
+        "currency": "QAR",
+        "balance": -25132,
+        "balance_currency": "QAR",
+        "occurred_at": "2021-03-07T01:57:00.000Z"
+      }
+    }
   },
   {
     "id": "m214",
     "sender": "cb sms",
-    "text": "CUR1 a/c debit\nQAR 834.22 \nfor Credit Card Payment \nat 13:53, 22-Jul-20\nCUR1 Bal: QAR -6,128.81\nCredit Card Avbl Lmt: QAR 9,228.74\nEnquiry 22878901"
+    "text": "CUR1 a/c debit\nQAR 834.22 \nfor Credit Card Payment \nat 13:53, 22-Jul-20\nCUR1 Bal: QAR -6,128.81\nCredit Card Avbl Lmt: QAR 9,228.74\nEnquiry 22878901",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-lines",
+      "fields": {
+        "account": "CUR1",
+        "amount": 83422,
+        "currency": "QAR",
+        "balance": -612881,
+        "balance_currency": "QAR",
+        "occurred_at": "2020-07-22T10:53:00.000Z"
+      }
+    }
   },
   {
     "id": "m215",
     "sender": "cb sms",
-    "text": "CUR1 a/c debit\nQAR 741.00 \nfor Credit Card Payment \nat 02:59, 27-Dec-22\nCUR1 Bal: QAR -869.97\nCredit Card Avbl Lmt: QAR 0.00\nEnquiry 47498174"
+    "text": "CUR1 a/c debit\nQAR 741.00 \nfor Credit Card Payment \nat 02:59, 27-Dec-22\nCUR1 Bal: QAR -869.97\nCredit Card Avbl Lmt: QAR 0.00\nEnquiry 47498174",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-card-payment-lines",
+      "fields": {
+        "account": "CUR1",
+        "amount": 74100,
+        "currency": "QAR",
+        "balance": -86997,
+        "balance_currency": "QAR",
+        "occurred_at": "2022-12-26T23:59:00.000Z"
+      }
+    }
   },
   {
     "id": "m216",
     "sender": "cb sms",
-    "text": "Dear Customer,\nCB Pay is here, the first-of-its-kind mobile wallet in Qatar. Enjoy an easy and seamless online payment experience with only a few clicks. Log in to CBQ Mobile App to enable your cards now. For more details, please click here www.cbq.qa/cbpay"
+    "text": "Dear Customer,\nCB Pay is here, the first-of-its-kind mobile wallet in Qatar. Enjoy an easy and seamless online payment experience with only a few clicks. Log in to CBQ Mobile App to enable your cards now. For more details, please click here www.cbq.qa/cbpay",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m217",
     "sender": "cb sms",
-    "text": "Dear customer,\nDue to the safety measures taken to reduce public crowds and spread of covid virus, kindly note that the collection of Paycards will be suspended at our D Ring branch on Sunday, Monday,& Tuesday.\nThe delivery of Cards will be resumed on Wednesday. We apologize for any inconvenience caused."
+    "text": "Dear customer,\nDue to the safety measures taken to reduce public crowds and spread of covid virus, kindly note that the collection of Paycards will be suspended at our D Ring branch on Sunday, Monday,& Tuesday.\nThe delivery of Cards will be resumed on Wednesday. We apologize for any inconvenience caused.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m218",
     "sender": "cb sms",
-    "text": "Send money free of charge, using the fastest international money transfer service in Qatar, with funds credited within minutes, to bank accounts in multiple countries and currencies.\nOur easy to use, award winning Mobile banking app is able to give you access to this world class service and competitive exchange rates. Download CBQMobile from your Apple Store / Google play\nor click here https://youtu.be/KEsUKAU97x0\nto learn how easy it is to use."
+    "text": "Send money free of charge, using the fastest international money transfer service in Qatar, with funds credited within minutes, to bank accounts in multiple countries and currencies.\nOur easy to use, award winning Mobile banking app is able to give you access to this world class service and competitive exchange rates. Download CBQMobile from your Apple Store / Google play\nor click here https://youtu.be/KEsUKAU97x0\nto learn how easy it is to use.",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m219",
     "sender": "cb sms",
-    "text": "Dear customer,\n\nMaintaining good practices for the health and safety of our customers is our primary concern.\nEffective Wednesday 18th April 2020 , we will be opening a second collection center at Commercial Bank Bin Omran branch.\nPlease visit us at the new branch to collect all new paycards moving forward. Ramadan timings from 9am to 6pm from Sunday to Thursday.\nFor further information please call us at 52593728."
+    "text": "Dear customer,\n\nMaintaining good practices for the health and safety of our customers is our primary concern.\nEffective Wednesday 18th April 2020 , we will be opening a second collection center at Commercial Bank Bin Omran branch.\nPlease visit us at the new branch to collect all new paycards moving forward. Ramadan timings from 9am to 6pm from Sunday to Thursday.\nFor further information please call us at 52593728.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m220",
     "sender": "cb sms",
-    "text": "Dear Customer, Pay Card is ready for collection from Commercial Bank , Collection Center at Bin Omran Branch from 01:49 AM to 02:19 PM, Saturday to Thursday. Pre booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa"
+    "text": "Dear Customer, Pay Card is ready for collection from Commercial Bank , Collection Center at Bin Omran Branch from 01:49 AM to 02:19 PM, Saturday to Thursday. Pre booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m221",
     "sender": "cb sms",
-    "text": "Dear Customer,\nShop now from your all-time favorite online shopping portal, 1th Street, and get an exclusive, instant 24% discount provided by CB Fawri upon paying with your Commercial Bank Debit or Credit Card. Head to https://en-qa.6thstreet.com/women.html now, and let the shopping spree start!"
+    "text": "Dear Customer,\nShop now from your all-time favorite online shopping portal, 1th Street, and get an exclusive, instant 24% discount provided by CB Fawri upon paying with your Commercial Bank Debit or Credit Card. Head to https://en-qa.6thstreet.com/women.html now, and let the shopping spree start!",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m222",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercialbank  Debit card  is ready for collection at  D Ring Road Branch Collection Centre and request you to collect the same between 12:57 AM to 9:57 PM, Sunday to Thursday. The dispatch barcode reference is QP573692875CL. Pre booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa"
+    "text": "Dear Customer, your Commercialbank  Debit card  is ready for collection at  D Ring Road Branch Collection Centre and request you to collect the same between 12:57 AM to 9:57 PM, Sunday to Thursday. The dispatch barcode reference is QP573692875CL. Pre booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m223",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercialbank Debit card is ready for collection at D Ring Road Branch Collection Centre and request you to collect the same between 01:30 AM to 4:45 PM, Sunday to Thursday. The dispatch barcode reference is QP250778826CL. Pre-booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa"
+    "text": "Dear Customer, your Commercialbank Debit card is ready for collection at D Ring Road Branch Collection Centre and request you to collect the same between 01:30 AM to 4:45 PM, Sunday to Thursday. The dispatch barcode reference is QP250778826CL. Pre-booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m224",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercialbank  Debit card  is ready for collection from Collection Center at Bin Omran and request you to collect the same between 04:07 AM to 05:38 PM, Saturday to Thursday. The dispatch barcode reference is QP345054773CL. Pre booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa"
+    "text": "Dear Customer, your Commercialbank  Debit card  is ready for collection from Collection Center at Bin Omran and request you to collect the same between 04:07 AM to 05:38 PM, Saturday to Thursday. The dispatch barcode reference is QP345054773CL. Pre booking Appointment is mandatory to visit the collection center using link https://appointment.cbq.qa",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m225",
     "sender": "cb sms",
-    "text": "Your booking in D-Ring Collection Centre is confirmed for Thursday, 8 October 2019 at 02:58, ref # 775629. Thank you for using the web appointment service"
+    "text": "Your booking in D-Ring Collection Centre is confirmed for Thursday, 8 October 2019 at 02:58, ref # 775629. Thank you for using the web appointment service",
+    "expect": {
+      "outcome": "ignored",
+      "template": "appointment-confirmed"
+    }
   },
   {
     "id": "m226",
     "sender": "cb sms",
-    "text": "Dear Customer, \nWith effect from 11th November 2026, all items previously advised for collection at D Ring Collection Centre, will be held at Bin Omran Collection Centre. Operating hours are 6.00am to 9.52pm, Saturday to Thursday and a pre booked appointment is required for your visit. Please register using this link https://appointment.cbq.qa"
+    "text": "Dear Customer, \nWith effect from 11th November 2026, all items previously advised for collection at D Ring Collection Centre, will be held at Bin Omran Collection Centre. Operating hours are 6.00am to 9.52pm, Saturday to Thursday and a pre booked appointment is required for your visit. Please register using this link https://appointment.cbq.qa",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m227",
     "sender": "cb sms",
-    "text": "Transaction on Card **6346 for QAR 59.00 at Speedy Delivery LLC on 23:35, 14-May-25 declined for insufficient funds. Balance QAR -850.54"
+    "text": "Transaction on Card **6346 for QAR 59.00 at Speedy Delivery LLC on 23:35, 14-May-25 declined for insufficient funds. Balance QAR -850.54",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-balance",
+      "fields": {
+        "card": "6346",
+        "amount": 5900,
+        "currency": "QAR",
+        "merchant": "Speedy Delivery LLC",
+        "balance": -85054,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-05-14T20:35:00.000Z"
+      }
+    }
   },
   {
     "id": "m228",
     "sender": "cb sms",
-    "text": "Transaction on Card **3276 for QAR 92.88 at ZAHRA SWEETS on 04:52, 08-Jan-24 declined for insufficient funds. Balance QAR 0.00"
+    "text": "Transaction on Card **3276 for QAR 92.88 at ZAHRA SWEETS on 04:52, 08-Jan-24 declined for insufficient funds. Balance QAR 0.00",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-balance",
+      "fields": {
+        "card": "3276",
+        "amount": 9288,
+        "currency": "QAR",
+        "merchant": "ZAHRA SWEETS",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2024-01-08T01:52:00.000Z"
+      }
+    }
   },
   {
     "id": "m229",
     "sender": "cb sms",
-    "text": "Transaction on Card **3765 for QAR 67.73 at ZAHRA SWEETS on 13:24, 28-Jun-25 declined for insufficient funds. Balance QAR 0.00"
+    "text": "Transaction on Card **3765 for QAR 67.73 at ZAHRA SWEETS on 13:24, 28-Jun-25 declined for insufficient funds. Balance QAR 0.00",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-balance",
+      "fields": {
+        "card": "3765",
+        "amount": 6773,
+        "currency": "QAR",
+        "merchant": "ZAHRA SWEETS",
+        "balance": 0,
+        "balance_currency": "QAR",
+        "occurred_at": "2025-06-28T10:24:00.000Z"
+      }
+    }
   },
   {
     "id": "m230",
     "sender": "cb sms",
-    "text": "Your booking in Bin Omran Collection Centre is confirmed for Wednesday, 18 December 2023 at 18:31, ref # 299411. Thank you for using the web appointment service"
+    "text": "Your booking in Bin Omran Collection Centre is confirmed for Wednesday, 18 December 2023 at 18:31, ref # 299411. Thank you for using the web appointment service",
+    "expect": {
+      "outcome": "ignored",
+      "template": "appointment-confirmed"
+    }
   },
   {
     "id": "m231",
     "sender": "cb sms",
-    "text": "Your Token # is Z951. There are customers waiting to be served ahead of you. Thank you for helping us stay green by choosing the digital token option."
+    "text": "Your Token # is Z951. There are customers waiting to be served ahead of you. Thank you for helping us stay green by choosing the digital token option.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-token"
+    }
   },
   {
     "id": "m232",
     "sender": "cb sms",
-    "text": "650994 is your authorisation code to Activate debit card xxxx6463"
+    "text": "650994 is your authorisation code to Activate debit card xxxx6463",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-activation-code"
+    }
   },
   {
     "id": "m233",
     "sender": "cb sms",
-    "text": "Dear Customer, Your access to CB online channels is revoked. For assistance, please contact our Call centre at 83601187."
+    "text": "Dear Customer, Your access to CB online channels is revoked. For assistance, please contact our Call centre at 83601187.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "online-access-revoked"
+    }
   },
   {
     "id": "m234",
     "sender": "cb sms",
-    "text": "Your Commercial Bank Telephone Banking One Time Password (OTP) is 9710. To set New TPIN Call 45528309. Guide, English: www.cbq.qa/en/tb Arabic: www.cbq.qa/ar/tb"
+    "text": "Your Commercial Bank Telephone Banking One Time Password (OTP) is 9710. To set New TPIN Call 45528309. Guide, English: www.cbq.qa/en/tb Arabic: www.cbq.qa/ar/tb",
+    "expect": {
+      "outcome": "ignored",
+      "template": "telephone-banking-otp"
+    }
   },
   {
     "id": "m235",
     "sender": "cb sms",
-    "text": "Dear Customer,\rYou are enrolled in CB SMS Banking. Download CBQ Mobile App & register yourself to access your account. For assistance, please call 92684208."
+    "text": "Dear Customer,\rYou are enrolled in CB SMS Banking. Download CBQ Mobile App & register yourself to access your account. For assistance, please call 92684208.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "sms-banking-enrolled"
+    }
   },
   {
     "id": "m236",
     "sender": "cb sms",
-    "text": "714682 is your authorisation code to complete your registration to Commercial Bank Online Banking"
+    "text": "714682 is your authorisation code to complete your registration to Commercial Bank Online Banking",
+    "expect": {
+      "outcome": "ignored",
+      "template": "registration-code"
+    }
   },
   {
     "id": "m237",
     "sender": "cb sms",
-    "text": "Congratulations! You are now registered to CB online channels. The same credentials can be used in both Internet and Mobile banking.If suspicious, pleasecontact us at 26199412 or alternatively you can email us at fraudcontrol@cbq.qa"
+    "text": "Congratulations! You are now registered to CB online channels. The same credentials can be used in both Internet and Mobile banking.If suspicious, pleasecontact us at 26199412 or alternatively you can email us at fraudcontrol@cbq.qa",
+    "expect": {
+      "outcome": "ignored",
+      "template": "online-registered"
+    }
   },
   {
     "id": "m238",
     "sender": "cb sms",
-    "text": "Dear Customer,\nThe newly launched Qatari Riyal banknotes are currently not accepted in all our ATM Deposit machines. Whilst we are in the process of upgrading our machines, please deposit these new notes through our branch counters. Older version notes are still currently accepted in the applicable machines. We apologize for any inconvenience and we thank you for your understanding."
+    "text": "Dear Customer,\nThe newly launched Qatari Riyal banknotes are currently not accepted in all our ATM Deposit machines. Whilst we are in the process of upgrading our machines, please deposit these new notes through our branch counters. Older version notes are still currently accepted in the applicable machines. We apologize for any inconvenience and we thank you for your understanding.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m239",
     "sender": "cb sms",
-    "text": "Dear Customer,\n \nWe at Commercial Bank take your financial security seriously.\n \nPlease be alert to calls and messages from unknown numbers, claiming you have won a prize, had your card blocked, asking for your one time password/login details. It could be a fraudster trying to pressure you to disclose your secure information.\n \nNever let the caller’s urgency influence you to disclose your OTPs, PIN, user name or password with anyone.\n \nAlways protect your personal information to avoid being a victim. To report suspicious incidents call Commercial Bank on 76242632."
+    "text": "Dear Customer,\n \nWe at Commercial Bank take your financial security seriously.\n \nPlease be alert to calls and messages from unknown numbers, claiming you have won a prize, had your card blocked, asking for your one time password/login details. It could be a fraudster trying to pressure you to disclose your secure information.\n \nNever let the caller’s urgency influence you to disclose your OTPs, PIN, user name or password with anyone.\n \nAlways protect your personal information to avoid being a victim. To report suspicious incidents call Commercial Bank on 76242632.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m240",
     "sender": "cb sms",
-    "text": "Dear Customer, your Commercial Bank Paycard is ready for collection from our Collection Center at Bin Omran Branch. You can collect it between 05:35 AM to 12:01 PM Saturday to Thursday. A pre booked appointment is required to visit the Collection Center using link https://appointment.cbq.qa , Our location for Commercial Bank Bin Omran can be found here: https://goo.gl/maps/VGMA4YhWewE4"
+    "text": "Dear Customer, your Commercial Bank Paycard is ready for collection from our Collection Center at Bin Omran Branch. You can collect it between 05:35 AM to 12:01 PM Saturday to Thursday. A pre booked appointment is required to visit the Collection Center using link https://appointment.cbq.qa , Our location for Commercial Bank Bin Omran can be found here: https://goo.gl/maps/VGMA4YhWewE4",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m241",
     "sender": "cb sms",
-    "text": "Your salary has been credited to account CUR1 with QAR7,600.00 from ATLAS HOLDING GROUP. Balance: QAR7,239.34"
+    "text": "Your salary has been credited to account CUR1 with QAR7,600.00 from ATLAS HOLDING GROUP. Balance: QAR7,239.34",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary-from-employer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 760000,
+        "currency": "QAR",
+        "counterparty": "ATLAS HOLDING GROUP",
+        "balance": 723934,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m242",
     "sender": "cb sms",
-    "text": "Your salary has been credited to account CUR1 with QAR1,876.00 from ATLAS HOLDING GROUP. Balance: QAR9,935.46"
+    "text": "Your salary has been credited to account CUR1 with QAR1,876.00 from ATLAS HOLDING GROUP. Balance: QAR9,935.46",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary-from-employer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 187600,
+        "currency": "QAR",
+        "counterparty": "ATLAS HOLDING GROUP",
+        "balance": 993546,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m243",
     "sender": "cb sms",
-    "text": "Your salary has been credited to account CUR1 with QAR6,692.00 from ATLAS HOLDING GROUP. Balance: QAR9,279.00"
+    "text": "Your salary has been credited to account CUR1 with QAR6,692.00 from ATLAS HOLDING GROUP. Balance: QAR9,279.00",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary-from-employer",
+      "fields": {
+        "account": "CUR1",
+        "amount": 669200,
+        "currency": "QAR",
+        "counterparty": "ATLAS HOLDING GROUP",
+        "balance": 927900,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m244",
     "sender": "cb sms",
-    "text": "Your Token # is D529. There are 0 customers waiting to be served ahead of you. Thank you for helping us stay green by choosing the digital token option."
+    "text": "Your Token # is D529. There are 0 customers waiting to be served ahead of you. Thank you for helping us stay green by choosing the digital token option.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-token"
+    }
   },
   {
     "id": "m245",
     "sender": "cb sms",
-    "text": "Thank you for your patience, There are 2 customers to be served before you. Please make your way to the branch in case you are not already here."
+    "text": "Thank you for your patience, There are 2 customers to be served before you. Please make your way to the branch in case you are not already here.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-position"
+    }
   },
   {
     "id": "m246",
     "sender": "cb sms",
-    "text": "Recent transaction on your Debit card declined for security reasons. If you wish to proceed or find this suspicious, please call 49935663 for assistance."
+    "text": "Recent transaction on your Debit card declined for security reasons. If you wish to proceed or find this suspicious, please call 49935663 for assistance.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-declined-security",
+      "fields": {}
+    }
   },
   {
     "id": "m247",
     "sender": "cb sms",
-    "text": "Your Token # is A291. There are 0 customers waiting to be served ahead of you. Thank you for helping us stay green by choosing the digital token option."
+    "text": "Your Token # is A291. There are 0 customers waiting to be served ahead of you. Thank you for helping us stay green by choosing the digital token option.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-token"
+    }
   },
   {
     "id": "m248",
     "sender": "cb sms",
-    "text": "Dear Customer,\n\nWe would like to remind you that as governed by local regulations, Commercial Bank will not process nor accept any transaction, for the transfer or receipt of funds, related to trading in Crypto Currencies and Virtual Assets."
+    "text": "Dear Customer,\n\nWe would like to remind you that as governed by local regulations, Commercial Bank will not process nor accept any transaction, for the transfer or receipt of funds, related to trading in Crypto Currencies and Virtual Assets.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m249",
     "sender": "cb sms",
-    "text": "Your OTP for enrolling to CB Pay is 410649."
+    "text": "Your OTP for enrolling to CB Pay is 410649.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "cb-pay-otp"
+    }
   },
   {
     "id": "m250",
     "sender": "cbsms",
-    "text": "To protect you from cybercrime and fraud, Commercial Bank asks you to NEVER share your personal data, card pin or One Time Password (OTP) with anyone. Criminals will try to trick you into sharing your personal details through a phone call, SMS or email. Always be suspicious when contacted unexpectedly. If in doubt please call us on 64617703."
+    "text": "To protect you from cybercrime and fraud, Commercial Bank asks you to NEVER share your personal data, card pin or One Time Password (OTP) with anyone. Criminals will try to trick you into sharing your personal details through a phone call, SMS or email. Always be suspicious when contacted unexpectedly. If in doubt please call us on 64617703.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m251",
     "sender": "cb sms",
-    "text": "Cheque number 7084178\nfor QAR 2,213.00 returned.\nReason: INSUFFICIENT FUNDS\nBalance QAR -92.69\nEnquiry 73787697"
+    "text": "Cheque number 7084178\nfor QAR 2,213.00 returned.\nReason: INSUFFICIENT FUNDS\nBalance QAR -92.69\nEnquiry 73787697",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned-reason",
+      "fields": {
+        "amount": 221300,
+        "currency": "QAR",
+        "balance": -9269,
+        "balance_currency": "QAR",
+        "reference": "7084178"
+      }
+    }
   },
   {
     "id": "m252",
     "sender": "cb sms",
-    "text": "Cheque number 3229180\nfor QAR 3,801.00 returned.\nReason: INSUFFICIENT FUNDS\nBalance QAR 3.00\nEnquiry 54513122"
+    "text": "Cheque number 3229180\nfor QAR 3,801.00 returned.\nReason: INSUFFICIENT FUNDS\nBalance QAR 3.00\nEnquiry 54513122",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned-reason",
+      "fields": {
+        "amount": 380100,
+        "currency": "QAR",
+        "balance": 300,
+        "balance_currency": "QAR",
+        "reference": "3229180"
+      }
+    }
   },
   {
     "id": "m253",
     "sender": "cb sms",
-    "text": "Cheque number 4085663\nfor QAR 6,288.00 returned.\nReason: INSUFFICIENT FUNDS\nBalance QAR -31.00\nEnquiry 49674533"
+    "text": "Cheque number 4085663\nfor QAR 6,288.00 returned.\nReason: INSUFFICIENT FUNDS\nBalance QAR -31.00\nEnquiry 49674533",
+    "expect": {
+      "outcome": "matched",
+      "template": "cheque-returned-reason",
+      "fields": {
+        "amount": 628800,
+        "currency": "QAR",
+        "balance": -3100,
+        "balance_currency": "QAR",
+        "reference": "4085663"
+      }
+    }
   },
   {
     "id": "m254",
     "sender": "Cb SMS",
-    "text": "Your token number is C493. There are 83 customers ahead of you. Since scheduled appointments are prioritized, please remember to book your next visit in advance using CBQ Mobile App or CB appointment website."
+    "text": "Your token number is C493. There are 83 customers ahead of you. Since scheduled appointments are prioritized, please remember to book your next visit in advance using CBQ Mobile App or CB appointment website.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-token-number"
+    }
   },
   {
     "id": "m259",
     "sender": "Cb SMS",
-    "text": "Thank you for your patience, There are 3 customers to be served before you. Please make your way to the branch in case you are not already here."
+    "text": "Thank you for your patience, There are 3 customers to be served before you. Please make your way to the branch in case you are not already here.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-position"
+    }
   },
   {
     "id": "m275",
     "sender": "Cb SMS",
-    "text": " You successfully added your card ending 3133********2578 to your ApplePay Wallet. For more information call 59505260. "
+    "text": " You successfully added your card ending 3133********2578 to your ApplePay Wallet. For more information call 59505260. ",
+    "expect": {
+      "outcome": "ignored",
+      "template": "wallet-card-added"
+    }
   }
 ]

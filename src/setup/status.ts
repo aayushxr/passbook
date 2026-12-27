@@ -1,13 +1,12 @@
 // The text of `passbook status`: the facts of the `get_status` tool, one to a line.
 
 import type { Database } from "bun:sqlite";
-import { getMeta } from "../ledger/index.ts";
+import { recordedPacks } from "../ledger/index.ts";
 import { ledgerStatus } from "../ledger/queries.ts";
-import { type PackSummary, presentStatus } from "../mcp/present.ts";
+import { presentStatus } from "../mcp/present.ts";
 
 export function statusText(db: Database, timezone: string): string {
-  const packs = JSON.parse(getMeta(db, "packs") ?? "[]") as PackSummary[];
-  const status = presentStatus(ledgerStatus(db), packs, timezone);
+  const status = presentStatus(ledgerStatus(db), recordedPacks(db), timezone);
   const { messages } = status;
   const rows: [string, string | number][] = [
     ["Last message", status.last_message_at ?? "none"],
@@ -22,6 +21,10 @@ export function statusText(db: Database, timezone: string): string {
       "Packs",
       status.packs.map((pack) => `${pack.id} (${pack.templates} templates)`).join(", ") || "none",
     ],
+    ...status.skipped_packs.map(({ error }): [string, string] => [
+      "Skipped pack",
+      error.replace(/^pack /, ""),
+    ]),
     ["Timezone", status.timezone],
   ];
   const width = Math.max(...rows.map(([name]) => name.length)) + 2;

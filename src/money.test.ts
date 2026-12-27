@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { minorUnitDigits, toMinorUnits } from "./money.ts";
+import { minorUnitDigits, rescale, toMinorUnits } from "./money.ts";
 
 test("reads the forms a bank prints", () => {
   expect(toMinorUnits("1,234.50", "QAR")).toBe(123450);
@@ -17,6 +17,8 @@ test("keeps the sign of an overdrawn balance", () => {
 
 test("uses the decimal places of the currency", () => {
   expect(minorUnitDigits("QAR")).toBe(2);
+  expect(minorUnitDigits("KWD")).toBe(3);
+  expect(minorUnitDigits("JPY")).toBe(0);
   expect(toMinorUnits("12.345", "KWD")).toBe(12345);
   expect(toMinorUnits("12.5", "KWD")).toBe(12500);
   expect(toMinorUnits("1,200", "JPY")).toBe(1200);
@@ -42,4 +44,12 @@ test("never rounds through floating point", () => {
   expect(toMinorUnits("0.29", "QAR")).toBe(29);
   expect(toMinorUnits("1.15", "QAR")).toBe(115);
   expect(toMinorUnits("8,111.10", "QAR")).toBe(811110);
+});
+
+test("minor units move between currencies with different decimal places", () => {
+  expect(rescale(3300, "QAR", "USD")).toBe(3300);
+  expect(rescale(3300, "QAR", "KWD")).toBe(33000);
+  expect(rescale(-3300, "QAR", "JPY")).toBe(-33);
+  expect(rescale(3350, "QAR", "JPY")).toBeNull();
+  expect(rescale(Number.MAX_SAFE_INTEGER, "QAR", "KWD")).toBeNull();
 });

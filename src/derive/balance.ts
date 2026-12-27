@@ -1,49 +1,33 @@
-// Balance arithmetic shared by account resolution and the chain walk. Integers only.
+// What an event does to a balance, in the currency of an account. Integers only.
 
+import { rescale } from "../money.ts";
 import type { Row } from "./rows.ts";
 
-export interface Balance {
-  minor: number;
-  currency: string;
-}
-
-/** The chain allows one minor unit of rounding (SPEC 10.2). */
-const TOLERANCE_MINOR = 1;
-
-/** The balance an event leaves, or null when it is declined or prints none. */
-export function balanceOf(row: Row): Balance | null {
-  if (row.event.status === "declined" || row.event.balanceMinor === undefined) return null;
-  return { minor: row.event.balanceMinor, currency: row.balanceCurrency };
-}
-
 /**
- * What `row` should leave after `previous`: less a debit, plus a credit. Available
- * credit on a credit card moves the same way. Null when the amount cannot be applied,
- * because there is none or it is in another currency than the balance.
+ * The event's amount in minor units of `currency`. Null when it has none or it is in
+ * another currency. An amount printed without a currency is in the account's.
  */
-export function expectedAfter(previous: Balance, row: Row): number | null {
-  const { amountMinor, currency, direction } = row.event;
+export function amountIn(row: Row, currency: string): number | null {
+  const { amountMinor, currency: own, currencyAssumed } = row.event;
   if (amountMinor === null) return null;
-  if (currency !== previous.currency || row.balanceCurrency !== previous.currency) return null;
-  return direction === "debit" ? previous.minor - amountMinor : previous.minor + amountMinor;
+  if (currencyAssumed) return rescale(amountMinor, own, currency);
+  return own === currency ? amountMinor : null;
 }
 
-/** True when the event's amount turns `previous` into the event's balance. */
-export function continues(previous: Balance, row: Row): boolean {
-  const after = balanceOf(row);
-  const expected = expectedAfter(previous, row);
-  if (after === null || expected === null) return false;
-  return Math.abs(after.minor - expected) <= TOLERANCE_MINOR;
+/** The amount as a change to the balance: a debit lowers it and a credit raises it. */
+export function changeIn(row: Row, currency: string): number | null {
+  const amount = amountIn(row, currency);
+  if (amount === null) return null;
+  return row.event.direction === "debit" ? -amount : amount;
 }
 
 /**
- * How far `after` is from where `row` should have left `previous`. Zero when the chain
- * holds, and also when the amount cannot be applied: such an event restarts the chain
- * at its own balance, since its effect in the account's currency is unknown.
+ * The balance the event printed, in minor units of `currency`. Null when it printed none
+ * or one in another currency. A balance printed without a currency is in the account's.
  */
-export function chainBreak(previous: Balance, row: Row, after: Balance): number {
-  const expected = expectedAfter(previous, row);
-  if (expected === null) return 0;
-  const difference = after.minor - expected;
-  return Math.abs(difference) <= TOLERANCE_MINOR ? 0 : difference;
+export function balanceIn(row: Row, currency: string): number | null {
+  const { balanceMinor, balanceCurrency } = row.event;
+  if (balanceMinor === undefined) return null;
+  if (balanceCurrency !== undefined) return balanceCurrency === currency ? balanceMinor : null;
+  return row.packCurrency === null ? null : rescale(balanceMinor, row.packCurrency, currency);
 }

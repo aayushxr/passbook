@@ -1,7 +1,9 @@
 // Reads a pack file into a `Pack`, checking everything a pack author can get wrong (SPEC 6.1).
 
 import { senderKey, sha256 } from "../text.ts";
+import { isTimezone } from "../time.ts";
 import type {
+  CardKind,
   Direction,
   EventStatus,
   LabelKind,
@@ -11,8 +13,8 @@ import type {
   TemplateFields,
   TemplateKind,
 } from "../types.ts";
-import { assertTimezone } from "./dates.ts";
 import { PackError } from "./errors.ts";
+import { isMapping, type Mapping } from "./mapping.ts";
 import { compilePack } from "./template.ts";
 
 const PACK_KEYS = [
@@ -26,9 +28,20 @@ const PACK_KEYS = [
   "templates",
 ];
 const LABEL_KEYS = ["prefix", "kind"];
-const TEMPLATE_KEYS = ["id", "kind", "status", "direction", "text", "regex", "types", "set"];
+const TEMPLATE_KEYS = [
+  "id",
+  "kind",
+  "status",
+  "direction",
+  "card_kind",
+  "text",
+  "regex",
+  "types",
+  "set",
+];
 
 const LABEL_KINDS: LabelKind[] = ["deposit", "debit_card", "credit_card"];
+const CARD_KINDS: CardKind[] = ["debit_card", "credit_card"];
 const TEMPLATE_KINDS: TemplateKind[] = [
   "purchase",
   "cash_withdrawal",
@@ -46,12 +59,6 @@ const STATUSES: EventStatus[] = ["posted", "pending", "declined"];
 const DIRECTIONS: Direction[] = ["debit", "credit"];
 
 type Fail = (problem: string) => never;
-type Mapping = Record<string, unknown>;
-
-function isMapping(value: unknown): value is Mapping {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function rejectUnknownKeys(mapping: Mapping, known: string[], fail: Fail): void {
   for (const key of Object.keys(mapping)) {
     if (!known.includes(key)) fail(`unknown key ${key}; the keys are ${known.join(", ")}`);
@@ -119,6 +126,9 @@ function parseTemplate(entry: unknown, fail: Fail): PackTemplate {
   if (entry.direction !== undefined) {
     template.direction = oneOf(entry.direction, "direction", DIRECTIONS, fail);
   }
+  if (entry.card_kind !== undefined) {
+    template.cardKind = oneOf(entry.card_kind, "card_kind", CARD_KINDS, fail);
+  }
   for (const key of ["text", "regex"] as const) {
     const value = entry[key];
     if (value === undefined) continue;
@@ -145,7 +155,7 @@ function parseTemplate(entry: unknown, fail: Fail): PackTemplate {
 }
 
 /**
- * Reads a pack file. `sourceName` is how errors name the pack, usually its path.
+ * Reads a pack file. `sourceName` is how errors name the pack, its path or its directory.
  * Throws `PackError` with a message that names the pack, the template and the problem.
  */
 export function parsePack(yamlText: string, sourceName: string): Pack {
@@ -173,9 +183,7 @@ export function parsePack(yamlText: string, sourceName: string): Pack {
   const country = requireString(document, "country", /^[A-Z]{2}$/, "two capital letters", fail);
   const currency = requireString(document, "currency", /^[A-Z]{3}$/, "three capital letters", fail);
   const timezone = requireString(document, "timezone", /\S/, "an IANA zone", fail);
-  try {
-    assertTimezone(timezone);
-  } catch {
+  if (!isTimezone(timezone)) {
     return fail(`timezone ${timezone} is not an IANA zone such as Asia/Qatar`);
   }
   const senders = parseSenders(document.senders, fail);

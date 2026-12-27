@@ -14,6 +14,9 @@ export async function run(args: string[]): Promise<number> {
     process.stderr.write(`passbook: ${result.finishedAt} ${result.error}: ${result.problem}\n`);
     return 1;
   }
+  for (const { error } of result.skippedPacks) {
+    process.stderr.write(`passbook: ${result.finishedAt} skipped ${error}\n`);
+  }
   process.stdout.write(`${result.finishedAt} ${describe(result)}\n`);
   return 0;
 }

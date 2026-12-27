@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ledgerContents, type TestHome, testHome } from "../../test/helpers/home.ts";
 import { addMessages, createMessagesDb } from "../../test/helpers/messages-db.ts";
 import * as deriveModule from "../derive/index.ts";
-import { getMeta, listMessages, openLedger } from "../ledger/index.ts";
+import { getMeta, listMessages, openLedger, recordedPacks } from "../ledger/index.ts";
 import { ledgerStatus } from "../ledger/queries.ts";
 import { collect } from "./index.ts";
 import { takeLock } from "./lock.ts";
@@ -71,6 +71,7 @@ describe("a run", () => {
       problem: null,
       skipped: false,
       reparsed: 0,
+      skippedPacks: [],
       startedAt: "2025-02-01T00:00:00.000Z",
       finishedAt: "2025-02-01T00:00:01.000Z",
       seen: 5,
@@ -214,6 +215,130 @@ describe("a pack change", () => {
   });
 });
 
+describe("a matched message that no longer matches", () => {
+  const gone = pack([OTP]);
+  beforeEach(async () => {
+    createMessagesDb(home.paths.messagesDb, [sms(PAID_TEXT)]);
+    await run();
+  });
+
+  test("keeps its text and event when Messages no longer has it", async () => {
+    const before = messages();
+    createMessagesDb(home.paths.messagesDb, []);
+    home.writePack("sbx", gone);
+    expect(await run()).toMatchObject({ ok: true, reparsed: 0 });
+    expect(messages()).toEqual(before);
+    expect(transactionCount()).toBe(1);
+  });
+
+  test("keeps them when Messages has the row and no text", async () => {
+    const before = messages();
+    createMessagesDb(home.paths.messagesDb, [sms(null)]);
+    home.writePack("sbx", gone);
+    await run();
+    expect(messages()).toEqual(before);
+  });
+
+  test("keeps the account's currency and labels when its pack is gone too", async () => {
+    const dinars = pack([PAID]).replace("currency: QAR", "currency: KWD");
+    createMessagesDb(home.paths.messagesDb, [{ sender: "DNR", text: PAID_TEXT }]);
+    home.writePack("dnr", dinars.replace("id: sbx", "id: dnr").replace("[SBX]", "[DNR]"));
+    home.writeConfig('[banks.dnr]\ndefault_account = "MAIN1"\n');
+    // The guid is taken by the message of the first pack.
+    read((db) => db.run("DELETE FROM messages"));
+    await run();
+    const before = ledgerContents(home.paths.ledgerDb).transactions;
+    expect(before).toMatchObject([{ currency: "KWD", amount_minor: 12500, balance_minor: 100000 }]);
+    createMessagesDb(home.paths.messagesDb, []);
+    rmSync(join(home.paths.configDir, "packs", "dnr"), { recursive: true });
+    await run();
+    expect(ledgerContents(home.paths.ledgerDb).transactions).toEqual(before);
+  });
+
+  test("still loses its text when a template now ignores it or it holds a link", async () => {
+    createMessagesDb(home.paths.messagesDb, []);
+    home.writePack(
+      "sbx",
+      pack(['{ id: notice, kind: ignore, text: "Paid {_:money} at {_:text}. Balance {_:money}" }']),
+    );
+    expect(await run()).toMatchObject({ reparsed: 1 });
+    expect(messages()).toMatchObject([{ outcome: "ignored", rawText: null, parsed: null }]);
+  });
+});
+
+describe("a local pack that does not load", () => {
+  const OTHER = { sender: "OTHER", text: PAID_TEXT };
+  const BROKEN = "id: sbx\nname: Sandbox Bank\n";
+  const skippedPacks = [{ dir: "sbx", error: "pack sbx: country is missing" }];
+
+  beforeEach(async () => {
+    home.writePack("other", pack([PAID], "OTHER", "other"));
+    createMessagesDb(home.paths.messagesDb, [sms(PAID_TEXT), sms("Hello"), OTHER]);
+    await run();
+    expect(transactionCount()).toBe(2);
+  });
+
+  test("is skipped and reported, and its stored messages keep their text", async () => {
+    const before = ledgerContents(home.paths.ledgerDb);
+    home.writePack("sbx", BROKEN);
+    addMessages(home.paths.messagesDb, [
+      { sender: "OTHER", text: "Paid 1.00 at Shop. Balance 99.00" },
+      sms("Paid 2.00 at Shop. Balance 98.00"),
+    ]);
+    expect(await run()).toMatchObject({ ok: true, seen: 1, matched: 1, reparsed: 0, skippedPacks });
+    const after = ledgerContents(home.paths.ledgerDb);
+    expect(after.messages).toEqual(expect.arrayContaining(before.messages ?? []));
+    expect(after.transactions).toEqual(
+      expect.arrayContaining(
+        (before.transactions ?? []).map((row) => expect.objectContaining({ ...(row as object) })),
+      ),
+    );
+    expect(transactionCount()).toBe(3);
+    expect(read((db) => recordedPacks(db)).skipped).toEqual(skippedPacks);
+
+    // A forced rebuild, and a second run, keep them as well.
+    expect(await run(true)).toMatchObject({ ok: true, reparsed: 0 });
+    expect(ledgerContents(home.paths.ledgerDb)).toEqual(after);
+
+    // Once the pack loads again, so does the message that waited for it.
+    home.writePack("sbx", pack([PAID, OTP]));
+    expect(await run()).toMatchObject({ seen: 1, matched: 1, skippedPacks: [] });
+    expect(transactionCount()).toBe(4);
+    expect(read((db) => recordedPacks(db)).skipped).toEqual([]);
+  });
+
+  test("is known by its directory when its file cannot be read at all", async () => {
+    const before = messages();
+    for (const text of ["id: [sbx", "- not a pack", ""]) {
+      home.writePack("sbx", text);
+      expect((await run()).skippedPacks.map(({ dir }) => dir)).toEqual(["sbx"]);
+      expect(messages()).toEqual(before);
+    }
+  });
+
+  test("loses its messages' text once it is deleted, as any deleted pack does", async () => {
+    home.writePack("sbx", BROKEN);
+    await run();
+    rmSync(join(home.paths.configDir, "packs", "sbx"), { recursive: true });
+    await run();
+    expect(messages().find((row) => row.guid === "guid-1")?.rawText).toBeNull();
+  });
+
+  test("leaves the built-in pack with its id at work, and its stored messages alone", async () => {
+    // A private QNB pack that knows one more wording.
+    home.writePack("qnb", pack([PAID], "QNB", "qnb"));
+    addMessages(home.paths.messagesDb, [{ sender: "QNB", text: PAID_TEXT }]);
+    await run();
+    const stored = () => messages().find((row) => row.sender === "QNB");
+    const before = stored();
+    expect(before?.outcome).toBe("matched");
+    home.writePack("qnb", "id: qnb\n");
+    expect(await run()).toMatchObject({ ok: true, reparsed: 0 });
+    expect(stored()).toEqual(before);
+    expect(read((db) => recordedPacks(db)).loaded.map(({ id }) => id)).toContain("qnb");
+  });
+});
+
 test("--rebuild parses again without a pack change", async () => {
   createMessagesDb(home.paths.messagesDb, [sms(PAID_TEXT), sms("Hello")]);
   await run();
@@ -251,15 +376,12 @@ describe("a failed run", () => {
     expect(result.problem).toContain(`Grant Full Disk Access to ${process.execPath}`);
   });
 
-  test("for a bad config or pack is recorded, and names the key or pack", async () => {
+  test("for a bad config is recorded, and names the key", async () => {
     createMessagesDb(home.paths.messagesDb, []);
     home.writeConfig('timezone = "Mars/Olympus"\n');
     const config = await run();
     expect(config).toMatchObject({ ok: false, error: "ConfigError" });
     expect(config.problem).toContain("timezone");
-    home.writeConfig("");
-    home.writePack("sbx", "id: sbx\n");
-    expect(await run()).toMatchObject({ ok: false, error: "PackError" });
   });
 
   test("part way through stores nothing, quotes nothing, and the next one catches up", async () => {

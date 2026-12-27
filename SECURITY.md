@@ -27,7 +27,8 @@ Any break of the rules in [section 2 of the spec](SPEC.md#2-privacy-rules) is a 
 These are how passbook works today, not vulnerabilities:
 
 - The ledger is not encrypted. Any program running as your user can read it.
-- MCP clients can read the original text of a matched message, and normally send what they read to their model provider.
+- A program already running as your user can borrow passbook's Full Disk Access. The executable is built with Bun, which runs other code when it is started with the environment variables `BUN_BE_BUN=1` or `BUN_OPTIONS`. Bun has no build option that turns this off.
+- MCP clients can read the original text of a matched message unless `include_message_text` is false in the config, and normally send what they read to their model provider.
 - passbook trusts the sender name on a text. Sender names can be faked, so a fake text that copies the bank's exact wording is recorded as a transaction.
 
 [Privacy](docs/privacy.md) has the details.

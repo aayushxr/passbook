@@ -3,12 +3,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ledgerContents, type TestHome, testHome } from "../../test/helpers/home.ts";
-import { createMessagesDb } from "../../test/helpers/messages-db.ts";
-import { collect } from "../collect/index.ts";
-import { migrate, openLedger, setMeta, startRun } from "../ledger/index.ts";
+import { collect } from "../src/collect/index.ts";
+import { migrate, openLedger, setMeta, startRun } from "../src/ledger/index.ts";
+import { ledgerContents, type TestHome, testHome } from "./helpers/home.ts";
+import { createMessagesDb } from "./helpers/messages-db.ts";
 
-const CLI = join(import.meta.dir, "..", "cli.ts");
+const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 
 let home: TestHome;
 beforeEach(() => {
@@ -64,6 +64,15 @@ Timezone            Asia/Qatar
     );
   });
 
+  test("names each pack it skipped and why", async () => {
+    createMessagesDb(home.paths.messagesDb, []);
+    home.writePack("dunebank", "id: dunebank\n");
+    await collectAt("09:00:00");
+    expect((await passbook("status")).stdout).toContain(
+      "\nSkipped pack        dunebank: name is missing\n",
+    );
+  });
+
   test("shows a last run that failed, had nothing to do or did not finish", async () => {
     const lastRun = async () => (await passbook("status")).stdout.match(/^Last run +(.*)$/m)?.[1];
     await collectAt("09:00:00");
@@ -80,22 +89,28 @@ Timezone            Asia/Qatar
   test("says what to do about a ledger it cannot use", async () => {
     const { ledgerDb } = home.paths;
     expect(await passbook("status")).toEqual(
-      failure(`there is no ledger at ${ledgerDb} yet. Run \`passbook setup\` first`),
+      failure(
+        `there is no ledger at ${ledgerDb} yet. Run \`passbook setup\`, or \`passbook collect\` ` +
+          "once, then try again",
+      ),
     );
     const db = openLedger(ledgerDb);
     // The SQLite in macOS cannot read a ledger with no tables yet. Others find it outdated.
     const empty = await passbook("status");
     expect(empty).toMatchObject({ stdout: "", code: 1 });
-    expect(empty.stderr).toMatch(/^passbook: [^\n]+Run `passbook collect`, then try again\n$/);
+    expect(empty.stderr).toMatch(/^passbook: [^\n]+Run `passbook collect` once[^\n]+try again\n$/);
     migrate(db);
     setMeta(db, "schema_version", "0");
-    expect(await passbook("status")).toEqual(
-      failure("the ledger is from an older passbook. Run `passbook collect`, then try again"),
+    const outdated = await passbook("status");
+    expect(outdated.stderr).toMatch(
+      /^passbook: the ledger is from an older passbook [^\n]+Run `passbook collect` once[^\n]+\n$/,
     );
     setMeta(db, "schema_version", "999");
     db.close();
     const tooNew = await passbook("status");
-    expect(tooNew.stderr).toMatch(/^passbook: the ledger has schema 999 [^\n]+Upgrade passbook\n$/);
+    expect(tooNew.stderr).toMatch(
+      /^passbook: the ledger was written by a newer passbook \(schema 999[^\n]+Upgrade passbook[^\n]+\n$/,
+    );
     expect(await passbook("status", "--all")).toEqual(failure("usage: passbook status"));
   });
 });

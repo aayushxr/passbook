@@ -78,6 +78,31 @@ describe("internal transfers", () => {
   });
 });
 
+describe("kinds that take part", () => {
+  test("a purchase, a cash withdrawal and a fee are never one side of a move", () => {
+    for (const kind of ["purchase", "cash_withdrawal", "fee"] as const) {
+      expect(internal([{ ...out500, kind }, in500])).toEqual([false, false]);
+    }
+    for (const kind of ["salary", "refund"] as const) {
+      expect(internal([out500, { ...in500, kind }])).toEqual([false, false]);
+    }
+  });
+
+  test("generic debits and credits and card payments are", () => {
+    for (const [debit, credit] of [
+      ["debit", "credit"],
+      ["debit", "card_payment"],
+    ] as const) {
+      expect(
+        internal([
+          { ...out500, kind: debit },
+          { ...in500, kind: credit },
+        ]),
+      ).toEqual([true, true]);
+    }
+  });
+});
+
 describe("gap rows in internal transfers", () => {
   // A card payment leaves the deposit account with a text. The card's side sends none,
   // and shows up only as a gap at the card's next purchase.
@@ -102,6 +127,18 @@ describe("gap rows in internal transfers", () => {
     expect(txOf(out, "m2").internal).toBe(true);
     expect(txOf(out, "m1").internal).toBe(false);
     expect(txOf(out, "m3").internal).toBe(false);
+  });
+
+  test("a purchase inside a long window stays spending", () => {
+    const [first, pay, last] = payment;
+    if (!first || !pay || !last) throw new Error("three entries expected");
+    const out = run([
+      first,
+      { ...pay, kind: "purchase", at: "8 12:00" },
+      { ...last, at: "20 15:00" },
+    ]);
+    expect(gapsOf(out)).toMatchObject([{ amountMinor: 500_00, internal: false }]);
+    expect(txOf(out, "m2").internal).toBe(false);
   });
 
   test("a move more than ten minutes outside the window is not paired", () => {

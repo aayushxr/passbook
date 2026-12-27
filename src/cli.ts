@@ -20,6 +20,9 @@ const USAGE = `passbook <command>
   unmatched [--show]                  bank messages no template matched
   pack test <dir>                     run a pack's fixtures
   mask --sender <name> --out <file>   write masked fixtures for a sender
+       [--redact <word>]...           replace this word everywhere, such as your name
+       [--min-count <n>]              messages a wording needs, default 3
+       [--samples <n>]                fixtures for each wording, default 3
   setup                               install the background collector
   uninstall                           remove the background collector
 `;

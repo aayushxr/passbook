@@ -2,7 +2,7 @@
 // Wording the bank repeats is kept. Digits, dates and words that change between messages
 // are replaced.
 
-import { normalise, senderKey } from "../text.ts";
+import { NUMBER, openingKey, senderKey } from "../text.ts";
 import type { PackLabel } from "../types.ts";
 import { type DateSpan, findDates, pick, type Random } from "./dates.ts";
 
@@ -13,6 +13,11 @@ export interface MaskOptions {
   samples: number;
   /** Account and card labels of the sender's pack. A label in a message is kept as it is. */
   labels?: PackLabel[];
+  /**
+   * Words to replace wherever they stand, such as the user's own name. Compared whole and
+   * ignoring case. A phrase counts as its separate words.
+   */
+  redact?: string[];
   /** Returns a number from 0 up to, not including, 1. Default: `Math.random`. */
   random?: Random;
 }
@@ -25,12 +30,11 @@ export interface MaskedFixture {
 
 export interface MaskResult {
   fixtures: MaskedFixture[];
+  /** The words the fixtures took over from the messages, once each, in order. */
+  keptWords: string[];
   /** Groups left out for having fewer than `minCount` messages. */
   skippedGroups: number;
 }
-
-/** Words that open a message and name its group. */
-const GROUP_WORDS = 5;
 
 /**
  * One message cannot show which of its words are fixed, so a group of one is never
@@ -51,8 +55,6 @@ const CONSONANTS = "bcdfghjklmnprstvwz";
 const VOWELS = "aeiou";
 const ARABIC_LETTERS = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
 
-/** A whole number as a bank prints it: `7724`, `1,234.50`. */
-const NUMBER = /\p{Nd}+(?:[.,]\p{Nd}+)*/gu;
 const DIGIT_RUN = /\p{Nd}+/gu;
 
 /** Where each digit block this module writes back in kind starts. Others become ASCII. */
@@ -61,7 +63,8 @@ const DIGIT_ZEROS = [0x30, 0x660, 0x6f0];
 type Part =
   | { kind: "text"; text: string }
   | { kind: "date"; date: DateSpan }
-  | { kind: "label"; text: string };
+  | { kind: "label"; text: string }
+  | { kind: "redacted"; text: string };
 
 interface Word {
   start: number;
@@ -90,17 +93,22 @@ export function maskMessages(
   const random = opts.random ?? Math.random;
   // A count that is not a number skips nothing in a comparison, so it falls back as well.
   const minCount = Math.max(Number.isNaN(opts.minCount) ? 0 : opts.minCount, SMALLEST_GROUP);
-  const labels = labelPattern(opts.labels ?? []);
+  const redact = (opts.redact ?? []).flatMap((phrase) => phrase.split(/\s+/)).filter(Boolean);
+  const patterns: Patterns = {
+    redacted: wordPattern(redact),
+    label: labelPattern(opts.labels ?? []),
+  };
 
   const groups = new Map<string, Message[]>();
   for (const { sender, text } of messages) {
     const key = groupKey(sender, text);
     const group = groups.get(key) ?? [];
-    group.push({ sender, text, lines: readLines(text, labels) });
+    group.push({ sender, text, lines: readLines(text, patterns) });
     groups.set(key, group);
   }
 
   const fixtures: MaskedFixture[] = [];
+  const kept = new Map<string, string>();
   let skippedGroups = 0;
   for (const group of groups.values()) {
     if (group.length < minCount) {
@@ -109,9 +117,14 @@ export function maskMessages(
     }
     const fixed = fixedWords(group);
     const avoid = varyingTexts(group, fixed);
+    for (const word of redact) avoid.add(lettersOf(word));
     for (const index of sample(group.length, opts.samples, random)) {
       const message = group[index];
       if (!message) continue;
+      for (const word of fixedText(message, fixed)) {
+        const key = word.toLowerCase();
+        if (!kept.has(key)) kept.set(key, word);
+      }
       fixtures.push({
         id: `m${String(fixtures.length + 1).padStart(3, "0")}`,
         sender: message.sender,
@@ -119,15 +132,21 @@ export function maskMessages(
       });
     }
   }
-  return { fixtures, skippedGroups };
+  return { fixtures, keptWords: [...kept.values()], skippedGroups };
 }
 
 /** The sender, then the first five words of the text with its digits removed. */
 function groupKey(sender: string, text: string): string {
-  const words = normalise(text.replace(/\p{Nd}/gu, ""))
-    .toLowerCase()
-    .split(" ");
-  return `${senderKey(sender)}\n${words.slice(0, GROUP_WORDS).join(" ")}`;
+  return `${senderKey(sender)}\n${openingKey(text)}`;
+}
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Matches any of the words, whole and in any case, or nothing when there are none. */
+function wordPattern(words: string[]): RegExp | null {
+  if (words.length === 0) return null;
+  const longestFirst = [...words].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${longestFirst.join("|")})(?![\\p{L}\\p{N}])`, "giu");
 }
 
 /** Matches a label of the pack, or nothing when the pack has none. */
@@ -135,7 +154,7 @@ function labelPattern(labels: PackLabel[]): RegExp | null {
   const prefixes = [...new Set(labels.map((label) => label.prefix))]
     .filter((prefix) => prefix.length > 0)
     .sort((a, b) => b.length - a.length)
-    .map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    .map(escapeRegExp);
   if (prefixes.length === 0) return null;
   return new RegExp(
     `(?<![\\p{L}\\p{N}])(?:${prefixes.join("|")})\\d{1,${LABEL_DIGITS}}(?![\\p{L}\\p{N}])`,
@@ -145,10 +164,19 @@ function labelPattern(labels: PackLabel[]): RegExp | null {
 
 // ---------------------------------------------------------------- Reading
 
-type Span = { start: number; end: number } & ({ kind: "date"; date: DateSpan } | { kind: "label" });
+type Span = { start: number; end: number } & (
+  | { kind: "date"; date: DateSpan }
+  | { kind: "label" }
+  | { kind: "redacted" }
+);
 
-function readLines(text: string, labels: RegExp | null): Word[][] {
-  const spans = findSpans(text, labels);
+interface Patterns {
+  redacted: RegExp | null;
+  label: RegExp | null;
+}
+
+function readLines(text: string, patterns: Patterns): Word[][] {
+  const spans = findSpans(text, patterns);
   const lines: Word[][] = [];
   for (const line of text.matchAll(/[^\r\n]+/g)) {
     const words: { start: number; end: number }[] = [];
@@ -165,18 +193,18 @@ function readLines(text: string, labels: RegExp | null): Word[][] {
   return lines;
 }
 
-/** Labels and dates in the text, in order. A label wins where the two overlap. */
-function findSpans(text: string, labels: RegExp | null): Span[] {
+/** What in the text is not plain words, in order. The first kind listed wins an overlap. */
+function findSpans(text: string, patterns: Patterns): Span[] {
   const found: Span[] = [];
-  if (labels) {
-    for (const match of text.matchAll(labels)) {
-      found.push({ kind: "label", start: match.index, end: match.index + match[0].length });
+  const add = (span: Span) => {
+    if (!found.some((other) => other.start < span.end && other.end > span.start)) found.push(span);
+  };
+  for (const kind of ["redacted", "label"] as const) {
+    for (const match of patterns[kind] ? text.matchAll(patterns[kind]) : []) {
+      add({ kind, start: match.index, end: match.index + match[0].length });
     }
   }
-  for (const date of findDates(text)) {
-    const overlaps = found.some((label) => label.start < date.end && label.end > date.start);
-    if (!overlaps) found.push({ kind: "date", date, start: date.start, end: date.end });
-  }
+  for (const date of findDates(text)) add({ kind: "date", date, start: date.start, end: date.end });
   return found.sort((a, b) => a.start - b.start);
 }
 
@@ -192,7 +220,7 @@ function readWord(text: string, word: { start: number; end: number }, spans: Spa
     parts.push(
       span.kind === "date"
         ? { kind: "date", date: span.date }
-        : { kind: "label", text: text.slice(span.start, span.end) },
+        : { kind: span.kind, text: text.slice(span.start, span.end) },
     );
     at = span.end;
   }
@@ -202,6 +230,7 @@ function readWord(text: string, word: { start: number; end: number }, spans: Spa
     .map((part) => {
       if (part.kind === "date") return `\u0001${part.date.format}\u0001`;
       if (part.kind === "label") return "\u0002";
+      if (part.kind === "redacted") return "\u0003";
       return part.text.replace(NUMBER, "#");
     })
     .join("");
@@ -242,6 +271,18 @@ function fixedWords(group: Message[]): FixedWords[] {
 function isFixed(fixed: FixedWords[], line: number, index: number, length: number): boolean {
   const { start, end } = fixed[line] ?? { start: 0, end: 0 };
   return index < start || index >= length - end;
+}
+
+/** The words of a message that the bank repeats, which masking keeps. */
+function fixedText(message: Message, fixed: FixedWords[]): string[] {
+  return message.lines.flatMap((words, line) =>
+    words
+      .filter((_, index) => isFixed(fixed, line, index, words.length))
+      .flatMap((word) => word.parts)
+      .flatMap((part) =>
+        part.kind === "text" ? (part.text.match(/\p{L}[\p{L}\p{M}'’]*/gu) ?? []) : [],
+      ),
+  );
 }
 
 /**
@@ -292,6 +333,7 @@ function maskMessage(
       for (const part of word.parts) {
         if (part.kind === "date") masked += part.date.replace(random);
         else if (part.kind === "label") masked += part.text;
+        else if (part.kind === "redacted") masked += makeUp(part.text, avoid, random);
         else if (keep) masked += maskDigits(part.text, random);
         else masked += makeUp(part.text, avoid, random);
       }

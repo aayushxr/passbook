@@ -59,7 +59,8 @@ export const MIGRATIONS: readonly string[] = [
     id          TEXT PRIMARY KEY NOT NULL,
     bank        TEXT NOT NULL,
     label       TEXT NOT NULL,
-    kind        TEXT NOT NULL,
+    -- NULL when no text says what a card named by its last four digits is.
+    kind        TEXT,
     account_id  TEXT,
     link_source TEXT NOT NULL
   ) WITHOUT ROWID;
@@ -80,15 +81,21 @@ export const MIGRATIONS: readonly string[] = [
     merchant           TEXT,
     counterparty       TEXT,
     balance_minor      INTEGER,
+    -- Not always the currency of the amount: a card used abroad is one example.
+    balance_currency   TEXT,
+    reference          TEXT,
     occurred_at        TEXT NOT NULL,
     value_date         TEXT,
     template_id        TEXT,
     account_resolution TEXT NOT NULL,
     internal           INTEGER NOT NULL,
-    window_start       TEXT
+    window_start       TEXT,
+    -- Place in the order the rows were derived in, which settles equal times.
+    position           INTEGER NOT NULL,
+    CHECK ((balance_minor IS NULL) = (balance_currency IS NULL))
   ) WITHOUT ROWID;
-  CREATE INDEX transactions_by_time ON transactions (occurred_at, id);
-  CREATE INDEX transactions_by_account ON transactions (account_id, occurred_at, id);
+  CREATE INDEX transactions_by_time ON transactions (occurred_at, position);
+  CREATE INDEX transactions_by_account ON transactions (account_id, occurred_at, position);
   `,
 ];
 

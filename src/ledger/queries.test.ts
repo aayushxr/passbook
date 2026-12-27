@@ -312,22 +312,67 @@ describe("listTransactions", () => {
   });
 
   test("filters by amount", () => {
-    expect(names({ minAmountMinor: 50000 })).toBe("jiec");
-    expect(names({ maxAmountMinor: 3000 })).toBe("pmkh");
-    expect(names({ minAmountMinor: 4500, maxAmountMinor: 7700 })).toBe("nlfa");
-    expect(names({ amountMinor: 4500 })).toBe("nla");
-    expect(names({ amountMinor: 1 })).toBe("");
+    expect(names({ minAmount: 500 })).toBe("jiec");
+    expect(names({ maxAmount: 30 })).toBe("pmkh");
+    expect(names({ minAmount: 45, maxAmount: 77 })).toBe("nlfa");
+    expect(names({ amount: 45 })).toBe("nla");
+    expect(names({ amount: 0.01 })).toBe("");
     // A row with no amount has nothing to compare, so no amount filter keeps it.
-    expect(names({ statuses: ["declined"], minAmountMinor: 0 })).toBe("g");
+    expect(names({ statuses: ["declined"], minAmount: 0 })).toBe("g");
+  });
+
+  test("compares an amount in the decimal places of each row's own currency", () => {
+    const own = tempLedger();
+    try {
+      const amounts: [string, number, string][] = [
+        ["riyals", 1250, "QAR"],
+        ["dinars", 12500, "KWD"],
+        ["more dinars", 12345, "KWD"],
+        ["yen", 1250, "JPY"],
+        ["few yen", 12, "JPY"],
+      ];
+      const transactions = amounts.map(([name, amountMinor, currency], index) =>
+        makeTransaction(name, {
+          amountMinor,
+          currency,
+          occurredAt: `2025-03-0${index + 1}T00:00:00.000Z`,
+        }),
+      );
+      replaceDerived(own.db, { accounts: [], cards: [], transactions });
+      const found = (params: Omit<ListTransactionsParams, "timezone">) =>
+        listTransactions(own.db, { timezone: TZ, sortOrder: "asc", ...params }).transactions.map(
+          (t) => t.messageGuid,
+        );
+      expect(found({ amount: 12.5 })).toEqual(["riyals", "dinars"]);
+      expect(found({ amount: 12.345 })).toEqual(["more dinars"]);
+      expect(found({ minAmount: 1000 })).toEqual(["yen"]);
+      expect(found({ maxAmount: 12.4 })).toEqual(["more dinars", "few yen"]);
+      expect(found({ sortBy: "amount" })).toEqual([
+        "few yen",
+        "more dinars",
+        "riyals",
+        "dinars",
+        "yen",
+      ]);
+    } finally {
+      own.cleanup();
+    }
+  });
+
+  test("an amount is read digit by digit, and one that is not plain is refused by name", () => {
+    // Multiplying by 100 gives 1989.9999999999998 for the first.
+    expect(names({ amount: 19.9 })).toBe("");
+    for (const bad of [-1, 1.23456, 0.1 + 0.2, 1e21, 1e-7, Number.NaN, 9007199254740991]) {
+      expect(() => list({ minAmount: bad })).toThrow(QueryError);
+      expect(() => list({ minAmount: bad })).toThrow(/^min_amount must be an amount/);
+    }
   });
 
   test("refuses amount together with a bound", () => {
     const message = "amount cannot be combined with min_amount or max_amount";
-    expect(() => list({ amountMinor: 4500, minAmountMinor: 1 })).toThrow(message);
-    expect(() => list({ amountMinor: 4500, maxAmountMinor: 9000 })).toThrow(message);
-    expect(() => list({ amountMinor: 4500, minAmountMinor: 0 })).toThrow(QueryError);
-    expect(() => list({ minAmountMinor: 12.5 })).toThrow(QueryError);
-    expect(() => list({ maxAmountMinor: -1 })).toThrow(QueryError);
+    expect(() => list({ amount: 45, minAmount: 1 })).toThrow(message);
+    expect(() => list({ amount: 45, maxAmount: 90 })).toThrow(message);
+    expect(() => list({ amount: 45, minAmount: 0 })).toThrow(QueryError);
   });
 
   test("finds text in the merchant or the counterparty", () => {
@@ -355,9 +400,9 @@ describe("listTransactions", () => {
 
   test("combines filters", () => {
     expect(names({ accountIds: [SAV], kinds: ["purchase"], startDate: "2025-03-10" })).toBe("b");
-    expect(
-      names({ banks: ["qnb"], type: "debit", minAmountMinor: 10000, endDate: "2025-03-15" }),
-    ).toBe("dcb");
+    expect(names({ banks: ["qnb"], type: "debit", minAmount: 100, endDate: "2025-03-15" })).toBe(
+      "dcb",
+    );
     expect(names({ query: "noor", type: "credit" })).toBe("n");
   });
 
@@ -433,10 +478,10 @@ describe("listTransactions paging", () => {
   function expected(by: "date" | "amount", order: "asc" | "desc"): string[] {
     const key = (t: Transaction): string | number =>
       by === "date" ? t.occurredAt : (t.amountMinor ?? -1);
+    // Rows with equal keys keep the order they were derived in, which a stable sort keeps.
     const sorted = Object.values(SEED).sort((x, y) => {
       const [kx, ky] = [key(x), key(y)];
-      if (kx !== ky) return kx < ky ? -1 : 1;
-      return x.id < y.id ? -1 : 1;
+      return kx === ky ? 0 : kx < ky ? -1 : 1;
     });
     return (order === "asc" ? sorted : sorted.reverse()).map((t) => t.id);
   }
@@ -473,6 +518,52 @@ describe("listTransactions paging", () => {
     expect(list({ sortOrder: "asc" }).transactions.map((t) => NAME_OF.get(t.id))[0]).toBe("a");
   });
 
+  test("rows of one minute keep the order they were derived in, in both directions", () => {
+    const own = tempLedger();
+    try {
+      const at = { occurredAt: "2025-03-10T09:00:00.000Z", accountId: SAV };
+      const guids = ["t3", "t1", "t5", "t2", "t4"];
+      const transactions = guids.map((guid, index) =>
+        makeTransaction(guid, { ...at, balanceMinor: 1000 * (index + 1) }),
+      );
+      replaceDerived(own.db, { accounts: [makeAccount({ id: SAV })], cards: [], transactions });
+      const walked = (sortBy: "date" | "amount", sortOrder: "asc" | "desc", rebuild: boolean) => {
+        const seen: (string | null)[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = listTransactions(own.db, {
+            timezone: TZ,
+            limit: 2,
+            sortBy,
+            sortOrder,
+            cursor,
+          });
+          seen.push(...page.transactions.map((t) => t.messageGuid));
+          cursor = page.nextCursor ?? undefined;
+          // An older text turns up between two pages and moves every position along.
+          const older = makeTransaction("older", { occurredAt: "2025-03-01T00:00:00.000Z" });
+          if (rebuild) {
+            replaceDerived(own.db, {
+              accounts: [makeAccount({ id: SAV })],
+              cards: [],
+              transactions: [older, ...transactions],
+            });
+          }
+        } while (cursor !== undefined);
+        return seen;
+      };
+      for (const by of ["date", "amount"] as const) {
+        expect(walked(by, "asc", false)).toEqual(guids);
+        expect(walked(by, "desc", false)).toEqual([...guids].reverse());
+      }
+      const history = balanceHistory(own.db, { accountId: SAV, timezone: TZ });
+      expect(history?.points.map((p) => p.balanceMinor)).toEqual([1000, 2000, 3000, 4000, 5000]);
+      expect(walked("date", "asc", true)).toEqual(guids);
+    } finally {
+      own.cleanup();
+    }
+  });
+
   test("pages through a filtered list", () => {
     const walked = pages({ spendingOnly: true, limit: 4 });
     expect(walked.map((p) => p.count)).toEqual([4, 4, 1]);
@@ -507,12 +598,13 @@ describe("listTransactions paging", () => {
       "",
       "not a cursor",
       forged({ by: "date" }),
-      forged([1, "date", "desc", "2025-03-10T09:00:00.000Z"]),
-      forged([2, "date", "desc", "2025-03-10T09:00:00.000Z", "tx_0"]),
-      forged([1, "merchant", "desc", "x", "tx_0"]),
-      forged([1, "date", "sideways", "2025-03-10T09:00:00.000Z", "tx_0"]),
-      forged([1, "amount", "desc", "100", "tx_0"]),
-      forged([1, "date", "desc", 100, "tx_0"]),
+      forged([2, "date", "desc", "2025-03-10T09:00:00.000Z", 1]),
+      forged([1, "date", "desc", "2025-03-10T09:00:00.000Z", 1, "tx_0"]),
+      forged([2, "merchant", "desc", "x", 1, "tx_0"]),
+      forged([2, "date", "sideways", "2025-03-10T09:00:00.000Z", 1, "tx_0"]),
+      forged([2, "amount", "desc", "100", 1, "tx_0"]),
+      forged([2, "date", "desc", 100, 1, "tx_0"]),
+      forged([2, "date", "desc", "2025-03-10T09:00:00.000Z", "1", "tx_0"]),
     ]) {
       expect(() => list({ cursor })).toThrow("cursor is not one this server issued");
     }
@@ -731,6 +823,28 @@ describe("balanceHistory", () => {
     expect(() =>
       balanceHistory(ledger.db, { accountId: SAV, timezone: TZ, startDate: "10 March" }),
     ).toThrow(QueryError);
+  });
+
+  test("leaves out a balance the bank printed in another currency", () => {
+    const own = tempLedger();
+    try {
+      replaceDerived(own.db, {
+        accounts: [makeAccount({ id: SAV })],
+        cards: [],
+        transactions: [
+          makeTransaction("riyals", { accountId: SAV, balanceMinor: 5000 }),
+          makeTransaction("dollars", {
+            accountId: SAV,
+            balanceMinor: 700,
+            balanceCurrency: "USD",
+          }),
+        ],
+      });
+      const history = balanceHistory(own.db, { accountId: SAV, timezone: TZ });
+      expect(history?.points.map((p) => p.balanceMinor)).toEqual([5000]);
+    } finally {
+      own.cleanup();
+    }
   });
 
   test("tells an account with no balances from one that does not exist", () => {

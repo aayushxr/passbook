@@ -10,7 +10,7 @@ import { unmatchedCounts, unmatchedTexts } from "../setup/unmatched.ts";
 export async function run(args: string[]): Promise<number> {
   if (args.some((arg) => arg !== "--show")) throw new Error("usage: passbook unmatched [--show]");
   const paths = resolvePaths();
-  const rows = readLedger(paths.ledgerDb, (db) => listMessages(db, { outcomes: ["unmatched"] }));
+  const rows = readLedger(paths.ledgerDb, (db) => listMessages(db, "unmatched"));
   process.stdout.write(
     args.length > 0
       ? unmatchedTexts(rows, paths.messagesDb, loadConfig(paths.configDir).timezone)

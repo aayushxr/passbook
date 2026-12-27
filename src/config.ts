@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { MAX_MINOR_UNIT_DIGITS, toMinorUnits } from "./money.ts";
 import { sha256 } from "./text.ts";
+import { isIsoDate, isTimezone } from "./time.ts";
 import type { Config } from "./types.ts";
 
 export const DEFAULT_TIMEZONE = "Asia/Qatar";
@@ -30,6 +32,10 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 # The time zone that date filters and displayed times use.
 #timezone = "Asia/Qatar"
 
+# Whether an assistant can read the original text of a transaction's message. Change it to
+# false to keep the text on this Mac.
+#include_message_text = true
+
 # Where your own bank packs live. A pack here replaces a built-in pack with the same id.
 #[packs]
 #dir = "~/.config/passbook/packs"
@@ -42,15 +48,18 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 #default_account = "SAVPLUS1"
 
 # One table per account, named "<pack id>:<label>".
-# credit_limit is in whole currency units, so 20000 means QAR 20,000.
+# currency: the currency of the account's balance, for a bank that does not print it.
+# credit_limit: in that currency, so 20000 means QAR 20,000.
 #[accounts."qnb:SAVPLUS1"]
 #nickname = "Savings"
+#currency = "QAR"
 
 #[accounts."qnb:VISA2"]
 #nickname = "Visa"
 #credit_limit = 20000
 
-# One table per debit card, to name the account it draws on when passbook cannot tell.
+# One table per card, to name the account it draws on when passbook cannot tell. A card the
+# bank names only by its last four digits is "cbq:1234".
 #[cards."qnb:MDEBIT2"]
 #account = "qnb:SAVPLUS1"
 `;
@@ -58,7 +67,7 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 type Table = Record<string, unknown>;
 type Path = readonly string[];
 
-const ROOT_KEYS = ["timezone", "packs", "banks", "accounts", "cards"];
+const ROOT_KEYS = ["timezone", "include_message_text", "packs", "banks", "accounts", "cards"];
 const ID_FORM = '"<pack id>:<label>", like "qnb:SAVPLUS1"';
 
 /**
@@ -75,6 +84,7 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
 
   return {
     timezone: readTimezone(root.timezone),
+    includeMessageText: optionalBoolean(root, ["include_message_text"]) ?? true,
     packsDir: dir === undefined ? resolve(configDir, "packs") : expandDir(dir, configDir),
     banks: section(root, "banks", ["since", "default_account"], (entry, path) => {
       const bank: Config["banks"][string] = {};
@@ -83,13 +93,24 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
       if (defaultAccount !== undefined) bank.defaultAccount = defaultAccount;
       return bank;
     }),
-    accounts: section(root, "accounts", ["nickname", "credit_limit"], (entry, path) => {
+    accounts: section(root, "accounts", ["nickname", "currency", "credit_limit"], (entry, path) => {
       requireId(path);
       const account: Config["accounts"][string] = {};
       const nickname = optionalString(entry, [...path, "nickname"]);
       if (nickname !== undefined) account.nickname = nickname;
+      const currency = optionalString(entry, [...path, "currency"]);
+      if (currency !== undefined) {
+        if (!/^[A-Z]{3}$/.test(currency)) {
+          fail([...path, "currency"], 'must be a currency code in capitals, like "QAR"');
+        }
+        account.currency = currency;
+      }
       if (entry.credit_limit !== undefined) {
-        account.creditLimitMinor = readCreditLimit(entry.credit_limit, [...path, "credit_limit"]);
+        const limitPath = [...path, "credit_limit"];
+        account.creditLimit = readCreditLimit(entry.credit_limit, limitPath);
+        if (currency !== undefined && toMinorUnits(account.creditLimit, currency) === undefined) {
+          fail(limitPath, `is too large or has more decimal places than ${currency} allows`);
+        }
       }
       return account;
     }),
@@ -129,21 +150,21 @@ function parseToml(text: string): Table {
 }
 
 /** `banks.qnb.since`, with any part that is not a bare TOML key in quotes. */
-function keyPath(path: Path): string {
+export function configKey(path: Path): string {
   return path
     .map((part) => (/^[A-Za-z0-9_-]+$/.test(part) ? part : JSON.stringify(part)))
     .join(".");
 }
 
 function fail(path: Path, problem: string): never {
-  const key = keyPath(path);
+  const key = configKey(path);
   throw new ConfigError(key, `config.toml: ${key} ${problem}`);
 }
 
 function checkKeys(value: Table, path: Path, allowed: readonly string[]): void {
   for (const key of Object.keys(value)) {
     if (allowed.includes(key)) continue;
-    const unknown = keyPath([...path, key]);
+    const unknown = configKey([...path, key]);
     throw new ConfigError(unknown, `config.toml: unknown key ${unknown}`);
   }
 }
@@ -172,6 +193,12 @@ function section<T>(
   return Object.fromEntries(entries);
 }
 
+function optionalBoolean(table: Table, path: Path): boolean | undefined {
+  const value = table[path.at(-1) ?? ""];
+  if (value !== undefined && typeof value !== "boolean") fail(path, "must be true or false");
+  return value;
+}
+
 function optionalString(entry: Table, path: Path): string | undefined {
   const value = entry[path[path.length - 1] ?? ""];
   if (value === undefined) return undefined;
@@ -193,43 +220,30 @@ function readTimezone(value: unknown): string {
   return fail(["timezone"], `must be an IANA time zone, like "${DEFAULT_TIMEZONE}"`);
 }
 
-function isTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function readDate(value: unknown, path: Path): string {
   // An unquoted TOML date arrives as a Temporal.PlainDate, which prints as the same date.
   const unquoted = Object.prototype.toString.call(value) === "[object Temporal.PlainDate]";
   const text = unquoted ? String(value) : value;
-  if (typeof text !== "string" || !isCalendarDate(text)) {
+  if (typeof text !== "string" || !isIsoDate(text)) {
     fail(path, 'must be a date, like "2025-01-01"');
   }
   return text;
 }
 
-function isCalendarDate(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const date = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+/**
+ * The limit as decimal text. The account's currency decides how many decimal places it may
+ * have, and only the derivation knows that, so this checks no more than any currency allows.
+ */
+function readCreditLimit(value: unknown, path: Path): string {
+  const text = typeof value === "number" ? String(value) : "";
+  if (!/^\d+(?:\.\d+)?$/.test(text) || Number(text) <= 0 || !fitsSomeCurrency(text)) {
+    fail(path, "must be a positive amount, like 20000 or 20000.50");
+  }
+  return text;
 }
 
-/**
- * Major units to minor units by moving digits, so no arithmetic touches the fraction.
- * Config does not know an account's currency, so this assumes two decimal places.
- */
-function readCreditLimit(value: unknown, path: Path): number {
-  const match = typeof value === "number" ? /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value)) : null;
-  const [, whole = "", fraction = ""] = match ?? [];
-  const minor = match ? Number(whole + fraction.padEnd(2, "0")) : 0;
-  if (!Number.isSafeInteger(minor) || minor <= 0) {
-    fail(path, "must be a positive amount with at most two decimal places, like 20000 or 20000.50");
-  }
-  return minor;
+function fitsSomeCurrency(amount: string): boolean {
+  return (amount.split(".")[1]?.length ?? 0) <= MAX_MINOR_UNIT_DIGITS;
 }
 
 /** A leading `~` is the home directory. Anything else relative is relative to the config. */

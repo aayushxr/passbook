@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { DeriveOutput, RunSummary } from "../types.ts";
+import type { DeriveOutput, Outcome, RunSummary } from "../types.ts";
 import {
   assertSchemaSupported,
   finishRun,
@@ -312,7 +312,7 @@ describe("messages", () => {
     expect(listMessages(ledger.db)).toEqual([]);
   });
 
-  test("listMessages filters by outcome, pack and sender, in arrival order", () => {
+  test("listMessages gives every row or those of one outcome, in arrival order", () => {
     upsertMessages(ledger.db, [
       makeMessage("g3", { rowId: 3, receivedAt: "2025-03-10T09:00:02.000Z" }),
       makeMessage("g1", { rowId: 1, receivedAt: "2025-03-10T09:00:00.000Z", outcome: "ignored" }),
@@ -331,18 +331,10 @@ describe("messages", () => {
         packId: "cbq",
       }),
     ]);
-    const guids = (filter?: Parameters<typeof listMessages>[1]) =>
-      listMessages(ledger.db, filter).map((m) => m.guid);
+    const guids = (outcome?: Outcome) => listMessages(ledger.db, outcome).map((m) => m.guid);
 
     expect(guids()).toEqual(["g1", "g2", "g3", "g4"]);
-    expect(guids({})).toEqual(["g1", "g2", "g3", "g4"]);
-    expect(guids({ outcomes: [] })).toEqual(["g1", "g2", "g3", "g4"]);
-    expect(guids({ outcomes: ["unmatched"] })).toEqual(["g2"]);
-    expect(guids({ outcomes: ["unmatched", "rejected", "ignored"] })).toEqual(["g1", "g2", "g4"]);
-    expect(guids({ packId: "cbq" })).toEqual(["g2", "g4"]);
-    expect(guids({ sender: "QNB" })).toEqual(["g1", "g3"]);
-    expect(guids({ packId: "cbq", outcomes: ["rejected"] })).toEqual(["g4"]);
-    expect(guids({ sender: "CBQ", packId: "qnb" })).toEqual([]);
+    expect(guids("unmatched")).toEqual(["g2"]);
   });
 
   test("listMatched returns matched events by arrival time, then rowid", () => {

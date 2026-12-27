@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { QueryError } from "../ledger/queries.ts";
-import { filterToMinor, minorUnitDigits, toMajor, toMajorOrNull } from "./money.ts";
+import { toMajor, toMajorOrNull } from "./money.ts";
 
 test("minor units become a decimal number in major units", () => {
   expect(toMajor(4500, "QAR")).toBe(45);
@@ -25,9 +24,6 @@ test("an overdrawn balance keeps its sign", () => {
 });
 
 test("uses the decimal places of the currency", () => {
-  expect(minorUnitDigits("QAR")).toBe(2);
-  expect(minorUnitDigits("KWD")).toBe(3);
-  expect(minorUnitDigits("JPY")).toBe(0);
   expect(toMajor(12345, "KWD")).toBe(12.345);
   expect(toMajor(7, "BHD")).toBe(0.007);
   expect(toMajor(12345, "JPY")).toBe(12345);
@@ -37,24 +33,4 @@ test("uses the decimal places of the currency", () => {
 test("null stays null", () => {
   expect(toMajorOrNull(null, "QAR")).toBeNull();
   expect(toMajorOrNull(250, "QAR")).toBe(2.5);
-});
-
-test("an amount filter becomes minor units by moving digits", () => {
-  expect(filterToMinor("amount", 250)).toBe(25000);
-  expect(filterToMinor("amount", 12.5)).toBe(1250);
-  expect(filterToMinor("amount", 12.05)).toBe(1205);
-  expect(filterToMinor("amount", 0.07)).toBe(7);
-  expect(filterToMinor("amount", 0)).toBe(0);
-  // Multiplying by 100 gives 1989.9999999999998 and 113.99999999999999 for these two.
-  expect(filterToMinor("amount", 19.9)).toBe(1990);
-  expect(filterToMinor("amount", 1.14)).toBe(114);
-});
-
-test("an amount filter that is not a plain amount is refused by name", () => {
-  for (const bad of [-1, 1.234, 0.1 + 0.2, 1e21, 1e-7, Number.NaN, Number.POSITIVE_INFINITY]) {
-    expect(() => filterToMinor("min_amount", bad)).toThrow(QueryError);
-    expect(() => filterToMinor("min_amount", bad)).toThrow(/^min_amount must be an amount/);
-  }
-  // Too large to hold as whole minor units.
-  expect(() => filterToMinor("max_amount", 9007199254740991)).toThrow(QueryError);
 });

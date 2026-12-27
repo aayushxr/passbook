@@ -11,12 +11,9 @@ import packageJson from "../../package.json" with { type: "json" };
 import { loadConfig } from "../config.ts";
 import {
   assertSchemaSupported,
-  getMeta,
-  LedgerNotFoundError,
-  LedgerOutdatedError,
-  LedgerTooNewError,
-  LedgerUnreadableError,
+  ledgerProblem,
   openLedger,
+  recordedPacks,
 } from "../ledger/index.ts";
 import {
   balanceHistory,
@@ -29,10 +26,7 @@ import {
 } from "../ledger/queries.ts";
 import type { Paths } from "../paths.ts";
 import type { Config } from "../types.ts";
-import { filterToMinor } from "./money.ts";
 import {
-  type AccountCurrencies,
-  type PackSummary,
   presentAccount,
   presentBalanceHistory,
   presentDetail,
@@ -41,19 +35,10 @@ import {
   presentStatus,
 } from "./present.ts";
 
-export type { PackSummary } from "./present.ts";
-
 export interface ServerDeps {
   /** An open ledger. The server only reads it. */
   db: Database;
   config: Config;
-  /** Whether `get_transaction` returns the original message text. No other tool ever does. */
-  includeRawText: boolean;
-  /**
-   * The packs `get_status` reports as loaded. `serveStdio` reads them from the ledger,
-   * where the collector records them. Leave it out and the tool reports none.
-   */
-  packs?: readonly PackSummary[];
 }
 
 // ---------------------------------------------------------------- descriptions
@@ -143,7 +128,8 @@ const listTransactionsDescription = (timezone: string): string =>
       "carried none), `occurred_at`, `value_date` (a date the bank printed, if any), " +
       "`internal` (true for both sides of a move between the user's own accounts), " +
       "`spending` (true when the row counts as spending), `account_resolution` (how the " +
-      "account was worked out; `none` means it could not be) and `template_id`.",
+      "account was worked out; `none` means it could not be), `template_id` and `reference` " +
+      "(the bank's reference, if it printed one).",
     `${MONEY_RULE} ${timeRule(timezone)} ${dateRule(timezone)}`,
     "Rows with status `posted`, `pending` and `inferred` are returned by default. Declined " +
       "rows are left out unless `statuses` names `declined`. Internal moves are returned and " +
@@ -152,11 +138,11 @@ const listTransactionsDescription = (timezone: string): string =>
     `\`spending_only\` keeps only rows that count as spending. ${SPENDING_RULE}`,
   ].join("\n\n");
 
-const getTransactionDescription = (includeRawText: boolean, timezone: string): string =>
+const getTransactionDescription = (includeMessageText: boolean, timezone: string): string =>
   [
     "Returns one transaction by its `id`: every field `list_transactions` gives for a row, " +
       "plus `message_guid`" +
-      (includeRawText
+      (includeMessageText
         ? " and `message_text`, the original text of the bank message the transaction was " +
           "read from. A gap row has no message, so its `message_guid` and `message_text` are " +
           "null."
@@ -211,7 +197,9 @@ const getStatusDescription = (timezone: string): string =>
       "have), `accounts`, `transactions` (every row, gap rows included), " +
       "`transactions_without_account`, `gaps` (rows that stand for money that moved without " +
       "a text), `packs` (the bank packs loaded, each with `id`, `name` and `templates`, its " +
-      "template count) and `timezone`.",
+      "template count), `skipped_packs` (bank packs the user added that could not be used, " +
+      "each with `dir`, its directory, and `error`, what is wrong with it: messages from that " +
+      "bank may be missing until it is corrected) and `timezone`.",
     timeRule(timezone),
   ].join("\n\n");
 
@@ -265,8 +253,8 @@ const amountInput = (meaning: string) =>
     .min(0)
     .optional()
     .describe(
-      `${meaning}, in major units with at most two decimal places, like 250 or 12.5. ` +
-        "It is compared with each row's amount in that row's own currency",
+      `${meaning}, in major units, like 250 or 12.5. It is compared with each row's amount in ` +
+        "that row's own currency",
     );
 
 const listTransactionsInput = z.strictObject({
@@ -345,18 +333,14 @@ const getBalanceHistoryInput = z.strictObject({
 
 /** An MCP server with the six tools of SPEC 12 over the ledger in `deps.db`. */
 export function createServer(deps: ServerDeps): McpServer {
-  const { db, config, includeRawText } = deps;
-  const packs = deps.packs ?? [];
-  const { timezone } = config;
+  const { db, config } = deps;
+  // Only `get_transaction` ever returns message text.
+  const { timezone, includeMessageText } = config;
 
   const server = new McpServer(
     { name: "passbook", version: packageJson.version },
     { instructions: instructions(timezone) },
   );
-
-  /** A transaction's balance is in its account's currency, which only the account knows. */
-  const accountCurrencies = (): AccountCurrencies =>
-    new Map(listAccounts(db).map((account) => [account.id, account.currency]));
 
   server.registerTool(
     "list_accounts",
@@ -381,10 +365,6 @@ export function createServer(deps: ServerDeps): McpServer {
     },
     (input) =>
       answer(() => {
-        const minor = (name: "min_amount" | "max_amount" | "amount"): number | undefined => {
-          const value = input[name];
-          return value === undefined ? undefined : filterToMinor(name, value);
-        };
         const page = listTransactions(db, {
           timezone,
           limit: input.limit,
@@ -396,15 +376,15 @@ export function createServer(deps: ServerDeps): McpServer {
           banks: input.banks,
           kinds: input.kinds,
           statuses: input.statuses,
-          minAmountMinor: minor("min_amount"),
-          maxAmountMinor: minor("max_amount"),
-          amountMinor: minor("amount"),
+          minAmount: input.min_amount,
+          maxAmount: input.max_amount,
+          amount: input.amount,
           query: input.query,
           spendingOnly: input.spending_only,
           sortBy: input.sort_by,
           sortOrder: input.sort_order,
         });
-        return presentPage(page, accountCurrencies(), timezone);
+        return presentPage(page, timezone);
       }),
   );
 
@@ -412,19 +392,19 @@ export function createServer(deps: ServerDeps): McpServer {
     "get_transaction",
     {
       title: "Get transaction",
-      description: getTransactionDescription(includeRawText, timezone),
+      description: getTransactionDescription(includeMessageText, timezone),
       inputSchema: getTransactionInput,
       annotations: READ_ONLY,
     },
     ({ id }) =>
       answer(() => {
-        const detail = getTransaction(db, id, { includeText: includeRawText });
+        const detail = getTransaction(db, id, { includeText: includeMessageText });
         if (!detail) {
           throw new QueryError(
             `no transaction has the id "${id}". Ids come from list_transactions`,
           );
         }
-        return presentDetail(detail, accountCurrencies(), timezone);
+        return presentDetail(detail, timezone);
       }),
   );
 
@@ -481,43 +461,13 @@ export function createServer(deps: ServerDeps): McpServer {
       description: getStatusDescription(timezone),
       annotations: READ_ONLY,
     },
-    () => answer(() => presentStatus(ledgerStatus(db), packs, timezone)),
+    () => answer(() => presentStatus(ledgerStatus(db), recordedPacks(db), timezone)),
   );
 
   return server;
 }
 
 // ---------------------------------------------------------------- stdio
-
-/** One line for a ledger this server cannot serve, or null for any other error. */
-function ledgerProblem(error: unknown): string | null {
-  if (error instanceof LedgerNotFoundError) {
-    return (
-      `there is no ledger at ${error.path} yet. Run \`passbook setup\`, or \`passbook collect\` ` +
-      "once, then start the server again"
-    );
-  }
-  if (error instanceof LedgerUnreadableError) {
-    return (
-      `the ledger at ${error.path} cannot be read. Run \`passbook collect\` once, or ` +
-      "`passbook setup`, so the collector finishes creating it, then start the server again"
-    );
-  }
-  if (error instanceof LedgerTooNewError) {
-    return (
-      `the ledger was written by a newer passbook (schema ${error.found}, and this one reads ` +
-      `up to ${error.supported}). Upgrade passbook, then start the server again`
-    );
-  }
-  if (error instanceof LedgerOutdatedError) {
-    return (
-      `the ledger is from an older passbook (schema ${error.found}, and this one needs ` +
-      `${error.supported}). Run \`passbook collect\` once to bring it up to date, then start ` +
-      "the server again"
-    );
-  }
-  return null;
-}
 
 function openForServing(path: string): Database {
   const db = openLedger(path, { readonly: true });
@@ -528,11 +478,6 @@ function openForServing(path: string): Database {
     throw error;
   }
   return db;
-}
-
-/** The packs the last good collector run loaded. None when no run has recorded them. */
-function recordedPacks(db: Database): PackSummary[] {
-  return JSON.parse(getMeta(db, "packs") ?? "[]") as PackSummary[];
 }
 
 /**
@@ -549,7 +494,7 @@ export async function serveStdio(paths: Paths): Promise<void> {
   try {
     db = openForServing(paths.ledgerDb);
   } catch (error) {
-    const problem = ledgerProblem(error);
+    const problem = ledgerProblem(error, "start the server again");
     if (problem === null) throw error;
     process.stderr.write(`passbook: ${problem}\n`);
     process.exitCode = 1;
@@ -557,8 +502,7 @@ export async function serveStdio(paths: Paths): Promise<void> {
   }
 
   try {
-    const packs = recordedPacks(db);
-    const server = createServer({ db, config, includeRawText: true, packs });
+    const server = createServer({ db, config });
     const closed = new Promise<void>((resolve) => {
       server.server.onclose = resolve;
     });

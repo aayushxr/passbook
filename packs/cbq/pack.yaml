@@ -14,6 +14,7 @@ templates:
 
   - id: credit-card-debited
     kind: purchase
+    card_kind: credit_card
     text: |
       Your Credit Card ending {card:last4} was debited, {currency:currency}{amount:money}
       at {merchant:text} at {occurred_at:date(HH:mm, DD-MMM-YY)}.Available Limit:
@@ -22,6 +23,7 @@ templates:
 
   - id: credit-card-used
     kind: purchase
+    card_kind: credit_card
     text: |
       Credit Card **{card:last4} used
       for {currency:currency} {amount:money}
@@ -33,6 +35,7 @@ templates:
   # The same alert with the date on a line of its own, so with no comma before it.
   - id: credit-card-used-date-line
     kind: purchase
+    card_kind: credit_card
     text: |
       Credit Card **{card:last4} used
       for {currency:currency} {amount:money}
@@ -44,6 +47,7 @@ templates:
   # Prints an available limit, so the card is a credit card.
   - id: card-used
     kind: purchase
+    card_kind: credit_card
     text: |
       Card **{card:last4} used for {currency:currency}{amount:money} at {merchant:text}
       at {occurred_at:date(HH:mm, DD-MMM-YY)} Available Limit:
@@ -57,6 +61,7 @@ templates:
 
   - id: debit-card-debited
     kind: purchase
+    card_kind: debit_card
     text: |
       Your Debit Card ending {card:last4} , debited {currency:currency}{amount:money}
       at {merchant:text} at {occurred_at:date(HH:mm, DD-MMM-YY)}. Balance:
@@ -66,6 +71,7 @@ templates:
   # Seen only for purchases in a foreign currency. It prints no balance.
   - id: debit-card-purchase
     kind: purchase
+    card_kind: debit_card
     text: |
       Your Debit Card ending {card:last4} was used for a purchase of
       {currency:currency}{amount:money} at {merchant:text}
@@ -74,6 +80,7 @@ templates:
 
   - id: debit-card-used
     kind: purchase
+    card_kind: debit_card
     text: |
       Debit Card **{card:last4} used
       for {currency:currency} {amount:money}
@@ -84,6 +91,7 @@ templates:
 
   - id: debit-card-used-date-line
     kind: purchase
+    card_kind: debit_card
     text: |
       Debit Card **{card:last4} used
       for {currency:currency} {amount:money}
@@ -95,6 +103,7 @@ templates:
   # Seen only for purchases in a foreign currency. It prints no balance.
   - id: debit-card-used-no-balance
     kind: purchase
+    card_kind: debit_card
     text: |
       Debit Card **{card:last4} used
       for {currency:currency} {amount:money}
@@ -106,6 +115,7 @@ templates:
 
   - id: debit-card-cash-withdrawal
     kind: cash_withdrawal
+    card_kind: debit_card
     text: |
       Debit Card ending {card:last4} was used for Cash Withdrawal:
       {currency:currency}{amount:money} at {merchant:text}
@@ -124,6 +134,7 @@ templates:
   - id: credit-card-declined
     kind: purchase
     status: declined
+    card_kind: credit_card
     text: |
       Dear Customer, we have noticed that your transaction on Credit Card ending with
       {card:last4} for {currency:currency} {amount:money} at {merchant:text}
@@ -134,6 +145,7 @@ templates:
   - id: card-declined-limit
     kind: purchase
     status: declined
+    card_kind: credit_card
     text: |
       Transaction on Card **{card:last4} for {currency:currency} {amount:money}
       at {merchant:text} on {occurred_at:date(HH:mm, DD-MMM-YY)} declined for insufficient
@@ -157,6 +169,7 @@ templates:
   - id: debit-card-declined-funds
     kind: purchase
     status: declined
+    card_kind: debit_card
     text: |
       Dear Customer, we have noticed that your transaction on Debit Card ending with
       {card:last4} for {currency:currency} {amount:money} at {merchant:text} on
@@ -169,6 +182,7 @@ templates:
   # The available limit is printed without a currency.
   - id: credit-card-reversal
     kind: refund
+    card_kind: credit_card
     text: |
       Transaction reversed
       {currency:currency} {amount:money}
@@ -197,12 +211,14 @@ templates:
       {currency:currency}{amount:money} at {occurred_at:date(HH:mm, DD-MMM-YY)}.
       Available limit: {balance_currency:currency}{balance:money}
 
+  # Names no card, so the available limit is discarded: it is the balance of an account
+  # nobody can tell.
   - id: credit-card-bill-payment
     kind: card_payment
     text: |
       Thank you for your Credit Card bill payment of
       {currency:currency} {amount:money} at {occurred_at:date(HH:mm, DD-MMM-YY)}.
-      Your available limit: {balance_currency:currency} {balance:money}.
+      Your available limit: {_:currency} {_:money}.
 
   # ------------------------------------------------------------ Credit card payments, account side
   # The account is debited, so the direction is debit. The kind stays card_payment, which

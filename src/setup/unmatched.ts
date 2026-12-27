@@ -1,18 +1,15 @@
 // The text of `passbook unmatched`. The ledger holds no text for these messages, so
 // showing them means reading Messages again (SPEC 2, rules 1 and 5).
 
-import { localTime } from "../mcp/time.ts";
 import {
   MessagesNotFoundError,
   MessagesPermissionError,
   openMessages,
   readByGuids,
 } from "../messages/index.ts";
-import { normalise, senderKey } from "../text.ts";
+import { count, firstWords, openingKey, senderKey } from "../text.ts";
+import { localTime } from "../time.ts";
 import type { IncomingMessage, MessageRow } from "../types.ts";
-
-/** Words that open a message and name its group, as in `passbook mask`. */
-const GROUP_WORDS = 5;
 
 /** One line per sender, the most messages first. No message text. */
 export function unmatchedCounts(rows: MessageRow[]): string {
@@ -87,15 +84,6 @@ function senderHeading(rows: MessageRow[]): string {
   return `${printable(rows.at(-1)?.sender ?? "")}: ${count(rows.length, "message")}`;
 }
 
-/** The first words with digits removed, so that amounts do not split a group. */
-function openingKey(text: string): string {
-  return firstWords(text.replace(/\p{Nd}/gu, "")).toLowerCase();
-}
-
-function firstWords(text: string): string {
-  return normalise(text).split(" ").slice(0, GROUP_WORDS).join(" ");
-}
-
 /** Anyone can send a text, so drop the control characters that would drive a terminal. */
 function printable(text: string): string {
   return text.replace(/\r\n?/g, "\n").replace(/(?![\n\t])\p{Cc}/gu, "");
@@ -108,8 +96,4 @@ function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
 /** Groups of one size keep their order. */
 function largestFirst<T>(groups: T[][]): T[][] {
   return groups.sort((a, b) => b.length - a.length);
-}
-
-function count(amount: number, noun: string): string {
-  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 }

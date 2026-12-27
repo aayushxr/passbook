@@ -2,8 +2,8 @@ import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { openLedger } from "../ledger/index.ts";
-import { type TempLedger, tempLedger } from "../ledger/testing.ts";
+import { openLedger, recordPacks, replaceDerived } from "../ledger/index.ts";
+import { makeTransaction, type TempLedger, tempLedger } from "../ledger/testing.ts";
 import { createServer, type ServerDeps } from "./index.ts";
 import { GAP_ID, id, SAV, seedLedger, TEXT_MARK, testConfig, VISA } from "./testing.ts";
 
@@ -57,7 +57,7 @@ beforeAll(async () => {
   ledger = tempLedger();
   seedLedger(ledger.db);
   reader = openLedger(ledger.path, { readonly: true });
-  session = await connect({ db: reader, config: testConfig(), includeRawText: true });
+  session = await connect({ db: reader, config: testConfig() });
 });
 
 afterAll(async () => {
@@ -228,6 +228,7 @@ describe("list_transactions", () => {
       spending: true,
       account_resolution: "card_link",
       template_id: "debit-card-purchase",
+      reference: null,
     });
     expect(data.transactions[1]).toMatchObject({ amount: 120.5, amount_minor: 12050 });
   });
@@ -257,6 +258,33 @@ describe("list_transactions", () => {
       balance_minor: null,
       balance_currency: null,
     });
+  });
+
+  test("gives the bank's reference and a balance's own currency with no account", async () => {
+    const ledger = tempLedger();
+    replaceDerived(ledger.db, {
+      accounts: [],
+      cards: [],
+      transactions: [
+        makeTransaction("g-ref", {
+          currency: "USD",
+          balanceMinor: 1595500,
+          balanceCurrency: "QAR",
+          reference: "FT0012345",
+        }),
+      ],
+    });
+    const own = await connect({ db: ledger.db, config: testConfig() });
+    try {
+      const { data } = await own.call("list_transactions", {});
+      const row = { balance: 15955, balance_currency: "QAR", reference: "FT0012345" };
+      expect(data.transactions[0]).toMatchObject(row);
+      const one = await own.call("get_transaction", { id: data.transactions[0].id });
+      expect(one.data).toMatchObject(row);
+    } finally {
+      await own.close();
+      ledger.cleanup();
+    }
   });
 
   test("a gap row says when the money moved and names no message", async () => {
@@ -300,7 +328,7 @@ describe("list_transactions", () => {
   });
 
   test("another timezone moves both the filter and the times shown", async () => {
-    const utc = await connect({ db: reader, config: testConfig("UTC"), includeRawText: false });
+    const utc = await connect({ db: reader, config: testConfig({ timezone: "UTC" }) });
     try {
       const day = await utc.call("list_transactions", { end_date: "2025-03-10" });
       expect(ids(day)).toEqual([id("b"), id("a")]);
@@ -349,7 +377,7 @@ describe("list_transactions", () => {
       sort_order: "asc",
       limit: 3,
     });
-    expect(ids(reply)).toEqual([id("k"), id("h"), id("a")]);
+    expect(ids(reply)).toEqual([id("k"), id("h"), id("i")]);
   });
 
   test("pages with the cursor until every row has been seen once", async () => {
@@ -403,8 +431,8 @@ describe("list_transactions", () => {
       [{ amount: 50, min_amount: 10 }, "amount cannot be combined with min_amount or max_amount"],
       [{ cursor: "not-a-cursor" }, "cursor is not one this server issued"],
       [
-        { max_amount: 1.234 },
-        "max_amount must be an amount of zero or more with at most two decimal places, like 250 or 12.5",
+        { max_amount: 1.23456 },
+        "max_amount must be an amount of zero or more with at most four decimal places, like 250 or 12.5",
       ],
     ];
     for (const [args, message] of cases) {
@@ -474,8 +502,8 @@ describe("get_transaction", () => {
     }
   });
 
-  test("without includeRawText the text never leaves, and the description says so", async () => {
-    const quiet = await connect({ db: reader, config: testConfig(), includeRawText: false });
+  test("with include_message_text off the text never leaves, and the description says so", async () => {
+    const quiet = await connect({ db: reader, config: testConfig({ includeMessageText: false }) });
     try {
       const reply = await quiet.call("get_transaction", { id: id("h") });
       expect(reply.isError).toBe(false);
@@ -660,7 +688,7 @@ describe("get_balance_history", () => {
 });
 
 describe("get_status", () => {
-  test("reports the ledger's state, with no packs unless it was given some", async () => {
+  test("reports the ledger's state, with no packs before a run recorded any", async () => {
     const reply = await session.call("get_status");
     expect(reply.isError).toBe(false);
     expect(reply.data).toEqual({
@@ -685,32 +713,29 @@ describe("get_status", () => {
       transactions_without_account: 1,
       gaps: 1,
       packs: [],
+      skipped_packs: [],
     });
   });
 
-  test("reports the packs it was given, with their template counts", async () => {
+  test("reports the packs of the newest run, not those of when the server started", async () => {
     const packs = [
       { id: "qnb", name: "Qatar National Bank", templates: 14 },
       { id: "cbq", name: "Commercial Bank", templates: 9 },
     ];
-    const withPacks = await connect({
-      db: reader,
-      config: testConfig(),
-      includeRawText: true,
-      packs,
-    });
+    const skipped = [{ dir: "dunebank", error: "pack dunebank: name is missing" }];
+    recordPacks(ledger.db, { loaded: packs, skipped, known: [] });
     try {
-      const { data } = await withPacks.call("get_status");
-      expect(data.packs).toEqual(packs);
+      const { data } = await session.call("get_status");
+      expect(data).toMatchObject({ packs, skipped_packs: skipped });
     } finally {
-      await withPacks.close();
+      recordPacks(ledger.db, { loaded: [], skipped: [], known: [] });
     }
   });
 
   test("an empty ledger has no last run and no last message", async () => {
     const empty = tempLedger();
     const emptyReader = openLedger(empty.path, { readonly: true });
-    const fresh = await connect({ db: emptyReader, config: testConfig(), includeRawText: true });
+    const fresh = await connect({ db: emptyReader, config: testConfig() });
     try {
       const { data } = await fresh.call("get_status");
       expect(data).toMatchObject({
@@ -753,7 +778,7 @@ describe("privacy", () => {
   test("an unexpected failure is reported by name only", async () => {
     const doomed = tempLedger();
     const doomedReader = openLedger(doomed.path, { readonly: true });
-    const broken = await connect({ db: doomedReader, config: testConfig(), includeRawText: true });
+    const broken = await connect({ db: doomedReader, config: testConfig() });
     doomedReader.close();
     try {
       for (const [name, args] of [

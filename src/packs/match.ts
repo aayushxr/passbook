@@ -43,10 +43,13 @@ function toEvent(
     status: fields.pending === true ? "pending" : template.status,
     amountMinor: typeof fields.amount === "number" ? fields.amount : null,
     currency: text("currency") ?? pack.currency,
+    ...(typeof fields.amount === "number" &&
+      fields.currency === undefined && { currencyAssumed: true }),
     approximate: fields.approximate === true,
     ...withoutUndefined({
       account: text("account"),
       card: text("card"),
+      cardKind: template.cardKind,
       merchant: text("merchant"),
       counterparty: text("counterparty"),
       balanceMinor: typeof fields.balance === "number" ? fields.balance : undefined,

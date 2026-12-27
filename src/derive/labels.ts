@@ -1,6 +1,6 @@
 // Reads the account and card an event names, against the labels its pack declares.
 
-import type { LabelKind, Pack, ParsedEvent } from "../types.ts";
+import type { LabelKind, PackFacts, ParsedEvent } from "../types.ts";
 
 /** What one event names. At most one value per slot. */
 export interface EventLabels {
@@ -24,9 +24,9 @@ const SLOT: Record<LabelKind, Slot> = {
  * compared without regard to case and returned in the pack's spelling, so one account
  * never gets two ids.
  */
-function classify(
+export function classify(
   value: string,
-  pack: Pack | undefined,
+  pack: PackFacts | undefined,
 ): { label: string; kind: LabelKind } | null {
   let best: { label: string; kind: LabelKind; length: number } | null = null;
   for (const { prefix, kind } of pack?.labels ?? []) {
@@ -45,7 +45,7 @@ function classify(
  * the pack does not list is a deposit account when it came in `account`, which is what
  * that field means, and a bare card when it came in `card`.
  */
-export function readLabels(event: ParsedEvent, pack: Pack | undefined): EventLabels {
+export function readLabels(event: ParsedEvent, pack: PackFacts | undefined): EventLabels {
   const labels: EventLabels = { deposit: null, creditCard: null, debitCard: null, bareCard: null };
   const put = (value: string | undefined, fallback: Slot) => {
     if (value === undefined || value === "") return;

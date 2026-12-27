@@ -4,7 +4,15 @@ import type { Database } from "bun:sqlite";
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { EXAMPLE_CONFIG, loadConfig } from "../config.ts";
-import { LedgerTooNewError, openLedger, SCHEMA_VERSION, schemaVersion } from "../ledger/index.ts";
+import {
+  type FinishedRun,
+  finishedRunAfter,
+  LedgerTooNewError,
+  newestRunId,
+  openLedger,
+  SCHEMA_VERSION,
+  schemaVersion,
+} from "../ledger/index.ts";
 import type { Paths } from "../paths.ts";
 import {
   agentPlist,
@@ -118,19 +126,6 @@ function shellQuote(word: string): string {
 
 // ---------------------------------------------------------------- the agent's run
 
-interface FinishedRun {
-  ok: number;
-  error: string | null;
-  seen: number;
-}
-
-/** 0 when no run has been recorded. */
-function newestRunId(ledger: Database): number {
-  if (schemaVersion(ledger) === 0) return 0;
-  const row = ledger.query<{ id: number | null }, []>("SELECT MAX(id) AS id FROM runs").get();
-  return row?.id ?? 0;
-}
-
 async function waitForRun(
   ledger: Database,
   previousRun: number,
@@ -155,17 +150,6 @@ async function waitForRun(
     `the background collector recorded no run within ${seconds} seconds. See ${paths.collectLog} ` +
       `and \`launchctl print ${agentTarget(system)}\`, then run \`passbook setup\` again`,
   );
-}
-
-function finishedRunAfter(ledger: Database, id: number): FinishedRun | null {
-  // The agent creates the tables when this is its first run ever.
-  if (schemaVersion(ledger) === 0) return null;
-  return ledger
-    .query<FinishedRun, [number]>(
-      `SELECT ok, error, seen FROM runs
-       WHERE id > ? AND finished_at IS NOT NULL ORDER BY id LIMIT 1`,
-    )
-    .get(id);
 }
 
 async function failForRun(

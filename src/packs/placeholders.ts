@@ -1,8 +1,8 @@
 // Placeholder types (SPEC 6.2) and the field vocabulary (SPEC 6.3).
 
+import { MONEY_PATTERN, toMinorUnits } from "../money.ts";
 import type { PackLabel, TemplateFields } from "../types.ts";
 import { parseDateFormat } from "./dates.ts";
-import { MONEY_PATTERN, toMinorUnits } from "./money.ts";
 import { exactPattern, literalPattern } from "./regex.ts";
 
 /** `date(FORMAT)` is `date` when the format has no time of day and `datetime` when it has. */

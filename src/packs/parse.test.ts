@@ -384,6 +384,16 @@ describe("pack errors", () => {
       /: field amount takes money, not word$/,
     ],
     [
+      "a card kind that is not one",
+      withTemplate({ card_kind: "deposit", text: "Card {card:label}" }),
+      /: card_kind must be/,
+    ],
+    [
+      "a card kind on a template with no card",
+      withTemplate({ card_kind: "credit_card", text: "Paid {amount:money}" }),
+      /: card_kind says what the card is, and the template captures no card$/,
+    ],
+    [
       "an optional mark in types",
       withTemplate({ regex: "Paid (?<amount>\\S+)", types: { amount: "money?" } }),
       /: "money\?" is not a placeholder type/,

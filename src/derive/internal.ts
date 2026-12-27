@@ -1,8 +1,21 @@
 // Pairs the two sides of a move between the user's own accounts (SPEC 10.3).
 
-import type { Transaction } from "../types.ts";
+import type { Transaction, TransactionKind } from "../types.ts";
 
 const PAIR_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * What a move between two accounts can look like. Money spent at a merchant, taken out in
+ * cash or charged by the bank went to someone else, whatever another account shows.
+ */
+const MOVES: ReadonlySet<TransactionKind> = new Set([
+  "transfer_out",
+  "transfer_in",
+  "card_payment",
+  "debit",
+  "credit",
+  "gap",
+]);
 
 interface Side {
   tx: Transaction;
@@ -25,7 +38,8 @@ function isGap(side: Side): boolean {
 
 /**
  * Sets `internal` on both rows of every pair. A pair is a debit and a credit of the
- * same amount and currency on two different accounts, at most ten minutes apart.
+ * same amount and currency on two different accounts, at most ten minutes apart, each of
+ * a kind that can be such a move.
  *
  * A gap row's money moved somewhere between the events on each side of it, so its time
  * is that whole window and the other side may fall anywhere inside it. Two gap rows
@@ -37,6 +51,7 @@ function isGap(side: Side): boolean {
 export function markInternal(transactions: Transaction[]): void {
   const groups = new Map<string, { debits: Side[]; credits: Side[] }>();
   transactions.forEach((tx, index) => {
+    if (!MOVES.has(tx.kind)) return;
     if (tx.accountId === null || tx.amountMinor === null || tx.status === "declined") return;
     const end = Date.parse(tx.occurredAt);
     const start = tx.windowStart === null ? end : Math.min(end, Date.parse(tx.windowStart));

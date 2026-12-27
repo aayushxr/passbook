@@ -1,6 +1,7 @@
 // Turns query results into what a tool returns: snake_case names, every amount in both
 // major and minor units with its currency, and times in the config's timezone (SPEC 12).
 
+import type { RecordedPacks } from "../ledger/index.ts";
 import {
   type AccountSummary,
   type BalanceHistory,
@@ -10,20 +11,9 @@ import {
   type TransactionDetail,
   type TransactionPage,
 } from "../ledger/queries.ts";
+import { localTime, localTimeOrNull } from "../time.ts";
 import type { Transaction } from "../types.ts";
 import { toMajor, toMajorOrNull } from "./money.ts";
-import { localTime, localTimeOrNull } from "./time.ts";
-
-/** What `get_status` says about one loaded pack. */
-export interface PackSummary {
-  id: string;
-  name: string;
-  /** How many templates the pack holds. */
-  templates: number;
-}
-
-/** Account id to the currency its balance is in. */
-export type AccountCurrencies = ReadonlyMap<string, string>;
 
 export function presentAccount(account: AccountSummary, timezone: string) {
   const { currency } = account;
@@ -64,16 +54,7 @@ export function presentAccount(account: AccountSummary, timezone: string) {
  * One transaction. A balance is in the currency of the account, which is not always the
  * currency of the amount: a card purchase abroad is one example.
  */
-export function presentTransaction(
-  transaction: Transaction,
-  accountCurrencies: AccountCurrencies,
-  timezone: string,
-) {
-  const t = transaction;
-  const balanceCurrency =
-    t.balanceMinor === null
-      ? null
-      : ((t.accountId === null ? undefined : accountCurrencies.get(t.accountId)) ?? t.currency);
+export function presentTransaction(t: Transaction, timezone: string) {
   return {
     id: t.id,
     bank: t.bank,
@@ -88,9 +69,9 @@ export function presentTransaction(
     approximate: t.approximate,
     merchant: t.merchant,
     counterparty: t.counterparty,
-    balance: balanceCurrency === null ? null : toMajorOrNull(t.balanceMinor, balanceCurrency),
+    balance: t.balanceCurrency === null ? null : toMajorOrNull(t.balanceMinor, t.balanceCurrency),
     balance_minor: t.balanceMinor,
-    balance_currency: balanceCurrency,
+    balance_currency: t.balanceCurrency,
     occurred_at: localTime(t.occurredAt, timezone),
     value_date: t.valueDate,
     window_start: localTimeOrNull(t.windowStart, timezone),
@@ -98,29 +79,22 @@ export function presentTransaction(
     spending: isSpending(t),
     account_resolution: t.accountResolution,
     template_id: t.templateId,
+    reference: t.reference,
   };
 }
 
-export function presentPage(
-  page: TransactionPage,
-  accountCurrencies: AccountCurrencies,
-  timezone: string,
-) {
+export function presentPage(page: TransactionPage, timezone: string) {
   return {
-    transactions: page.transactions.map((t) => presentTransaction(t, accountCurrencies, timezone)),
+    transactions: page.transactions.map((t) => presentTransaction(t, timezone)),
     count: page.count,
     next_cursor: page.nextCursor,
   };
 }
 
 /** The full row. `message_text` is present only when the query was asked for the text. */
-export function presentDetail(
-  detail: TransactionDetail,
-  accountCurrencies: AccountCurrencies,
-  timezone: string,
-) {
+export function presentDetail(detail: TransactionDetail, timezone: string) {
   return {
-    ...presentTransaction(detail, accountCurrencies, timezone),
+    ...presentTransaction(detail, timezone),
     message_guid: detail.messageGuid,
     ...(detail.rawText !== undefined && { message_text: detail.rawText }),
   };
@@ -162,11 +136,7 @@ export function presentBalanceHistory(history: BalanceHistory, timezone: string)
   };
 }
 
-export function presentStatus(
-  status: LedgerStatus,
-  packs: readonly PackSummary[],
-  timezone: string,
-) {
+export function presentStatus(status: LedgerStatus, packs: RecordedPacks, timezone: string) {
   const run = status.lastRun;
   return {
     timezone,
@@ -189,6 +159,11 @@ export function presentStatus(
     transactions: status.transactions,
     transactions_without_account: status.transactionsWithoutAccount,
     gaps: status.gaps,
-    packs: packs.map((pack) => ({ id: pack.id, name: pack.name, templates: pack.templates })),
+    packs: packs.loaded.map((pack) => ({
+      id: pack.id,
+      name: pack.name,
+      templates: pack.templates,
+    })),
+    skipped_packs: packs.skipped.map(({ dir, error }) => ({ dir, error })),
   };
 }

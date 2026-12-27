@@ -108,10 +108,10 @@ All six tools are read-only.
 |---|---|
 | `list_accounts` | Accounts and credit cards, with the last balance a text reported |
 | `list_transactions` | Transactions, filtered by date, account, bank, kind, status, amount or text |
-| `get_transaction` | One transaction, including the original text message |
+| `get_transaction` | One transaction, including the original text message unless you turn that off |
 | `get_spending_summary` | Spending per currency, grouped by merchant, account, day, month or kind |
 | `get_balance_history` | The balances that texts reported for one account over time |
-| `get_status` | When the collector last ran, how many texts matched, and which packs are loaded |
+| `get_status` | When the collector last ran, how many texts matched, which packs are loaded and which were skipped |
 
 Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments and gap rows. Refunds are not subtracted.
 
@@ -124,7 +124,7 @@ Spending covers purchases, cash withdrawals, outgoing transfers, fees and other 
 | `passbook unmatched [--show]` | Counts texts that no template matched, by sender. `--show` prints them |
 | `passbook collect [--rebuild]` | Runs the collector once. `--rebuild` parses every stored message again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
-| `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack |
+| `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack. `--redact <word>` replaces a word everywhere, such as your name |
 | `passbook pack test <dir>` | Checks a pack against its sample messages |
 | `passbook uninstall` | Removes the background collector. Keeps the ledger and config |
 
@@ -137,23 +137,29 @@ If `passbook` is not on your `PATH`, use `dist/passbook`.
 Settings live in `~/.config/passbook/config.toml`. Every key is optional.
 
 ```toml
+include_message_text = true     # false keeps the text of messages from the assistant
+
 [banks.qnb]
 since = "2026-01-01"            # leave out older messages
 default_account = "SAVPLUS1"    # used when a text names no account
 
 [accounts."qnb:SAVPLUS1"]
 nickname = "Savings"
+currency = "QAR"                # only needed when the bank does not print it
 
 [accounts."qnb:VISA2"]
-credit_limit = 20000            # in riyals, lets passbook work out what you owe
+credit_limit = 20000            # in the account's currency, lets passbook work out what you owe
 
 [cards."qnb:MDEBIT2"]
 account = "qnb:SAVPLUS1"        # the account this debit card draws on
+
+[cards."cbq:1234"]
+account = "cbq:CUR1"            # a card the bank names only by its last four digits
 ```
 
 Account and card ids have the form `<pack id>:<label>`, where the label is the short name the bank prints in its texts. `list_accounts` shows the ids passbook has found. Changes apply on the next collector run.
 
-passbook usually works out which account a debit card draws on by comparing balances. Set it under `[cards]` when it cannot.
+passbook usually works out which account a debit card draws on by comparing balances. Set it under `[cards]` when it cannot. A card its texts call a credit card is not linked to a deposit account, even if you set it, because the limit it prints is not that account's balance.
 
 ## Limits
 
@@ -161,7 +167,8 @@ passbook usually works out which account a debit card draws on by comparing bala
 - A balance is the last one a text reported. It can be out of date.
 - When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported.
 - Links between debit cards and accounts, and moves between your own accounts, are also inferred.
-- Commercial Bank's card texts often give only the last four digits of the card. Those transactions are listed, but not tied to an account.
+- Commercial Bank's card texts often give only the last four digits of the card. Debit card transactions are tied to an account once the balances show which one, or when you set it. Credit card transactions are listed, but not tied to an account.
+- When passbook cannot tell which account a transaction is on, it leaves the account empty.
 - The ledger is not encrypted. It holds the full text of every message that matched a transaction template.
 - There is no remote access yet. The MCP client has to run on the same Mac.
 

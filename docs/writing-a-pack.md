@@ -23,21 +23,30 @@ bun run passbook mask --sender "DuneBank" --out ~/dunebank/fixtures.json
 ```text
 Wrote 9 fixtures to /Users/you/dunebank/fixtures.json, from 11 messages.
 Skipped 2 groups with fewer than 3 messages.
+Kept these words: Dune Bank card purchase Amount QAR At Time Balance transfer received Account From Date passcode Use it to approve a payment of Do not share
+If one is personal, such as your name, run this again with --redact <word>.
 Read the file before you share it. Masking by rule can miss a name.
 ```
 
 The command replaces the file if it already exists, so do not run it again over fixtures you have edited.
 
-It sorts messages into groups by their first five words, ignoring digits. In each group, words that every message shares are kept as the bank's wording. Words that differ are replaced with made-up ones. Digits and dates become random.
+It sorts messages into groups by their first five words, ignoring numbers. In each group, words that every message shares are kept as the bank's wording. Words that differ are replaced with made-up ones. Digits and dates become random.
 
-Two options change what you get:
+Look for your own name in the words it kept. To replace a word everywhere, name it with `--redact`. You can give the option more than once:
 
+```sh
+bun run passbook mask --sender "DuneBank" --out ~/dunebank/fixtures.json --redact Hamad --redact Alpha
+```
+
+Three options change what you get:
+
+- `--redact <word>` replaces a word wherever it stands, in capitals or lowercase. It must be the whole word as the bank writes it.
 - `--min-count <n>` sets how many messages a group needs. The default is 3 and the lowest is 2. Smaller groups are skipped, because one message cannot show which words are fixed.
 - `--samples <n>` sets how many messages to write per group. The default is 3.
 
 ### Read the masked file
 
-Read every message before you share the file or commit it. Masking keeps any word that is the same in every message of a group. If each text starts with "Dear" and your name, your name is still there. So is a shop, if every message in the group came from that shop.
+Read every message before you share the file or commit it. Masking keeps any word that is the same in every message of a group. If each text starts with "Dear" and your name, your name is still there unless you gave it to `--redact`. So is a shop, if every message in the group came from that shop.
 
 Replace anything personal by hand with something invented.
 
@@ -116,7 +125,7 @@ The keys above `templates` describe the bank:
 | `id` | Short name in lowercase letters, digits, `-` and `_`. Account ids start with it |
 | `name` | The bank's name |
 | `country` | Two-letter country code |
-| `currency` | The currency to assume when a text prints none |
+| `currency` | The currency to assume when neither the texts nor the config say what an account is in |
 | `timezone` | The time zone the bank prints times in |
 | `senders` | Every sender name the bank uses |
 | `labels` | The short names the bank prints for accounts and cards, without the number at the end. Leave it out if the bank prints none |
@@ -212,11 +221,12 @@ The test also fails when:
 
 - a fixture has no `expect`
 - a fixture matches more than one template
+- a fixture expects `matched` and its text mentions a passcode or PIN
 - a template has no fixture that uses it
 
 ## 5. Use the pack
 
-Copy the pack into your local packs directory, but only once it passes. A local pack that does not load stops the collector for every bank until you fix or remove it.
+Copy the pack into your local packs directory once it passes. passbook skips a local pack that does not load and carries on with the other banks. `passbook status` then names the pack and the problem. Messages it had already read are kept, and new ones are read once you correct the pack.
 
 ```sh
 mkdir -p ~/.config/passbook/packs
@@ -249,6 +259,7 @@ Read every fixture again for real names, numbers and amounts. Then follow [Bank 
 | `text` or `regex` | The wording. Use exactly one |
 | `status` | `posted`, `pending` or `declined`. The default is `posted` |
 | `direction` | `debit` or `credit`, when the default for the kind is wrong |
+| `card_kind` | `debit_card` or `credit_card`, for a card captured with `last4`. Leave it out if the text does not say which it is |
 | `set` | Fixed values to add, such as `{ approximate: true }` |
 | `types` | Placeholder types for a `regex` template |
 
@@ -307,11 +318,15 @@ The text types are `text`, `word`, `digits`, `last4` and `label`. Each field can
 
 Capture the balance whenever the bank prints it. passbook uses balances to link debit cards to accounts and to notice missing texts.
 
-If the bank prints a label for a card, use `label`. With `last4`, passbook records the card but cannot tie the transaction to an account.
+If a text names no card or account, do not capture a credit card's available limit as `balance`. Match it with `{_:money}`. Otherwise passbook could take it for the balance of a deposit account.
+
+If a text prints an amount or a balance without a currency, leave `currency` or `balance_currency` out. passbook then uses the account's currency.
+
+If the bank prints a label for a card, use `label`. If it prints only the last four digits, use `last4`, and set `card_kind` when the text says "credit card" or "debit card" or prints an available limit. passbook ties a debit card to a deposit account by its balances. It does not tie a credit card named by four digits to any account.
 
 ### Passcodes
 
-Give every passcode, PIN and activation code message an `ignore` template, and match the code with `{_:digits}`. passbook keeps the full text of messages that match any other kind, so a passcode message must never match a transaction template. The pack test cannot check this for you.
+Give every passcode, PIN and activation code message an `ignore` template, and match the code with `{_:digits}`. passbook keeps the full text of messages that match any other kind, so a passcode message must never match a transaction template. The pack test fails when a fixture expects `matched` and its text mentions a passcode, PIN or similar, but it can only check the messages in your fixtures.
 
 ### Regex templates
 

@@ -31,6 +31,7 @@ templates:
     text: "Transfer to {account:label} of {amount:money} from {counterparty:text?} on {value_date:date(DD-MM-YYYY)}."
   - id: card-ending
     kind: cash_withdrawal
+    card_kind: debit_card
     text: "Card ending {card:last4} withdrew {currency:currency}{amount:money} at {occurred_at:date(hh:mm A, DD-MMM-YY)}."
   - id: declined
     kind: purchase
@@ -147,6 +148,22 @@ describe("text templates", () => {
     });
     const midnight = matched(match("Card ending 4321 withdrew QAR5 at 12:30 AM, 01-Jan-21."));
     expect(midnight.fields.occurred_at).toBe("2020-12-31T21:30:00.000Z");
+  });
+
+  test("the event says what the card is when the template does", () => {
+    const ending = matched(match("Card ending 4321 withdrew QAR5 at 07:05 PM, 09-Jul-20."));
+    expect(ending.event).toMatchObject({ card: "4321", cardKind: "debit_card" });
+    // It is about the text and not in it, so it is not one of the fields.
+    expect(ending.fields).not.toHaveProperty("card_kind");
+    const silent = matched(match("Card **4321 spent 5 on 07:05, 09-Jul-20 at NOOR"));
+    expect(silent.event).not.toHaveProperty("cardKind");
+  });
+
+  test("the event says when the bank printed no currency", () => {
+    const bare = matched(match("Card **4321 spent 5 on 07:05, 09-Jul-20 at NOOR"));
+    expect(bare.event).toMatchObject({ amountMinor: 500, currency: "QAR", currencyAssumed: true });
+    const printed = matched(match("Card ending 4321 withdrew QAR5 at 07:05 PM, 09-Jul-20."));
+    expect(printed.event).not.toHaveProperty("currencyAssumed");
   });
 
   test("an amount with more decimal places than its currency allows does not match", () => {

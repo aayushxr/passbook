@@ -1,9 +1,11 @@
-// Which account each event belongs to, and which account each debit card draws on
-// (SPEC 10.1).
+// Which account each event belongs to, which account each card draws on, and the order the
+// events happened in (SPEC 10.1, 10.2). One walk settles all three, because each depends
+// on the balances the others leave behind.
 
-import type { AccountResolution, CardLinkSource, Config } from "../types.ts";
-import { type Balance, balanceOf, continues } from "./balance.ts";
-import { type Row, splitId } from "./rows.ts";
+import type { AccountResolution, CardLinkSource, Transaction } from "../types.ts";
+import { Chain, REORDER_WINDOW_MS } from "./chain.ts";
+import type { Known } from "./known.ts";
+import type { Row } from "./rows.ts";
 
 export interface CardLink {
   accountId: string | null;
@@ -15,91 +17,203 @@ export interface Resolved {
   resolution: AccountResolution;
 }
 
-/** What is known about the whole history before any event is resolved. */
-export interface Known {
-  config: Config;
-  /** Deposit account ids per bank, from labels and from card links in config. */
-  depositsByBank: Map<string, Set<string>>;
-  /** Ids of credit card accounts. Every other account is a deposit account. */
-  creditCardAccounts: Set<string>;
+export interface Walk {
+  /** Every row, in arrival order but for the texts that swapped places. */
+  order: Row[];
+  resolved: Map<Row, Resolved>;
+  /** Gap rows, keyed by the row each one comes before. */
+  gaps: Map<Row, Transaction>;
+  chains: Map<string, Chain>;
 }
 
 const NONE: Resolved = { accountId: null, resolution: "none" };
 
-/** A debit card links to the account with at least this many continuations. */
+/** A card links to the account with at least this many continuations. */
 const MIN_CONTINUATIONS = 3;
 /** And at least this many times the runner-up's. */
 const LEAD_OVER_RUNNER_UP = 2;
 
+/** An event is `open` when only the balances can say which account it is on. */
+type Place = { open: false; resolved: Resolved } | { open: true; card: string | null };
+
+const placed = (accountId: string | null, resolution: AccountResolution): Place => ({
+  open: false,
+  resolved: accountId === null ? NONE : { accountId, resolution },
+});
+
+/** The account comes from config or from there being only one, not from the text. */
+const isGuess = ({ resolution }: Resolved): boolean =>
+  resolution === "default" || resolution === "sole";
+
 /**
- * Walks the events in order, keeping each deposit account's last known balance, and
- * resolves every event.
+ * Walks the events in order, keeping each account's balance chain, and resolves every
+ * event.
  *
- * A debit card missing from `links` is one whose link is still to be inferred. Its
- * events resolve to no account, but each one that continues a deposit account's balance
- * is reported through `onContinuation` and moves that balance on, so that a run of card
+ * A card missing from `links` is one whose link is still to be inferred. Its events
+ * resolve to no account, but each one that continues a deposit account's balance is
+ * reported through `onContinuation` and moves that balance on, so that a run of card
  * purchases keeps continuing the same account.
  */
-export function resolveAccounts(
+export function walk(
   rows: Row[],
   links: Map<string, CardLink>,
   known: Known,
   onContinuation?: (cardId: string, accountId: string) => void,
-): Resolved[] {
-  const balances = new Map<string, Balance>();
+): Walk {
+  const order = [...rows];
+  const resolved = new Map<Row, Resolved>();
+  const gaps = new Map<Row, Transaction>();
+  const chains = new Map<string, Chain>();
 
-  const continued = (row: Row): string[] => {
-    const ids: string[] = [];
-    for (const [id, balance] of balances) {
-      if (splitId(id, row.tx.bank).bank === row.tx.bank && continues(balance, row)) ids.push(id);
+  /** The bank's default account, or its only one, for an event no balance can place. */
+  const fallback = (row: Row): Resolved => {
+    const { bank } = row.tx;
+    const { event } = row;
+    // A balance printed in another currency than the account's is some other account's.
+    const canBe = (id: string) =>
+      event.balanceCurrency === undefined || event.balanceCurrency === known.currencyOf(id, row);
+    const configured = known.config.banks[bank]?.defaultAccount;
+    if (configured) {
+      const accountId = configured.startsWith(`${bank}:`) ? configured : `${bank}:${configured}`;
+      return canBe(accountId) ? { accountId, resolution: "default" } : NONE;
     }
-    return ids;
+    const [sole, ...others] = known.depositsByBank.get(bank) ?? [];
+    if (sole === undefined || others.length > 0 || !canBe(sole)) return NONE;
+    return { accountId: sole, resolution: "sole" };
   };
 
-  const unlabelled = (row: Row): Resolved => {
-    const bank = row.tx.bank;
-    const chained = continued(row);
-    const [only] = chained;
-    if (only !== undefined && chained.length === 1) return { accountId: only, resolution: "chain" };
-    const fallback = known.config.banks[bank]?.defaultAccount;
-    if (fallback) {
-      const accountId = fallback.startsWith(`${bank}:`) ? fallback : `${bank}:${fallback}`;
-      return { accountId, resolution: "default" };
+  const placeCard = (row: Row, card: string): Place => {
+    const kind = row.ids.debitCard
+      ? "debit_card"
+      : (row.event.cardKind ?? known.bareCards.get(card) ?? null);
+    const link = links.get(card);
+    // The available limit a credit card prints is never a deposit account's balance.
+    if (link === undefined) {
+      return kind === "credit_card" ? placed(null, "none") : { open: true, card };
     }
-    const deposits = [...(known.depositsByBank.get(bank) ?? [])];
-    const [sole] = deposits;
-    if (sole !== undefined && deposits.length === 1) return { accountId: sole, resolution: "sole" };
-    return NONE;
+    const { accountId } = link;
+    if (accountId && kind && known.isCreditCardAccount(accountId) !== (kind === "credit_card")) {
+      return placed(null, "none");
+    }
+    return placed(accountId, "card_link");
   };
 
-  const resolve = (row: Row, after: Balance | null): Resolved => {
+  const place = (row: Row): Place => {
     const { deposit, creditCard, debitCard, bareCard } = row.ids;
-    if (deposit) return { accountId: deposit, resolution: "label" };
-    if (creditCard) return { accountId: creditCard, resolution: "label" };
-    if (debitCard) {
-      const link = links.get(debitCard);
-      if (link === undefined) {
-        for (const id of continued(row)) {
-          onContinuation?.(debitCard, id);
-          if (after) balances.set(id, after);
-        }
-        return NONE;
-      }
-      return link.accountId ? { accountId: link.accountId, resolution: "card_link" } : NONE;
-    }
-    if (bareCard) return NONE;
-    return unlabelled(row);
+    if (deposit) return placed(deposit, "label");
+    if (creditCard) return placed(creditCard, "label");
+    const card = debitCard ?? bareCard;
+    if (card) return placeCard(row, card);
+    const { event } = row;
+    // Money that reached a credit card the text does not name. It is on no deposit account.
+    if (event.kind === "card_payment" && event.direction === "credit") return placed(null, "none");
+    const states = event.balanceMinor !== undefined && event.amountMinor !== null;
+    if (states && event.status !== "declined") return { open: true, card: null };
+    return { open: false, resolved: fallback(row) };
   };
 
-  return rows.map((row) => {
-    const after = balanceOf(row);
-    const resolved = resolve(row, after);
-    const { accountId } = resolved;
-    if (after && accountId && !known.creditCardAccounts.has(accountId)) {
-      balances.set(accountId, after);
+  /** The chains of the bank's deposit accounts, which are the ones an open event can be on. */
+  const candidates = (row: Row): Chain[] =>
+    [...(known.depositsByBank.get(row.tx.bank) ?? [])].flatMap((id) => chains.get(id) ?? []);
+
+  /** Whether `next` then `row` both hold on the chain. */
+  const swapHolds = (chain: Chain, row: Row, next: Row, guess: boolean): boolean => {
+    const trial = chain.clone();
+    if (next.event.balanceMinor !== undefined && !trial.fits(next)) return false;
+    trial.add(next, guess);
+    return trial.fits(row);
+  };
+
+  /**
+   * The next event on one of the row's accounts, when the row breaks the balance as it
+   * stands and the two hold the other way round.
+   */
+  const swapPartner = (at: number, row: Row): Row | null => {
+    if (row.event.status === "declined") return null;
+    const own = place(row);
+    let tried: Chain[];
+    if (own.open) {
+      tried = candidates(row);
+      if (tried.some((chain) => chain.fits(row))) return null;
+    } else {
+      const chain = chains.get(own.resolved.accountId ?? "");
+      if (!chain?.breaks(row)) return null;
+      tried = [chain];
     }
-    return resolved;
-  });
+
+    const partners = new Set<Row>();
+    for (const chain of tried) {
+      for (const next of order.slice(at + 1)) {
+        if (next.receivedMs - row.receivedMs > REORDER_WINDOW_MS) break;
+        if (next.event.status === "declined") continue;
+        const other = place(next);
+        const isOnChain = other.open
+          ? candidates(next).includes(chain)
+          : other.resolved.accountId === chain.accountId;
+        if (!isOnChain) continue;
+        const guess = !other.open && isGuess(other.resolved);
+        if (swapHolds(chain, row, next, guess)) {
+          partners.add(next);
+          break;
+        }
+        // An event known to be on the account is the next one. An open one may not be.
+        if (!other.open) break;
+      }
+    }
+    const [partner] = partners;
+    return partner !== undefined && partners.size === 1 ? partner : null;
+  };
+
+  const addTo = (chain: Chain, row: Row, guess: boolean): void => {
+    const { gap, late } = chain.add(row, guess);
+    if (gap) gaps.set(row, gap);
+    if (late) {
+      order.splice(order.lastIndexOf(late), 1);
+      order.splice(order.lastIndexOf(row) + 1, 0, late);
+    }
+  };
+
+  const settle = (row: Row): Resolved => {
+    const own = place(row);
+    if (own.open && own.card !== null) {
+      for (const chain of candidates(row).filter((candidate) => candidate.fits(row))) {
+        onContinuation?.(own.card, chain.accountId);
+        addTo(chain, row, false);
+      }
+      return NONE;
+    }
+    let result: Resolved;
+    if (own.open) {
+      const [only, ...others] = candidates(row).filter((chain) => chain.fits(row));
+      result =
+        only !== undefined && others.length === 0
+          ? { accountId: only.accountId, resolution: "chain" }
+          : fallback(row);
+    } else {
+      result = own.resolved;
+    }
+    const { accountId } = result;
+    if (accountId === null || row.event.status === "declined") return result;
+    const chain = chains.get(accountId) ?? new Chain(accountId, known.currencyOf(accountId, row));
+    chains.set(accountId, chain);
+    addTo(chain, row, isGuess(result));
+    return result;
+  };
+
+  // `order` changes under the walk, but only among the rows around the current one: a
+  // partner moves to just before it, and a late event to just after it.
+  for (let at = 0; at < order.length; at++) {
+    const row = order[at];
+    if (row === undefined) break;
+    const partner = swapPartner(at, row);
+    if (partner) {
+      order.splice(order.indexOf(partner, at), 1);
+      order.splice(at, 0, partner);
+    }
+    const current = partner ?? row;
+    resolved.set(current, settle(current));
+  }
+  return { order, resolved, gaps, chains };
 }
 
 function winner(counts: Map<string, number> | undefined): CardLink {
@@ -115,24 +229,27 @@ function winner(counts: Map<string, number> | undefined): CardLink {
   return { accountId: null, source: "none" };
 }
 
-/** The link of every debit card the events name: from config, else from the chain. */
+/**
+ * The link of every debit card, and of every card named by its last four digits: from
+ * config, else from the chain.
+ */
 export function linkCards(rows: Row[], known: Known): Map<string, CardLink> {
-  const cardIds = new Set<string>();
-  for (const row of rows) if (row.ids.debitCard) cardIds.add(row.ids.debitCard);
+  const kinds = new Map(known.bareCards);
+  for (const { ids } of rows) if (ids.debitCard) kinds.set(ids.debitCard, "debit_card");
 
   const links = new Map<string, CardLink>();
-  for (const id of cardIds) {
-    const accountId = known.config.cards[id]?.account;
+  for (const [id, kind] of kinds) {
+    const accountId = known.configuredAccount(id, kind);
     if (accountId) links.set(id, { accountId, source: "config" });
   }
 
   const counts = new Map<string, Map<string, number>>();
-  resolveAccounts(rows, links, known, (cardId, accountId) => {
+  walk(rows, links, known, (cardId, accountId) => {
     const perAccount = counts.get(cardId) ?? new Map<string, number>();
     perAccount.set(accountId, (perAccount.get(accountId) ?? 0) + 1);
     counts.set(cardId, perAccount);
   });
 
-  for (const id of cardIds) if (!links.has(id)) links.set(id, winner(counts.get(id)));
+  for (const id of kinds.keys()) if (!links.has(id)) links.set(id, winner(counts.get(id)));
   return links;
 }

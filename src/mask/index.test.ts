@@ -257,7 +257,7 @@ test("a group smaller than the minimum is skipped and counted", () => {
   }
 
   const strict = maskMessages(input, { minCount: 5, samples: 3, random: seededRandom(1) });
-  expect(strict).toEqual({ fixtures: [], skippedGroups: 3 });
+  expect(strict).toEqual({ fixtures: [], keptWords: [], skippedGroups: 3 });
 
   const loose = maskMessages(input, { minCount: 2, samples: 9, random: seededRandom(1) });
   expect(loose.skippedGroups).toBe(1);
@@ -269,6 +269,7 @@ test("a single message is never written, whatever the minimum", () => {
   for (const minCount of [1, 0, -3, Number.NaN]) {
     expect(maskMessages(input, { minCount, samples: 3, random: seededRandom(1) })).toEqual({
       fixtures: [],
+      keptWords: [],
       skippedGroups: 1,
     });
   }
@@ -286,10 +287,64 @@ test("groups follow the first five words once digits are removed", () => {
   expect(skippedGroups).toBe(1);
 });
 
+test("amounts of different sizes do not split a group", () => {
+  const texts = ["QAR 45", "QAR 7,724.00", "QAR 1,234,567.5"].map(
+    (amount) => `Paid ${amount} at a shop today`,
+  );
+  const { fixtures, skippedGroups } = maskAll(from("TESTBANK", texts), 1);
+  expect(skippedGroups).toBe(0);
+  expect(fixtures).toHaveLength(3);
+});
+
+test("a redacted word never survives, in fixed text or anywhere else", () => {
+  const texts = ["12.00", "15.50", "7,018.25"].map(
+    (amount) => `Dear HAMAD Alpha, Hamad's card paid QAR ${amount}. Regards, Alphabet Bank`,
+  );
+  for (const seed of SEEDS) {
+    const { fixtures } = maskMessages(from("TESTBANK", texts), {
+      minCount: 3,
+      samples: 3,
+      random: seededRandom(seed),
+      redact: ["hamad", "Alpha"],
+    });
+    expect(fixtures).toHaveLength(3);
+    for (const { text } of fixtures) {
+      expect(text).toMatch(/^Dear [A-Z]{5} [A-Z][a-z]{4}, [A-Z][a-z]{4}'s card paid QAR /);
+      expect(text).not.toMatch(/hamad/i);
+      expect(text).not.toMatch(/alpha\b/i);
+      // Whole words only.
+      expect(text).toEndWith("Regards, Alphabet Bank");
+    }
+  }
+});
+
+test("redacting beats a label and a date, and a phrase is redacted word by word", () => {
+  const texts = ["1", "2", "3"].map((n) => `Card VISA1 of Omar\nMay on 9 May 2024 number ${n}`);
+  const { fixtures } = maskMessages(from("TESTBANK", texts), {
+    minCount: 3,
+    samples: 3,
+    random: seededRandom(4),
+    labels: LABELS,
+    redact: ["VISA1", "Omar  May"],
+  });
+  for (const { text } of fixtures) expect(text).not.toMatch(/VISA1|Omar|May/);
+});
+
+test("lists the words it kept, once each and without the ones it made up", () => {
+  const texts = ["ZUBARA GROCERY", "Falcon Tea", "DUNE"].map(
+    (merchant) => `Dear Hamad, dear Card 12 used\nat ${merchant}\nThank you.`,
+  );
+  const { keptWords } = maskMessages(
+    [...from("TESTBANK", texts), ...from("TESTBANK", ["Skipped words here"])],
+    { minCount: 3, samples: 1, random: seededRandom(1) },
+  );
+  expect(keptWords).toEqual(["Dear", "Hamad", "Card", "used", "at", "Thank", "you"]);
+});
+
 test("messages from different senders are never compared", () => {
   const texts = ["Payment of QAR 15 received", "Payment of QAR 220 received"];
   const split = maskAll([...from("ALPHABANK", texts), ...from("BETABANK", texts)], 2);
-  expect(split).toEqual({ fixtures: [], skippedGroups: 2 });
+  expect(split).toEqual({ fixtures: [], keptWords: [], skippedGroups: 2 });
 
   const spelled = maskAll([...from("Tb SMS", texts), ...from("tbsms", texts)], 2);
   expect(spelled.skippedGroups).toBe(0);
@@ -321,7 +376,7 @@ test("writes at most the asked number of samples per group, with ids in order", 
   }
 
   const none = maskMessages(many, { minCount: 3, samples: 0, random: seededRandom(11) });
-  expect(none).toEqual({ fixtures: [], skippedGroups: 0 });
+  expect(none).toEqual({ fixtures: [], keptWords: [], skippedGroups: 0 });
 });
 
 test("the same random numbers give the same fixtures", () => {
@@ -413,5 +468,9 @@ test("masks Arabic letters and digits in kind", () => {
 });
 
 test("an empty list gives no fixtures", () => {
-  expect(maskMessages([], { minCount: 3, samples: 3 })).toEqual({ fixtures: [], skippedGroups: 0 });
+  expect(maskMessages([], { minCount: 3, samples: 3 })).toEqual({
+    fixtures: [],
+    keptWords: [],
+    skippedGroups: 0,
+  });
 });

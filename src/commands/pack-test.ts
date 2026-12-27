@@ -1,6 +1,7 @@
 // `passbook pack test <dir>`: runs a pack's fixtures and prints one line per failure.
 
 import { testPack } from "../packs/index.ts";
+import { count } from "../text.ts";
 
 export async function run(args: string[]): Promise<number> {
   const [dir, ...extra] = args;
@@ -18,8 +19,4 @@ export async function run(args: string[]): Promise<number> {
   }
   process.stdout.write(`ok: ${count(fixtures, "fixture")}\n`);
   return 0;
-}
-
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }

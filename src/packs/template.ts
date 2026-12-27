@@ -2,6 +2,7 @@
 
 import { normalise } from "../text.ts";
 import type {
+  CardKind,
   Direction,
   EventStatus,
   Pack,
@@ -31,6 +32,7 @@ export interface CompiledTemplate {
   kind: TemplateKind;
   status: EventStatus;
   direction?: Direction;
+  cardKind?: CardKind;
   /** Anchored at both ends. Each slot is a named group. */
   pattern: RegExp;
   slots: Slot[];
@@ -146,6 +148,10 @@ export function compileTemplate(template: PackTemplate, context: TypeContext): C
     throw new Error("a template needs exactly one of text and regex");
   }
 
+  if (template.cardKind && !matcher.slots.some((slot) => slot.field === "card")) {
+    throw new Error("card_kind says what the card is, and the template captures no card");
+  }
+
   const constants: TemplateFields = {};
   for (const [field, value] of Object.entries(template.set ?? {})) {
     checkConstant(field, value);
@@ -160,6 +166,7 @@ export function compileTemplate(template: PackTemplate, context: TypeContext): C
     kind: template.kind,
     status: template.status,
     ...(template.direction && { direction: template.direction }),
+    ...(template.cardKind && { cardKind: template.cardKind }),
     pattern: matcher.pattern,
     slots: matcher.slots,
     constants,

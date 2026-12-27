@@ -1,17 +1,32 @@
 // Runs a pack against its fixtures (SPEC 6.4).
 
 import { join } from "node:path";
-import { senderKey } from "../text.ts";
+import { normalise, senderKey } from "../text.ts";
 import type { MatchResult, Pack } from "../types.ts";
 import { PackError } from "./errors.ts";
+import { isMapping, type Mapping } from "./mapping.ts";
 import { matchingTemplates, matchMessage } from "./match.ts";
 import { parsePack } from "./parse.ts";
 
-type Mapping = Record<string, unknown>;
-
-function isMapping(value: unknown): value is Mapping {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+/**
+ * Wording of a message that carries a passcode. The ledger stores the text of whatever a
+ * transaction template matches, so no such message may be one. A digit may touch the word,
+ * as in `OTP123456`, but a letter may not, as in `SPINNER`.
+ */
+const PASSCODE = new RegExp(
+  `(?<!\\p{L})(?:${[
+    "[mt]?pins?(?: ?codes?)?",
+    "otps?",
+    "one[- ]?time[- ]?(?:pass(?:word|code)|pin|code)s?",
+    "pass[- ]?(?:word|code)s?",
+    "(?:access|activation|authori[sz]ation|login|security|verification)[- ]codes?",
+  ].join("|")})(?!\\p{L})|${[
+    "كلمة (?:السر|المرور)",
+    "الرقم السري",
+    "رمز (?:الأمان|التحقق|التفعيل|المرور)",
+  ].join("|")}`,
+  "iu",
+);
 
 function describeResult(result: MatchResult): string {
   switch (result.outcome) {
@@ -98,13 +113,16 @@ function checkFixture(pack: Pack, fixture: Mapping, exercised: Set<string>): str
   }
   const mismatch = compare(expect, result);
   if (mismatch !== null) problems.push(mismatch);
+  if (isMapping(expect) && expect.outcome === "matched" && PASSCODE.test(normalise(text ?? ""))) {
+    problems.push("a transaction must not hold a passcode or PIN, because its text is stored");
+  }
   return problems;
 }
 
 /**
  * Loads the pack in `dir` and runs every fixture beside it. A failure is one line: a
- * fixture that does not give what it expects, has no `expect`, or matches two templates,
- * and a template no fixture exercises. A pack that does not load is one failure.
+ * fixture that does not give what it expects, has no `expect`, matches two templates, or
+ * holds a passcode and expects to match, and a template no fixture exercises. A pack that does not load is one failure.
  */
 export async function testPack(dir: string): Promise<{ fixtures: number; failures: string[] }> {
   const packFile = join(dir, "pack.yaml");

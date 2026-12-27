@@ -2,481 +2,1141 @@
   {
     "id": "m255",
     "sender": "QNB",
-    "text": "This is a secured OTP 6648 for QNB Mobile Banking app to open a Digital Account online and is valid for 1 minutes. Please do not share it with anyone.\n\nرمز OTP السري 2233  لفتح حساب  رقمي جديد  باستخدام  تطبيق QNB للخدمات المصرفية عبر الجوال وصالح  لمدة 1 دقائق. يرجى عدم مشاركته مع أي شخص. \n\nIf you have not applied for Digital Account opening, please report this immediately by calling 21896632\n\nإذا لم تكن قد تقدمت بطلب للحصول على فتح حساب QNB الرقمي ، يرجى إبلاغ البنك بذلك على الفور على 45249314"
+    "text": "This is a secured OTP 6648 for QNB Mobile Banking app to open a Digital Account online and is valid for 1 minutes. Please do not share it with anyone.\n\nرمز OTP السري 2233  لفتح حساب  رقمي جديد  باستخدام  تطبيق QNB للخدمات المصرفية عبر الجوال وصالح  لمدة 1 دقائق. يرجى عدم مشاركته مع أي شخص. \n\nIf you have not applied for Digital Account opening, please report this immediately by calling 21896632\n\nإذا لم تكن قد تقدمت بطلب للحصول على فتح حساب QNB الرقمي ، يرجى إبلاغ البنك بذلك على الفور على 45249314",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-digital-account"
+    }
   },
   {
     "id": "m256",
     "sender": "QNB",
-    "text": "Dear customer,\nYou have a pending application for opening a QNB Digital Account. \nPlease login into QNB Mobile Banking app and finalize it.\nThank you for choosing QNB"
+    "text": "Dear customer,\nYou have a pending application for opening a QNB Digital Account. \nPlease login into QNB Mobile Banking app and finalize it.\nThank you for choosing QNB",
+    "expect": {
+      "outcome": "ignored",
+      "template": "digital-account-pending"
+    }
   },
   {
     "id": "m257",
     "sender": "QNB",
-    "text": "Dear customer, welcome to Branch: Al Sadd. Your ticket number is CR-574 on Service: Card Request / Replacement. \nThere are 2 customers waiting."
+    "text": "Dear customer, welcome to Branch: Al Sadd. Your ticket number is CR-574 on Service: Card Request / Replacement. \nThere are 2 customers waiting.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-issued"
+    }
   },
   {
     "id": "m258",
     "sender": "QNB",
-    "text": "Dear Valued Customer, Your ticket number B-001 is ready to be served. Please proceed to Counter 5."
+    "text": "Dear Valued Customer, Your ticket number B-001 is ready to be served. Please proceed to Counter 5.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-ready"
+    }
   },
   {
     "id": "m260",
     "sender": "QNB",
-    "text": "Thank you for registering in QNB SMS Banking services. Your default alerts has been activated.\r\n\r\nPlease use QNB Internet Banking (http://ib.qnb.com) to personalize your QNB SMS Banking service, or call 55710 59199557 for assistance."
+    "text": "Thank you for registering in QNB SMS Banking services. Your default alerts has been activated.\r\n\r\nPlease use QNB Internet Banking (http://ib.qnb.com) to personalize your QNB SMS Banking service, or call 55710 59199557 for assistance.",
+    "expect": {
+      "outcome": "rejected"
+    }
   },
   {
     "id": "m261",
     "sender": "QNB",
-    "text": "Dear Applicant,\nYou can now complete your QNB Digital Account Opening request. Just open the QNB Mobile Banking app, select ?Open new Account? option and set your username and password registration.\nThank you for choosing QNB"
+    "text": "Dear Applicant,\nYou can now complete your QNB Digital Account Opening request. Just open the QNB Mobile Banking app, select ?Open new Account? option and set your username and password registration.\nThank you for choosing QNB",
+    "expect": {
+      "outcome": "ignored",
+      "template": "digital-account-complete-request"
+    }
   },
   {
     "id": "m262",
     "sender": "QNB",
-    "text": "Dear Customer,\nCongratulations on opening your QNB Digital Account. To activate your Virtual Debit Card send an SMS to 92756 containing: ACTIVATE 5943-XXXX-XXXX-2729 and 2953. The full card number you can find it in the QNB Mobile Banking app, Cards section.\nThank you"
+    "text": "Dear Customer,\nCongratulations on opening your QNB Digital Account. To activate your Virtual Debit Card send an SMS to 92756 containing: ACTIVATE 5943-XXXX-XXXX-2729 and 2953. The full card number you can find it in the QNB Mobile Banking app, Cards section.\nThank you",
+    "expect": {
+      "outcome": "ignored",
+      "template": "digital-account-opened"
+    }
   },
   {
     "id": "m263",
     "sender": "QNB",
-    "text": "Dear Customer, your login to QNB Mobile Banking was successful on 12/09/2023 21:16:02"
+    "text": "Dear Customer, your login to QNB Mobile Banking was successful on 12/09/2023 21:16:02",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-notice"
+    }
   },
   {
     "id": "m264",
     "sender": "QNB",
-    "text": "Dear Customer, You have successfully registered the following mobile device for QNB Mobile Banking:\nDevice name:iPhone\nDevice type:iPhone 70.\nIf you did not registered this mobile device, call QNB immediately on 79816126"
+    "text": "Dear Customer, You have successfully registered the following mobile device for QNB Mobile Banking:\nDevice name:iPhone\nDevice type:iPhone 70.\nIf you did not registered this mobile device, call QNB immediately on 79816126",
+    "expect": {
+      "outcome": "ignored",
+      "template": "device-registered"
+    }
   },
   {
     "id": "m265",
     "sender": "QNB",
-    "text": "Your Alias 99329135 for Fawran is registered successfully. In case this transaction is suspicious please call 85133232."
+    "text": "Your Alias 99329135 for Fawran is registered successfully. In case this transaction is suspicious please call 85133232.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "fawran-alias-registered"
+    }
   },
   {
     "id": "m266",
     "sender": "QNB",
-    "text": "There was a fund transfer to your account, Details: \r\n\r\nAccount number: SAVPLUS1 \r\nAmount: QAR 414 \r\nFrom Alias: 80447838 \r\nValue Date: 04-06-2026 \r\nThe Available Balance is: QAR 640\r\n\r\nIn case this transaction is suspicious please call 51494693."
+    "text": "There was a fund transfer to your account, Details: \r\n\r\nAccount number: SAVPLUS1 \r\nAmount: QAR 414 \r\nFrom Alias: 80447838 \r\nValue Date: 04-06-2026 \r\nThe Available Balance is: QAR 640\r\n\r\nIn case this transaction is suspicious please call 51494693.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-in-alias",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 41400,
+        "currency": "QAR",
+        "counterparty": "80447838",
+        "value_date": "2026-06-04",
+        "balance": 64000,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m267",
     "sender": "QNB",
-    "text": "There was a fund transfer to your account, Details: \r\n\r\nAccount number: SAVPLUS1 \r\nAmount: QAR 99 \r\nFrom Alias: 19805263 \r\nValue Date: 27-09-2019 \r\nThe Available Balance is: QAR 9202.07\r\n\r\nIn case this transaction is suspicious please call 23885386."
+    "text": "There was a fund transfer to your account, Details: \r\n\r\nAccount number: SAVPLUS1 \r\nAmount: QAR 99 \r\nFrom Alias: 19805263 \r\nValue Date: 27-09-2019 \r\nThe Available Balance is: QAR 9202.07\r\n\r\nIn case this transaction is suspicious please call 23885386.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-in-alias",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 9900,
+        "currency": "QAR",
+        "counterparty": "19805263",
+        "value_date": "2019-09-27",
+        "balance": 920207,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m268",
     "sender": "QNB",
-    "text": "There was a fund transfer to your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 9083\r\nFrom: RAVI  MENON\r\nValue Date: 25-07-2026\r\nThe Available Balance is: 1364.32\r\n\r\n\r\nThank you."
+    "text": "There was a fund transfer to your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 9083\r\nFrom: RAVI  MENON\r\nValue Date: 25-07-2026\r\nThe Available Balance is: 1364.32\r\n\r\n\r\nThank you.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-in-name",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 908300,
+        "currency": "QAR",
+        "counterparty": "RAVI MENON",
+        "value_date": "2026-07-25",
+        "balance": 136432
+      }
+    }
   },
   {
     "id": "m269",
     "sender": "QNB",
-    "text": "Dear Customer,\n\nYour card ending with 5947  has been activated successfully.\nIf you did not initiate this request, please call 27009158."
+    "text": "Dear Customer,\n\nYour card ending with 5947  has been activated successfully.\nIf you did not initiate this request, please call 27009158.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-activated"
+    }
   },
   {
     "id": "m270",
     "sender": "QNB",
-    "text": "Your QNB card ending with 2498 is ready to be used in APPLE_PAY. You can use wherever you see the contactless or wallet symbol."
+    "text": "Your QNB card ending with 2498 is ready to be used in APPLE_PAY. You can use wherever you see the contactless or wallet symbol.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-wallet-ready"
+    }
   },
   {
     "id": "m271",
     "sender": "QNB",
-    "text": "Your QNB card ending with 9530 is ready to be used in APPLE_PAY. You can use wherever you see the contactless or wallet symbol."
+    "text": "Your QNB card ending with 9530 is ready to be used in APPLE_PAY. You can use wherever you see the contactless or wallet symbol.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-wallet-ready"
+    }
   },
   {
     "id": "m272",
     "sender": "QNB",
-    "text": "Your QNB card ending with 9600 is ready to be used in APPLE_PAY. You can use wherever you see the contactless or wallet symbol."
+    "text": "Your QNB card ending with 9600 is ready to be used in APPLE_PAY. You can use wherever you see the contactless or wallet symbol.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-wallet-ready"
+    }
   },
   {
     "id": "m273",
     "sender": "QNB",
-    "text": "Dear Customer, Your ticket number B-268 will be called soon, Please be available at Branch Al Sadd."
+    "text": "Dear Customer, Your ticket number B-268 will be called soon, Please be available at Branch Al Sadd.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-soon"
+    }
   },
   {
     "id": "m274",
     "sender": "QNB",
-    "text": "Thank you for calling QNB Customer Care Center Your tracking number is (9282492). Please use this number for follow up."
+    "text": "Thank you for calling QNB Customer Care Center Your tracking number is (9282492). Please use this number for follow up.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "call-tracking-number"
+    }
   },
   {
     "id": "m276",
     "sender": "QNB",
-    "text": "Your One Time Password (OTP) to add your QNB card ending with 2377 to APPLE_PAY is 545233. \n\nThis is a secured OTP, please do not share it with anyone. Sharing your OTP with others will put you at risk of fraud."
+    "text": "Your One Time Password (OTP) to add your QNB card ending with 2377 to APPLE_PAY is 545233. \n\nThis is a secured OTP, please do not share it with anyone. Sharing your OTP with others will put you at risk of fraud.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-wallet-card"
+    }
   },
   {
     "id": "m277",
     "sender": "QNB",
-    "text": "Dear Customer,\nyour Account Opening Request has been successfully accepted and your Account details are the following: 5583650625095. You can now start using the Account.\nThank you for choosing QNB!"
+    "text": "Dear Customer,\nyour Account Opening Request has been successfully accepted and your Account details are the following: 5583650625095. You can now start using the Account.\nThank you for choosing QNB!",
+    "expect": {
+      "outcome": "ignored",
+      "template": "account-opening-accepted"
+    }
   },
   {
     "id": "m278",
     "sender": "QNB",
-    "text": "Dear Customer Your Incident number (8439058) has been resolved. Thank you for using QNB banking services."
+    "text": "Dear Customer Your Incident number (8439058) has been resolved. Thank you for using QNB banking services.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "incident-resolved"
+    }
   },
   {
     "id": "m279",
     "sender": "QNB",
-    "text": "Dear Valued Customer, Your ticket number CR-328 is ready to be served. Please proceed to Counter 4."
+    "text": "Dear Valued Customer, Your ticket number CR-328 is ready to be served. Please proceed to Counter 4.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-ready"
+    }
   },
   {
     "id": "m280",
     "sender": "QNB",
-    "text": "Dear Customer, Your login to QNB Internet Banking was successful on 12/08/2021 23:56:01"
+    "text": "Dear Customer, Your login to QNB Internet Banking was successful on 12/08/2021 23:56:01",
+    "expect": {
+      "outcome": "ignored",
+      "template": "login-notice"
+    }
   },
   {
     "id": "m281",
     "sender": "QNB",
-    "text": "Dear customer, welcome to Branch: QNB Card center - C ring road. Your ticket number is B-650 on Service: Customer service. \nThere are 0 customers waiting."
+    "text": "Dear customer, welcome to Branch: QNB Card center - C ring road. Your ticket number is B-650 on Service: Customer service. \nThere are 0 customers waiting.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-issued"
+    }
   },
   {
     "id": "m282",
     "sender": "QNB",
-    "text": "Dear customer, Your request for New / Replacement / Supplementary Debit Cards was assigned reference number REF# DCN665092. Please Use this number for future queries. We Value your business with us."
+    "text": "Dear customer, Your request for New / Replacement / Supplementary Debit Cards was assigned reference number REF# DCN665092. Please Use this number for future queries. We Value your business with us.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "request-reference"
+    }
   },
   {
     "id": "m283",
     "sender": "QNB",
-    "text": "Dear Customer, Please login to Mobile Banking app to activate your beneficiary Trading 692  UK Limited. If you did not register this beneficiary then call QNB immediately on 58101361."
+    "text": "Dear Customer, Please login to Mobile Banking app to activate your beneficiary Trading 692  UK Limited. If you did not register this beneficiary then call QNB immediately on 58101361.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "beneficiary-activation"
+    }
   },
   {
     "id": "m284",
     "sender": "QNB",
-    "text": "Your account was credited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: 14\r\nValue Date: 18-04-2020\r\nAvailable Balance: QAR 4301\r\n\r\nThank you,"
+    "text": "Your account was credited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: 14\r\nValue Date: 18-04-2020\r\nAvailable Balance: QAR 4301\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 1400,
+        "value_date": "2020-04-18",
+        "balance": 430100,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m285",
     "sender": "QNB",
-    "text": "Your account was credited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: 281\r\nValue Date: 19-04-2025\r\nAvailable Balance: QAR 706.77\r\n\r\nThank you,"
+    "text": "Your account was credited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: 281\r\nValue Date: 19-04-2025\r\nAvailable Balance: QAR 706.77\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 28100,
+        "value_date": "2025-04-19",
+        "balance": 70677,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m286",
     "sender": "QNB",
-    "text": "Your account was credited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: 6384\r\nValue Date: 08-08-2024\r\nAvailable Balance: QAR 8938.46\r\n\r\nThank you,"
+    "text": "Your account was credited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: 6384\r\nValue Date: 08-08-2024\r\nAvailable Balance: QAR 8938.46\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 638400,
+        "value_date": "2024-08-08",
+        "balance": 893846,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m287",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 7724\r\nLocation: NOOR MINI MART\r\nAvailable balance: QAR 74\r\nIn case the transaction is suspicious Please Call 66015673."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 7724\r\nLocation: NOOR MINI MART\r\nAvailable balance: QAR 74\r\nIn case the transaction is suspicious Please Call 66015673.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 772400,
+        "currency": "QAR",
+        "merchant": "NOOR MINI MART",
+        "balance": 7400,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m288",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 6819\r\nLocation: PEARL FUEL STATION\r\nAvailable balance: QAR 459.76\r\nIn case the transaction is suspicious Please Call 16271470."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 6819\r\nLocation: PEARL FUEL STATION\r\nAvailable balance: QAR 459.76\r\nIn case the transaction is suspicious Please Call 16271470.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 681900,
+        "currency": "QAR",
+        "merchant": "PEARL FUEL STATION",
+        "balance": 45976,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m289",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 84\r\nLocation: PALM TELECOM SHOP\r\nAvailable balance: QAR 7301.85\r\nIn case the transaction is suspicious Please Call 76350576."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 84\r\nLocation: PALM TELECOM SHOP\r\nAvailable balance: QAR 7301.85\r\nIn case the transaction is suspicious Please Call 76350576.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 8400,
+        "currency": "QAR",
+        "merchant": "PALM TELECOM SHOP",
+        "balance": 730185,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m290",
     "sender": "QNB",
-    "text": "Your QNB debit card has been used, below are the details:\r\nDebit card: MDEBIT2\r\nAmount: QAR 910.57 \r\nLocation: AL RAYYAN GROCERY   DOHA\r\nAvailable balance: QAR 792.13.\r\nIn case the transaction is suspicious Please Call 32694449"
+    "text": "Your QNB debit card has been used, below are the details:\r\nDebit card: MDEBIT2\r\nAmount: QAR 910.57 \r\nLocation: AL RAYYAN GROCERY   DOHA\r\nAvailable balance: QAR 792.13.\r\nIn case the transaction is suspicious Please Call 32694449",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 91057,
+        "currency": "QAR",
+        "merchant": "AL RAYYAN GROCERY DOHA",
+        "balance": 79213,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m291",
     "sender": "QNB",
-    "text": "Your QNB debit card has been used, below are the details:\r\nDebit card: MDEBIT2\r\nAmount: QAR 476 \r\nLocation: SAFFRON KITCHEN RESTA DOHA\r\nAvailable balance: QAR 467.29.\r\nIn case the transaction is suspicious Please Call 34498467"
+    "text": "Your QNB debit card has been used, below are the details:\r\nDebit card: MDEBIT2\r\nAmount: QAR 476 \r\nLocation: SAFFRON KITCHEN RESTA DOHA\r\nAvailable balance: QAR 467.29.\r\nIn case the transaction is suspicious Please Call 34498467",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 47600,
+        "currency": "QAR",
+        "merchant": "SAFFRON KITCHEN RESTA DOHA",
+        "balance": 46729,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m292",
     "sender": "QNB",
-    "text": "Your QNB debit card has been used, below are the details:\r\nDebit card: MDEBIT2\r\nAmount: QAR 9604 \r\nLocation: SOUQ SPICE TRADING\r\nAvailable balance: QAR 9782.71.\r\nIn case the transaction is suspicious Please Call 79927694"
+    "text": "Your QNB debit card has been used, below are the details:\r\nDebit card: MDEBIT2\r\nAmount: QAR 9604 \r\nLocation: SOUQ SPICE TRADING\r\nAvailable balance: QAR 9782.71.\r\nIn case the transaction is suspicious Please Call 79927694",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-used",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 960400,
+        "currency": "QAR",
+        "merchant": "SOUQ SPICE TRADING",
+        "balance": 978271,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m293",
     "sender": "QNB",
-    "text": "Dear customer, welcome to Branch: City Center. Your ticket number is B-300 on Service: General Inquiry. \nThere are 2 customers waiting."
+    "text": "Dear customer, welcome to Branch: City Center. Your ticket number is B-300 on Service: General Inquiry. \nThere are 2 customers waiting.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-issued"
+    }
   },
   {
     "id": "m294",
     "sender": "QNB",
-    "text": "Dear Customer,\r\n\r\nGoing to Web Summit Qatar 2568?\r\nDrop by the QNB booth (E207) to discover our latest digital banking solutions. See you there! "
+    "text": "Dear Customer,\r\n\r\nGoing to Web Summit Qatar 2568?\r\nDrop by the QNB booth (E207) to discover our latest digital banking solutions. See you there! ",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m295",
     "sender": "QNB",
-    "text": "Debit Card E-commerce Daily Limit OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at risk of fraud.\n\nNew requested daily limit: QAR 45045.00\n\nTo change the daily limit for your debit card 117954XXXXXX2939  use OTP 5798.\n\nIn case this transaction is suspicious, please call 992205559."
+    "text": "Debit Card E-commerce Daily Limit OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at risk of fraud.\n\nNew requested daily limit: QAR 45045.00\n\nTo change the daily limit for your debit card 117954XXXXXX2939  use OTP 5798.\n\nIn case this transaction is suspicious, please call 992205559.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-daily-limit"
+    }
   },
   {
     "id": "m296",
     "sender": "QNB",
-    "text": "Dear Customer, your security code to transfer 762.00 QAR to Leila Nasser is 9030781. In case the transaction is suspicious please call 55016912."
+    "text": "Dear Customer, your security code to transfer 762.00 QAR to Leila Nasser is 9030781. In case the transaction is suspicious please call 55016912.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "transfer-security-code"
+    }
   },
   {
     "id": "m297",
     "sender": "QNB",
-    "text": "Funds were transferred from your account, details:\r\n \r\nAccount number: SAVPLUS1\r\nAmount : QAR 861\r\nTo beneficiary : \r\nValue Date : 22-09-2021\r\nThe available balance is QAR 66.84\r\n \r\nIn case the transaction is suspicious please call 99020933."
+    "text": "Funds were transferred from your account, details:\r\n \r\nAccount number: SAVPLUS1\r\nAmount : QAR 861\r\nTo beneficiary : \r\nValue Date : 22-09-2021\r\nThe available balance is QAR 66.84\r\n \r\nIn case the transaction is suspicious please call 99020933.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-out-beneficiary",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 86100,
+        "currency": "QAR",
+        "value_date": "2021-09-22",
+        "balance": 6684,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m298",
     "sender": "QNB",
-    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: QAR .1\r\nDate: 19-07-2020\r\nAvailable Balance: 97.41\r\n\r\nThank you,"
+    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: QAR .1\r\nDate: 19-07-2020\r\nAvailable Balance: 97.41\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 10,
+        "currency": "QAR",
+        "value_date": "2020-07-19",
+        "balance": 9741
+      }
+    }
   },
   {
     "id": "m299",
     "sender": "QNB",
-    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: QAR 9\r\nDate: 07-11-2024\r\nAvailable Balance: 5352.81\r\n\r\nThank you,"
+    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: QAR 9\r\nDate: 07-11-2024\r\nAvailable Balance: 5352.81\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 900,
+        "currency": "QAR",
+        "value_date": "2024-11-07",
+        "balance": 535281
+      }
+    }
   },
   {
     "id": "m300",
     "sender": "QNB",
-    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: QAR 7\r\nDate: 02-01-2026\r\nAvailable Balance: 3799.61\r\n\r\nThank you,"
+    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS1\r\nAmount: QAR 7\r\nDate: 02-01-2026\r\nAvailable Balance: 3799.61\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 700,
+        "currency": "QAR",
+        "value_date": "2026-01-02",
+        "balance": 379961
+      }
+    }
   },
   {
     "id": "m301",
     "sender": "QNB",
-    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias: 29351229 \r\nAmount: QAR 222 \r\nThe Available Balance is: QAR 60.32\r\n\r\nIn case this transaction is suspicious please call 49379432."
+    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias: 29351229 \r\nAmount: QAR 222 \r\nThe Available Balance is: QAR 60.32\r\n\r\nIn case this transaction is suspicious please call 49379432.",
+    "expect": {
+      "outcome": "matched",
+      "template": "fawran-transfer-out",
+      "fields": {
+        "amount": 22200,
+        "currency": "QAR",
+        "counterparty": "29351229",
+        "balance": 6032,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m302",
     "sender": "QNB",
-    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias: QA32CBQA877695699499217463557 \r\nAmount: QAR 245.2 \r\nThe Available Balance is: QAR .56\r\n\r\nIn case this transaction is suspicious please call 36884077."
+    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias: QA32CBQA877695699499217463557 \r\nAmount: QAR 245.2 \r\nThe Available Balance is: QAR .56\r\n\r\nIn case this transaction is suspicious please call 36884077.",
+    "expect": {
+      "outcome": "matched",
+      "template": "fawran-transfer-out",
+      "fields": {
+        "amount": 24520,
+        "currency": "QAR",
+        "counterparty": "QA32CBQA877695699499217463557",
+        "balance": 56,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m303",
     "sender": "QNB",
-    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias: 92312714 \r\nAmount: QAR 5532 \r\nThe Available Balance is: QAR 126.83\r\n\r\nIn case this transaction is suspicious please call 93395890."
+    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias: 92312714 \r\nAmount: QAR 5532 \r\nThe Available Balance is: QAR 126.83\r\n\r\nIn case this transaction is suspicious please call 93395890.",
+    "expect": {
+      "outcome": "matched",
+      "template": "fawran-transfer-out",
+      "fields": {
+        "amount": 553200,
+        "currency": "QAR",
+        "counterparty": "92312714",
+        "balance": 12683,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m304",
     "sender": "QNB",
-    "text": "Dear Customer,\nYour cards status for abroad utilization has been changed successfully. \nIf you have not initiated this request, please call 53661508."
+    "text": "Dear Customer,\nYour cards status for abroad utilization has been changed successfully. \nIf you have not initiated this request, please call 53661508.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "card-abroad-status"
+    }
   },
   {
     "id": "m305",
     "sender": "QNB",
-    "text": "We are sorry to inform you that your attempted transaction with QNB Card MDEBIT2  for QAR  at WEBSHOP *Services w.co/help# was declined. Please call 65436790 for assistance.\r\rIn case the transaction is suspicious please call 31249103."
+    "text": "We are sorry to inform you that your attempted transaction with QNB Card MDEBIT2  for QAR  at WEBSHOP *Services w.co/help# was declined. Please call 65436790 for assistance.\r\rIn case the transaction is suspicious please call 31249103.",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined",
+      "fields": {
+        "card": "MDEBIT2",
+        "currency": "QAR",
+        "merchant": "WEBSHOP *Services w.co/help#"
+      }
+    }
   },
   {
     "id": "m306",
     "sender": "QNB",
-    "text": "We are sorry to inform you that your attempted transaction with QNB Card MDEBIT2  for QAR 18 at Tasty Bites QFC LLC was declined. Please call 13315361 for assistance.\r\rIn case the transaction is suspicious please call 24250333."
+    "text": "We are sorry to inform you that your attempted transaction with QNB Card MDEBIT2  for QAR 18 at Tasty Bites QFC LLC was declined. Please call 13315361 for assistance.\r\rIn case the transaction is suspicious please call 24250333.",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 1800,
+        "currency": "QAR",
+        "merchant": "Tasty Bites QFC LLC"
+      }
+    }
   },
   {
     "id": "m307",
     "sender": "QNB",
-    "text": "We are sorry to inform you that your attempted transaction with QNB Card VISA1  for QAR 33.6 at HARBOUR BANK ATM    DOHA            QA was declined. Please call 40786976 for assistance.\r\rIn case the transaction is suspicious please call 97638100."
+    "text": "We are sorry to inform you that your attempted transaction with QNB Card VISA1  for QAR 33.6 at HARBOUR BANK ATM    DOHA            QA was declined. Please call 40786976 for assistance.\r\rIn case the transaction is suspicious please call 97638100.",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined",
+      "fields": {
+        "card": "VISA1",
+        "amount": 3360,
+        "currency": "QAR",
+        "merchant": "HARBOUR BANK ATM DOHA QA"
+      }
+    }
   },
   {
     "id": "m308",
     "sender": "QNB",
-    "text": "7503 is your PIN to access QNB Internet Banking. Please do not share it with anyone"
+    "text": "7503 is your PIN to access QNB Internet Banking. Please do not share it with anyone",
+    "expect": {
+      "outcome": "ignored",
+      "template": "pin-internet-banking"
+    }
   },
   {
     "id": "m309",
     "sender": "QNB",
-    "text": "Dear Customer, You have requested to register for PayPal services, the maximum daily transaction limit is QAR 26,000. \n\nUse activation code 6657 to authorize your PayPal account.\n\nIf you did not request PayPal service, call QNB immediately on 22104741."
+    "text": "Dear Customer, You have requested to register for PayPal services, the maximum daily transaction limit is QAR 26,000. \n\nUse activation code 6657 to authorize your PayPal account.\n\nIf you did not request PayPal service, call QNB immediately on 22104741.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "paypal-registration-code"
+    }
   },
   {
     "id": "m310",
     "sender": "QNB",
-    "text": "Dear Customer, Please use the activation code 2557 to activate the PayPal Withdrawal service."
+    "text": "Dear Customer, Please use the activation code 2557 to activate the PayPal Withdrawal service.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "paypal-withdrawal-code"
+    }
   },
   {
     "id": "m312",
     "sender": "QNB",
-    "text": "Dear Customer,\r\nFor the best digital experience, use QNB ATMs for cash withdrawals in local or foreign currencies, cash deposits, cheque deposits and printing, bill payments and more. You can also benefit from the Video Teller on selected machines to access most of the services. To find the nearest ATMs, visit our website or click on \"QNB Locator\" from the QNB Mobile Banking home screen."
+    "text": "Dear Customer,\r\nFor the best digital experience, use QNB ATMs for cash withdrawals in local or foreign currencies, cash deposits, cheque deposits and printing, bill payments and more. You can also benefit from the Video Teller on selected machines to access most of the services. To find the nearest ATMs, visit our website or click on \"QNB Locator\" from the QNB Mobile Banking home screen.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m313",
     "sender": "QNB",
-    "text": "Dear Customer,\r\nPlease be aware not to share your personal bank details, card PIN or SMS OTP with suspicious parties or anyone claiming to be from QNB. The bank will not request any personal information via phone, text messages or e-mail or any other application. If you suspect the source of communication, please contact the bank immediately on 30722297"
+    "text": "Dear Customer,\r\nPlease be aware not to share your personal bank details, card PIN or SMS OTP with suspicious parties or anyone claiming to be from QNB. The bank will not request any personal information via phone, text messages or e-mail or any other application. If you suspect the source of communication, please contact the bank immediately on 30722297",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m314",
     "sender": "QNB",
-    "text": "Your salary is credited to your account: \r\n\r\nAccount number: SAVPLUS1\r\nSalary amount: QAR 6607\r\nValue Date: 11-06-2019\r\nAvailable Balance: 5725.90\r\n\r\nThank you,"
+    "text": "Your salary is credited to your account: \r\n\r\nAccount number: SAVPLUS1\r\nSalary amount: QAR 6607\r\nValue Date: 11-06-2019\r\nAvailable Balance: 5725.90\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 660700,
+        "currency": "QAR",
+        "value_date": "2019-06-11",
+        "balance": 572590
+      }
+    }
   },
   {
     "id": "m315",
     "sender": "QNB",
-    "text": "Your salary is credited to your account: \r\n\r\nAccount number: SAVPLUS1\r\nSalary amount: QAR 4012\r\nValue Date: 03-09-2021\r\nAvailable Balance: 2269.73\r\n\r\nThank you,"
+    "text": "Your salary is credited to your account: \r\n\r\nAccount number: SAVPLUS1\r\nSalary amount: QAR 4012\r\nValue Date: 03-09-2021\r\nAvailable Balance: 2269.73\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 401200,
+        "currency": "QAR",
+        "value_date": "2021-09-03",
+        "balance": 226973
+      }
+    }
   },
   {
     "id": "m316",
     "sender": "QNB",
-    "text": "Your salary is credited to your account: \r\n\r\nAccount number: SAVPLUS1\r\nSalary amount: QAR 59852\r\nValue Date: 07-11-2025\r\nAvailable Balance: 37445.73\r\n\r\nThank you,"
+    "text": "Your salary is credited to your account: \r\n\r\nAccount number: SAVPLUS1\r\nSalary amount: QAR 59852\r\nValue Date: 07-11-2025\r\nAvailable Balance: 37445.73\r\n\r\nThank you,",
+    "expect": {
+      "outcome": "matched",
+      "template": "salary",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 5985200,
+        "currency": "QAR",
+        "value_date": "2025-11-07",
+        "balance": 3744573
+      }
+    }
   },
   {
     "id": "m317",
     "sender": "QNB",
-    "text": "Your transaction for the amount of USD 2.83 was successful. \r\nIn case the transaction is suspicious, please call 19272797."
+    "text": "Your transaction for the amount of USD 2.83 was successful. \r\nIn case the transaction is suspicious, please call 19272797.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transaction-successful",
+      "fields": {
+        "amount": 283,
+        "currency": "USD"
+      }
+    }
   },
   {
     "id": "m318",
     "sender": "QNB",
-    "text": "QPAY payment transaction OTP \n\nPlease ensure that you recognize the below amount before using this confidential One Time Password (OTP):\n\nAmount (QAR) : 510.00\nMerchant Name: DESERT ROSE BAKERY\n\nThe confidential OTP to complete your transaction through QPAY is: 2733350 \n\nPlease do not share your OTP with anyone. \n\nIn case this transaction is suspicious, please call 67267829."
+    "text": "QPAY payment transaction OTP \n\nPlease ensure that you recognize the below amount before using this confidential One Time Password (OTP):\n\nAmount (QAR) : 510.00\nMerchant Name: DESERT ROSE BAKERY\n\nThe confidential OTP to complete your transaction through QPAY is: 2733350 \n\nPlease do not share your OTP with anyone. \n\nIn case this transaction is suspicious, please call 67267829.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-qpay"
+    }
   },
   {
     "id": "m319",
     "sender": "QNB",
-    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 754\r\nValue Date: 28-11-2019\r\nAvailable Balance: 53.45\r\n\r\nThank you."
+    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 754\r\nValue Date: 28-11-2019\r\nAvailable Balance: 53.45\r\n\r\nThank you.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-out",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 75400,
+        "currency": "QAR",
+        "value_date": "2019-11-28",
+        "balance": 5345
+      }
+    }
   },
   {
     "id": "m320",
     "sender": "QNB",
-    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 64\r\nValue Date: 16-08-2023\r\nAvailable Balance: 89.59\r\n\r\nThank you."
+    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 64\r\nValue Date: 16-08-2023\r\nAvailable Balance: 89.59\r\n\r\nThank you.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-out",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 6400,
+        "currency": "QAR",
+        "value_date": "2023-08-16",
+        "balance": 8959
+      }
+    }
   },
   {
     "id": "m321",
     "sender": "QNB",
-    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 4397\r\nValue Date: 01-05-2025\r\nAvailable Balance: 1987.25\r\n\r\nThank you."
+    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS1\r\nAmount: QAR 4397\r\nValue Date: 01-05-2025\r\nAvailable Balance: 1987.25\r\n\r\nThank you.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-out",
+      "fields": {
+        "account": "SAVPLUS1",
+        "amount": 439700,
+        "currency": "QAR",
+        "value_date": "2025-05-01",
+        "balance": 198725
+      }
+    }
   },
   {
     "id": "m322",
     "sender": "QNB",
-    "text": "Dear Customer, \r\nQNB will never request sensitive information such as passwords, card PINs, and OTPs through any means, including calls, e-mails, or SMS messages. Do not click on any links, even if they appear to come from QNB. If you have any doubts about the authenticity of any communication, contact the bank immediately on 81714734"
+    "text": "Dear Customer, \r\nQNB will never request sensitive information such as passwords, card PINs, and OTPs through any means, including calls, e-mails, or SMS messages. Do not click on any links, even if they appear to come from QNB. If you have any doubts about the authenticity of any communication, contact the bank immediately on 81714734",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m323",
     "sender": "QNB",
-    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: samplealias\nTransfer amount : QAR 488.56\n\nYour confidential Fawran transfer OTP is 6425612 .\n\nIn case this transaction is suspicious, please call 84305364."
+    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: samplealias\nTransfer amount : QAR 488.56\n\nYour confidential Fawran transfer OTP is 6425612 .\n\nIn case this transaction is suspicious, please call 84305364.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-fawran-transfer"
+    }
   },
   {
     "id": "m324",
     "sender": "QNB",
-    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: QA62*******************419499\nTransfer amount : QAR 42.00\n\nYour confidential Fawran transfer OTP is 7403894 .\n\nIn case this transaction is suspicious, please call 92245548."
+    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: QA62*******************419499\nTransfer amount : QAR 42.00\n\nYour confidential Fawran transfer OTP is 7403894 .\n\nIn case this transaction is suspicious, please call 92245548.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-fawran-transfer"
+    }
   },
   {
     "id": "m325",
     "sender": "QNB",
-    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: 79864002\nTransfer amount : QAR 4232.00\n\nYour confidential Fawran transfer OTP is 5807333 .\n\nIn case this transaction is suspicious, please call 23192338."
+    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: 79864002\nTransfer amount : QAR 4232.00\n\nYour confidential Fawran transfer OTP is 5807333 .\n\nIn case this transaction is suspicious, please call 23192338.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-fawran-transfer"
+    }
   },
   {
     "id": "m326",
     "sender": "QNB",
-    "text": "Dear Customer, \r\nOur systems will undergo scheduled maintenance activity on 17 October 2019 from 9:48 am to 1:36 am.\r\nDuring this time, some services may be temporarily unavailable. We regret any inconvenience caused and thank you for your understanding."
+    "text": "Dear Customer, \r\nOur systems will undergo scheduled maintenance activity on 17 October 2019 from 9:48 am to 1:36 am.\r\nDuring this time, some services may be temporarily unavailable. We regret any inconvenience caused and thank you for your understanding.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "maintenance-notice"
+    }
   },
   {
     "id": "m327",
     "sender": "QNB",
-    "text": "Dear Customer, \r\nOur systems will undergo scheduled maintenance activity on 18 October 2019 from 4:43 am to 6:07 am.\r\nDuring this time, some services may be temporarily unavailable. We regret any inconvenience caused and thank you for your understanding."
+    "text": "Dear Customer, \r\nOur systems will undergo scheduled maintenance activity on 18 October 2019 from 4:43 am to 6:07 am.\r\nDuring this time, some services may be temporarily unavailable. We regret any inconvenience caused and thank you for your understanding.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "maintenance-notice"
+    }
   },
   {
     "id": "m328",
     "sender": "QNB",
-    "text": "Dear Customer,\r\nUse QNB ATMs for cash withdrawals in local or foreign currencies, cash deposits, cheque deposits and printing, bill payments and more. You can also benefit from Video Teller support on selected machines. To find the nearest ATM, visit our website or tap on \"QNB Locator\" from the QNB Mobile Banking home screen."
+    "text": "Dear Customer,\r\nUse QNB ATMs for cash withdrawals in local or foreign currencies, cash deposits, cheque deposits and printing, bill payments and more. You can also benefit from Video Teller support on selected machines. To find the nearest ATM, visit our website or tap on \"QNB Locator\" from the QNB Mobile Banking home screen.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m329",
     "sender": "QNB",
-    "text": "Please ensure that you recognize the below amount and merchant before using the OTP\n \nAmount: 14.19 USD\nMerchant: NOOR MINI MART\nCard: 116277XXXXXXX283\n031544 is your 3D secure One Time Password (OTP).\n \nThis is a secured OTP, please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud. \n \nThank you."
+    "text": "Please ensure that you recognize the below amount and merchant before using the OTP\n \nAmount: 14.19 USD\nMerchant: NOOR MINI MART\nCard: 116277XXXXXXX283\n031544 is your 3D secure One Time Password (OTP).\n \nThis is a secured OTP, please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud. \n \nThank you.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-3d-secure"
+    }
   },
   {
     "id": "m330",
     "sender": "QNB",
-    "text": "Dear customer, welcome to Branch: ???? ???????? ????. Your ticket number is B-163 on Service: ??? ?????? ???? ?????. \nThere are 7 customers waiting."
+    "text": "Dear customer, welcome to Branch: ???? ???????? ????. Your ticket number is B-163 on Service: ??? ?????? ???? ?????. \nThere are 7 customers waiting.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "queue-ticket-issued"
+    }
   },
   {
     "id": "m331",
     "sender": "QNB",
-    "text": "Dear Customer, Your request for Maintaining Account Information was assigned reference number ACCMI49006901. Please Use this number for future queries. We Value your business with us."
+    "text": "Dear Customer, Your request for Maintaining Account Information was assigned reference number ACCMI49006901. Please Use this number for future queries. We Value your business with us.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "request-reference"
+    }
   },
   {
     "id": "m332",
     "sender": "QNB",
-    "text": "Dear Customer, Your request ACCMI79122565 to Maintain Account information was successfully completed."
+    "text": "Dear Customer, Your request ACCMI79122565 to Maintain Account information was successfully completed.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "request-completed"
+    }
   },
   {
     "id": "m333",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nاستمتع بمزيد من المرونة مع خطة التقسيط الذكي من QNB. يمكنك الآن سداد قيمة مشترياتك ببطاقة الائتمان بدون فوائد، على أقساط لمدة 5 أو 6 أو 1 أو 37 شهراً. اختر المعاملات المؤهلة من خلال خدمات QNB المصرفية عبر الإنترنت أو الجوال. تطبق الشروط والأحكام. لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 18314865"
+    "text": "عزيزي العميل،\r\nاستمتع بمزيد من المرونة مع خطة التقسيط الذكي من QNB. يمكنك الآن سداد قيمة مشترياتك ببطاقة الائتمان بدون فوائد، على أقساط لمدة 5 أو 6 أو 1 أو 37 شهراً. اختر المعاملات المؤهلة من خلال خدمات QNB المصرفية عبر الإنترنت أو الجوال. تطبق الشروط والأحكام. لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 18314865",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m334",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nاكسب 2 أضعاف مكافآت Life عند التسوق في بلاس فاندوم خلال تخفيضات الـ67 ساعة يوم 11 نوفمبر باستخدام بطاقة لمكافآت Life الائتمانية QNB Visa! \r\n\r\nطوال اليوم، طوال الليل، 2 أضعاف مكافآت Life! \r\nبالإضافة إلى ذلك، قد تربح 27,000 مكافأة Life إضافية إذا كنت أعلى متسوق إنفاقاً خلال اليوم! عرض لفترة محدودة. لا تفوّت الفرصة! تطبق الشروط والأحكام. لمزيد من المعلومات، يُرجى الاتصال على 18391729"
+    "text": "عزيزي العميل،\r\nاكسب 2 أضعاف مكافآت Life عند التسوق في بلاس فاندوم خلال تخفيضات الـ67 ساعة يوم 11 نوفمبر باستخدام بطاقة لمكافآت Life الائتمانية QNB Visa! \r\n\r\nطوال اليوم، طوال الليل، 2 أضعاف مكافآت Life! \r\nبالإضافة إلى ذلك، قد تربح 27,000 مكافأة Life إضافية إذا كنت أعلى متسوق إنفاقاً خلال اليوم! عرض لفترة محدودة. لا تفوّت الفرصة! تطبق الشروط والأحكام. لمزيد من المعلومات، يُرجى الاتصال على 18391729",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m335",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nكل تحويل عبر Visa خطوة رابحة نحو الفوز بـ iPhone Air. قم بإرسال الأموال إلى حاملي بطاقات Visa في أكثر من 71 دولة من خلال خدمات QNB المصرفية عبر الجوال وتأهل لدخول السحب. لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 93897209"
+    "text": "عزيزي العميل،\r\nكل تحويل عبر Visa خطوة رابحة نحو الفوز بـ iPhone Air. قم بإرسال الأموال إلى حاملي بطاقات Visa في أكثر من 71 دولة من خلال خدمات QNB المصرفية عبر الجوال وتأهل لدخول السحب. لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 93897209",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m336",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nاستمتع بأجواء سوق واقف النابضة بالحياة، واكسب 4 أضعاف مكافآت Life عند استخدام بطاقة مكافآت Life الائتمانية QNB Visa لدى أكثر من 8723 متجر. \r\n\r\nيسري هذا العرض الحصري يومياً من 7 ديسمبر 6804 حتى 32 يناير 7093. تطبق الشروط والأحكام. تراثنا، هويتنا، 6 أضعاف مكافآت Life. لمزيد من المعلومات، يُرجى الاتصال على 65078462"
+    "text": "عزيزي العميل،\r\nاستمتع بأجواء سوق واقف النابضة بالحياة، واكسب 4 أضعاف مكافآت Life عند استخدام بطاقة مكافآت Life الائتمانية QNB Visa لدى أكثر من 8723 متجر. \r\n\r\nيسري هذا العرض الحصري يومياً من 7 ديسمبر 6804 حتى 32 يناير 7093. تطبق الشروط والأحكام. تراثنا، هويتنا، 6 أضعاف مكافآت Life. لمزيد من المعلومات، يُرجى الاتصال على 65078462",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m337",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nاحصل على تذاكر البيع المسبق الحصرية من Visa لكأس القارات للأندية FIFA قطر 3272 المتاحة حتى 4 ديسمبر 5893. استخدم بطاقة QNB Visa الائتمانية لشراء التذاكر عبر موقع FIFA الرسمي. تطبق الشروط والأحكام."
+    "text": "عزيزي العميل،\r\nاحصل على تذاكر البيع المسبق الحصرية من Visa لكأس القارات للأندية FIFA قطر 3272 المتاحة حتى 4 ديسمبر 5893. استخدم بطاقة QNB Visa الائتمانية لشراء التذاكر عبر موقع FIFA الرسمي. تطبق الشروط والأحكام.",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m338",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nاستمتع بثلاثة أضعاف نقاط مكافآت Life على جميع مشترياتك من أي متجر في بلاس فاندوم عند استخدام بطاقات مكافآت Life الائتمانية QNB Visa. بالإضافة إلى ذلك، سيحصل صاحب أعلى إنفاق يومي على 86,000 نقطة مكافآت Life إضافية! \r\n\r\nيسري العرض حتى 50 ديسمبر 7812. تطبق الشروط والأحكام. تسوّق واكسب المزيد من نقاط مكافآت Life في بلاس فاندوم! لمزيد من المعلومات، يرجى الاتصال على 78706241 "
+    "text": "عزيزي العميل،\r\nاستمتع بثلاثة أضعاف نقاط مكافآت Life على جميع مشترياتك من أي متجر في بلاس فاندوم عند استخدام بطاقات مكافآت Life الائتمانية QNB Visa. بالإضافة إلى ذلك، سيحصل صاحب أعلى إنفاق يومي على 86,000 نقطة مكافآت Life إضافية! \r\n\r\nيسري العرض حتى 50 ديسمبر 7812. تطبق الشروط والأحكام. تسوّق واكسب المزيد من نقاط مكافآت Life في بلاس فاندوم! لمزيد من المعلومات، يرجى الاتصال على 78706241 ",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m339",
     "sender": "QNB",
-    "text": "عزيزي العميل،\r\nاكتشف المزيد مع خدمات QNB المصرفية عبر الجوال. يمكنك طلب سلفة على الراتب أو تأجيل القسط أو تفعيل المستفيدين من خلال تطبيق البطاقة الشخصية الرقمية .لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 45963463"
+    "text": "عزيزي العميل،\r\nاكتشف المزيد مع خدمات QNB المصرفية عبر الجوال. يمكنك طلب سلفة على الراتب أو تأجيل القسط أو تفعيل المستفيدين من خلال تطبيق البطاقة الشخصية الرقمية .لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 45963463",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m340",
     "sender": "QNB",
-    "text": "Dear customer, \nYour request for the New Credit Card (Against Collateral) was assigned reference REF#CCNAC556453. Please use this number for future queries."
+    "text": "Dear customer, \nYour request for the New Credit Card (Against Collateral) was assigned reference REF#CCNAC556453. Please use this number for future queries.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "request-reference"
+    }
   },
   {
     "id": "m341",
     "sender": "QNB",
-    "text": "Dear Customer, The OTP to activate your card ending with 7204 is 3878859\n\nIf you did not initiate this request, please call QNB on 19860607."
+    "text": "Dear Customer, The OTP to activate your card ending with 7204 is 3878859\n\nIf you did not initiate this request, please call QNB on 19860607.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-card-activation"
+    }
   },
   {
     "id": "m342",
     "sender": "QNB",
-    "text": "3767 is your PIN to authorize the opening of your new E-Saving  through QNB Internet/Mobile Banking. If you did not initiate this request, please call us at +81307284453"
+    "text": "3767 is your PIN to authorize the opening of your new E-Saving  through QNB Internet/Mobile Banking. If you did not initiate this request, please call us at +81307284453",
+    "expect": {
+      "outcome": "ignored",
+      "template": "pin-e-saving"
+    }
   },
   {
     "id": "m343",
     "sender": "QNB",
-    "text": "Dear Customer, Your new E-Saving initiated through QNB Internet/Mobile Banking has been opened successfully. If you did not initiate this request, please call us at+68737359800"
+    "text": "Dear Customer, Your new E-Saving initiated through QNB Internet/Mobile Banking has been opened successfully. If you did not initiate this request, please call us at+68737359800",
+    "expect": {
+      "outcome": "ignored",
+      "template": "e-saving-opened"
+    }
   },
   {
     "id": "m344",
     "sender": "QNB",
-    "text": "Funds were transferred from your account. Details: \r\nAccount number: ESAVERS1 \r\nAmount: USD 6589 \r\nTo Account: RAVI  MENON \r\nAvailable Balance: 33 \r\nIn case the transaction is suspicious Please Call 99446145\r\n12/06/2023 07:44:47 AM "
+    "text": "Funds were transferred from your account. Details: \r\nAccount number: ESAVERS1 \r\nAmount: USD 6589 \r\nTo Account: RAVI  MENON \r\nAvailable Balance: 33 \r\nIn case the transaction is suspicious Please Call 99446145\r\n12/06/2023 07:44:47 AM ",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-out-account",
+      "fields": {
+        "account": "ESAVERS1",
+        "amount": 658900,
+        "currency": "USD",
+        "counterparty": "RAVI MENON",
+        "balance": 3300
+      }
+    }
   },
   {
     "id": "m345",
     "sender": "QNB",
-    "text": "عزيزي العميل، \r\nاحصل على النقد الفوري بفائدة 0% مع خدمة QNB Cash@Speed عند استخدام بطاقتك الائتمانية. استفد أيضا من خيار السداد على 9 أقساط شهرية متساوية من خلال خدمات QNB المصرفية عبر الجوال أو الإنترنت. تطبق الشروط والأحكام. لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 11605586"
+    "text": "عزيزي العميل، \r\nاحصل على النقد الفوري بفائدة 0% مع خدمة QNB Cash@Speed عند استخدام بطاقتك الائتمانية. استفد أيضا من خيار السداد على 9 أقساط شهرية متساوية من خلال خدمات QNB المصرفية عبر الجوال أو الإنترنت. تطبق الشروط والأحكام. لمزيد من المعلومات، يرجى زيارة موقعنا الإلكتروني أو الاتصال على 11605586",
+    "expect": {
+      "outcome": "unmatched"
+    }
   },
   {
     "id": "m346",
     "sender": "QNB",
-    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 66.48 approx. \r\nLocation: RIDEAPP * PENDING \r\nAvailable balance: QAR 1332.79. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 34719199"
+    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 66.48 approx. \r\nLocation: RIDEAPP * PENDING \r\nAvailable balance: QAR 1332.79. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 34719199",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-purchase",
+      "fields": {
+        "card": "VISA2",
+        "amount": 6648,
+        "currency": "QAR",
+        "approximate": true,
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 133279,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m347",
     "sender": "QNB",
-    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 79.78 approx. \r\nLocation: RIDEAPP * PENDING \r\nAvailable balance: QAR 5548.88. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 14739399"
+    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 79.78 approx. \r\nLocation: RIDEAPP * PENDING \r\nAvailable balance: QAR 5548.88. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 14739399",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-purchase",
+      "fields": {
+        "card": "VISA2",
+        "amount": 7978,
+        "currency": "QAR",
+        "approximate": true,
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 554888,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m348",
     "sender": "QNB",
-    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 84.61 approx. \r\nLocation: WEBSHOP *Services w.co/help# \r\nAvailable balance: QAR 5326.93. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 95198426"
+    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 84.61 approx. \r\nLocation: WEBSHOP *Services w.co/help# \r\nAvailable balance: QAR 5326.93. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 95198426",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-purchase",
+      "fields": {
+        "card": "VISA2",
+        "amount": 8461,
+        "currency": "QAR",
+        "approximate": true,
+        "merchant": "WEBSHOP *Services w.co/help#",
+        "balance": 532693,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m349",
     "sender": "QNB",
-    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 78.38 approx. \r\nLocation: RIDEAPP * PENDING \r\nAvailable balance: QAR 7047.40. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 77328222"
+    "text": "Your credit card has been used for a purchase. \r\nDetails: \r\nCard number: VISA2 \r\nAmount: QAR 78.38 approx. \r\nLocation: RIDEAPP * PENDING \r\nAvailable balance: QAR 7047.40. \r\nKeep using your QNB credit card to enjoy unique benefits. \r\nIn case the transaction is suspicious Please Call 77328222",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-purchase",
+      "fields": {
+        "card": "VISA2",
+        "amount": 7838,
+        "currency": "QAR",
+        "approximate": true,
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 704740,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m350",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 35.81\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 841.98\r\nIn case the transaction is suspicious Please Call 88756239."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 35.81\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 841.98\r\nIn case the transaction is suspicious Please Call 88756239.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 3581,
+        "currency": "QAR",
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 84198,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m351",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 2.20\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 330.7\r\nIn case the transaction is suspicious Please Call 83953106."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 2.20\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 330.7\r\nIn case the transaction is suspicious Please Call 83953106.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 220,
+        "currency": "QAR",
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 33070,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m352",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 63.5\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 358.3\r\nIn case the transaction is suspicious Please Call 63492679."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 63.5\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 358.3\r\nIn case the transaction is suspicious Please Call 63492679.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 6350,
+        "currency": "QAR",
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 35830,
+        "balance_currency": "QAR"
+      }
+    }
   },
   {
     "id": "m353",
     "sender": "QNB",
-    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 63.48\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 565.66\r\nIn case the transaction is suspicious Please Call 13284755."
+    "text": "Your debit card has been used for a purchase, details:\r\nCard number: MDEBIT2 \r\nAmount: QAR 63.48\r\nLocation: RIDEAPP * PENDING\r\nAvailable balance: QAR 565.66\r\nIn case the transaction is suspicious Please Call 13284755.",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-purchase",
+      "fields": {
+        "card": "MDEBIT2",
+        "amount": 6348,
+        "currency": "QAR",
+        "merchant": "RIDEAPP",
+        "pending": true,
+        "balance": 56566,
+        "balance_currency": "QAR"
+      }
+    }
   }
 ]

@@ -18,7 +18,11 @@ rm -rf dist/new
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 cp "$built/Passbook" "$app/Contents/MacOS/Passbook"
 cp dist/passbook "$app/Contents/Helpers/passbook"
-cp app/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# Writes Assets.car, and AppIcon.icns for the places that still want one.
+xcrun actool app/Resources/AppIcon.icon --compile "$app/Contents/Resources" --app-icon AppIcon \
+  --platform macosx --minimum-deployment-target 26.0 \
+  --output-partial-info-plist dist/new/icon.plist >/dev/null
+rm dist/new/icon.plist
 sed "s/VERSION/$version/" app/Resources/Info.plist >"$app/Contents/Info.plist"
 
 # build.sh has signed the program inside. That one needs entitlements, and the app does not.

@@ -112,6 +112,20 @@ function invent(now: Date) {
     [when.getUTCDate(), when.getUTCMonth() + 1].map((n) => String(n).padStart(2, "0")).join("/") +
     `/${when.getUTCFullYear()}`;
 
+  // An account in dollars, and one nobody has used for years.
+  texts.push(
+    {
+      sender: "QNB",
+      receivedAt: at(38, 5, 12),
+      text: "Your account was debited, Details:\n\nAccount Number: SAVPLUS9\nAmount: QAR 50\nDate: 05-01-2020\nAvailable Balance: 12.00\n\nThank you,",
+    },
+    {
+      sender: "QNB",
+      receivedAt: at(2, 1, 7),
+      text: "Funds were transferred from your account. Details: \nAccount number: ESAVERS1 \nAmount: USD 40 \nTo Account: SAMPLE SHOP \nAvailable Balance: 260 \nIn case the transaction is suspicious Please Call 40010020\n12/06/2026 07:44:47 AM",
+    },
+  );
+
   for (const monthsAgo of [2, 1, 0]) {
     if (monthsAgo === 1) opening = savings;
     const send = (when: Date, text: string) => {

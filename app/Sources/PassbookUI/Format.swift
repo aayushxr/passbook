@@ -13,6 +13,33 @@ extension Decimal {
     }
 }
 
+/// How many digits a currency has after the point: two for QAR, three for KWD.
+func minorDigits(_ currency: String) -> Int {
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .currency
+    formatter.currencyCode = currency
+    return formatter.maximumFractionDigits
+}
+
+/// Banks print names in capitals. This sets them as a person would, and leaves alone a name that
+/// has small letters already, and initials.
+func readable(_ name: String) -> String {
+    guard name == name.uppercased() else { return name }
+    let initials = ["ATM", "POS", "USA", "UAE", "UK"]
+    func set(_ word: Substring) -> String {
+        // An address has a point inside, an abbreviation at its end.
+        let plain = word.hasSuffix(".") ? word.dropLast() : word
+        let isInitials = initials.contains(String(plain)) || !plain.contains { "AEIOUY".contains($0) }
+        guard plain.allSatisfy({ $0.isLetter || $0 == "'" }), !isInitials else { return String(word) }
+        return word.prefix(1) + word.dropFirst().lowercased()
+    }
+    let words = name.split(separator: " ").enumerated().map { place, word in
+        if place > 0, ["OF", "AND", "FOR", "THE"].contains(word) { return word.lowercased() }
+        return word.split(separator: "-", omittingEmptySubsequences: false).map(set).joined(separator: "-")
+    }
+    return words.joined(separator: " ")
+}
+
 /// `YYYY-MM-DD` or `YYYY-MM` as a date, for formatting in UTC.
 func day(_ text: String) -> Date {
     let parts = text.split(separator: "-").compactMap { Int($0) }
@@ -68,7 +95,7 @@ func bankName(_ id: String, in overview: Overview?) -> String {
 
 extension Transaction {
     var title: String {
-        merchant ?? counterparty ?? statementName ?? String(localized: kindName(kind))
+        (merchant ?? counterparty ?? statementName).map(readable) ?? String(localized: kindName(kind))
     }
 
     var symbol: String {

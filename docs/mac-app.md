@@ -27,13 +27,13 @@ Then choose **Use this app** for Claude Code and for the `passbook` command, so 
 
 | Page | What it is for |
 |---|---|
-| Overview | Balances and available credit, and what you spent this month compared with the same days last month |
+| Overview | What you spent this month compared with the same days last month, your accounts, and the latest transactions |
 | Transactions | Everything passbook knows, with search and a filter. Click a row for its details |
 | Statements | Import a statement, undo an import, and see which months have gaps |
 | Sharing | Connect Claude, and let other devices read the ledger |
 | Health | Whether passbook works, and texts it did not recognise |
 
-The menu bar icon shows balances, this month's spending and the last five transactions. It gets an exclamation mark when something is wrong. passbook also sends one notification when it stops being able to read your texts.
+The menu bar icon says whether the API and MCP are active, and quits passbook. It gets a dot when something is wrong. If you closed the window, open passbook again from Applications or Spotlight. passbook also sends one notification when it stops being able to read your texts.
 
 Settings (⌘,) has names for accounts, credit limits, cards that share a limit, and the privacy switches.
 
@@ -69,7 +69,7 @@ If somebody else may have seen the token, click **Replace…**. Apps with the ol
 
 ## Keep it private
 
-- **Hide amounts** covers every amount in the app and the menu bar.
+- **Hide amounts** covers every amount in the app.
 - **Lock with Touch ID or password** locks the app when it opens, when the Mac sleeps and when the screen locks. It covers the app's windows. The ledger file is not encrypted.
 - **Assistants can read original texts** decides whether an assistant on this Mac can see the wording of a message.
 

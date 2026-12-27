@@ -82,7 +82,10 @@ struct LockView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("passbook is locked", systemImage: "lock")
+            VStack(spacing: 16) {
+                Cover()
+                Text("passbook is locked")
+            }
         } actions: {
             Button("Unlock") { Task { await model.unlock() } }.keyboardShortcut(.defaultAction)
         }

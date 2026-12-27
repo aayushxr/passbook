@@ -956,7 +956,17 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
 - With no ledger it shows the setup, which waits for permission, runs `setup` and offers
   `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
   offers to take over.
-- With no window open it lives in the menu bar only. The menu bar itself never shows an amount.
+- The overview is one column: what was spent this month, the accounts and the latest transactions.
+  An account with nothing new for a year is folded away.
+- The transactions are ruled lines like those of a bank book, with a column each for money out,
+  money in and the balance. A gap is drawn as a hatched hole. The currency stands beside a figure
+  in a line only when it is not that of most accounts.
+- A name the bank printed in capitals is shown in small letters. The original text keeps them.
+- Controls have the user's accent colour. Only the mark is oxblood. Its outline is in
+  `app/Resources/AppIcon.icon`, `BookMark.swift` and `docs/images`, and the three change together.
+- With no window open it lives in the menu bar only. The menu says whether the API and MCP are
+  active, and quits. It never shows an amount. The API is active when the server answers, and MCP
+  when the server answers or Claude Code is connected.
 - It notifies once when a problem starts: no permission, no Messages, no collector, a failed run,
   or no run for an hour while the Mac was awake. A notification holds no amount.
 - Hiding amounts also hides the text of a message. The lock is a cover for the windows and does

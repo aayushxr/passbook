@@ -5,10 +5,9 @@ struct TransactionsPage: View {
     @Environment(AppModel.self) private var model
     @State private var rows: [Transaction] = []
     @State private var next: String?
-    @State private var search = ""
-    @State private var picked: String?
     @State private var error: String?
     @State private var hasLoaded = false
+    @State private var width: CGFloat = 0
 
     /// Loads again when any of these change.
     private struct Query: Equatable {
@@ -17,46 +16,57 @@ struct TransactionsPage: View {
         let revision: Int
     }
     private var query: Query {
-        Query(search: search, filter: model.filter, revision: model.revision)
+        Query(search: model.search, filter: model.filter, revision: model.revision)
     }
 
     var body: some View {
-        List(selection: $picked) {
-            ForEach(days, id: \.day) { day in
+        @Bindable var model = model
+        let columns = LedgerColumns(width: width)
+        List(selection: $model.picked) {
+            ForEach(months, id: \.month) { month in
                 Section {
-                    ForEach(day.rows) { row in
-                        TransactionRow(row: row).tag(row.id)
-                            .task { if row.id == rows.last?.id { await loadMore() } }
+                    ForEach(month.entries, id: \.row.id) { entry in
+                        LedgerRow(row: entry.row, date: entry.date, columns: columns).tag(entry.row.id)
+                            .task { if entry.row.id == rows.last?.id { await loadMore() } }
                     }
                 } header: {
-                    Text(heading(day.day))
+                    LedgerHeader(month: month.month, columns: columns)
                 }
             }
         }
         .listStyle(.inset)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .overlay {
             if let error {
                 ContentUnavailableView("Could not load", systemImage: "exclamationmark.triangle", description: Text(error))
             } else if hasLoaded, rows.isEmpty {
-                ContentUnavailableView("Nothing here", systemImage: "tray", description: Text("No transaction fits."))
+                ContentUnavailableView {
+                    Label("Nothing here", systemImage: "tray")
+                } description: {
+                    Text("No transaction fits.")
+                } actions: {
+                    if model.filter.isActive || !model.search.isEmpty {
+                        Button("Show everything") { model.showTransactions() }
+                    }
+                }
             }
         }
-        .searchable(text: $search, prompt: Text("Shop or person"))
+        .searchable(text: $model.search, prompt: Text("Shop or person"))
         .toolbar { ToolbarItem { FilterMenu() } }
-        .inspector(isPresented: .constant(true)) {
+        .inspector(isPresented: Binding { model.picked != nil } set: { if !$0 { model.picked = nil } }) {
             Group {
-                if let picked {
-                    TransactionDetail(id: picked).id(picked)
-                } else {
-                    Text("Choose a transaction").foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                if let picked = model.picked { TransactionDetail(id: picked).id(picked) }
             }
             .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
         }
+        .onKeyPress(.escape) {
+            guard model.picked != nil else { return .ignored }
+            model.picked = nil
+            return .handled
+        }
         .task(id: query) {
             // Wait for a pause in the typing.
-            if hasLoaded, !search.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+            if hasLoaded, !model.search.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
             if !Task.isCancelled { await load() }
         }
     }
@@ -64,7 +74,7 @@ struct TransactionsPage: View {
     private func params(cursor: String?) -> [String: JSONValue] {
         var params = model.filter.params
         params["limit"] = 100
-        let text = search.trimmingCharacters(in: .whitespaces)
+        let text = model.search.trimmingCharacters(in: .whitespaces)
         if !text.isEmpty { params["query"] = .string(text) }
         if let cursor { params["cursor"] = .string(cursor) }
         return params
@@ -94,25 +104,132 @@ struct TransactionsPage: View {
         next = page.nextCursor
     }
 
-    private var days: [(day: Date, rows: [Transaction])] {
-        var calendar = Calendar.current
-        calendar.timeZone = model.timezone
-        var days: [(day: Date, rows: [Transaction])] = []
-        for row in rows {
-            let day = calendar.startOfDay(for: row.occurredAt)
-            if days.last?.day == day { days[days.count - 1].rows.append(row) } else { days.append((day, [row])) }
-        }
-        return days
+    private struct Entry {
+        let row: Transaction
+        /// Only on the first line of a day, as in a bank book.
+        let date: Date?
     }
 
-    private func heading(_ day: Date) -> String {
+    private var months: [(month: Date, entries: [Entry])] {
         var calendar = Calendar.current
         calendar.timeZone = model.timezone
-        if calendar.isDateInToday(day) { return String(localized: "Today") }
-        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
-        let style = Date.FormatStyle(timeZone: model.timezone).day().month(.wide)
-        let sameYear = calendar.isDate(day, equalTo: .now, toGranularity: .year)
-        return day.formatted(sameYear ? style : style.year())
+        var months: [(month: Date, entries: [Entry])] = []
+        var lastDay: Date?
+        for row in rows {
+            let day = calendar.startOfDay(for: row.occurredAt)
+            let month = calendar.dateInterval(of: .month, for: day)?.start ?? day
+            if months.last?.month != month { months.append((month, [])) }
+            months[months.count - 1].entries.append(Entry(row: row, date: day == lastDay ? nil : day))
+            lastDay = day
+        }
+        return months
+    }
+}
+
+/// The widths that the heading and every line share.
+struct LedgerColumns {
+    let width: CGFloat
+    var showsBalance: Bool { width >= 640 }
+    let date: CGFloat = 52
+    let amount: CGFloat = 104
+}
+
+private struct LedgerHeader: View {
+    @Environment(AppModel.self) private var model
+    let month: Date
+    let columns: LedgerColumns
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(month.formatted(Date.FormatStyle(timeZone: model.timezone).month(.wide).year()))
+                .font(.headline).foregroundStyle(.primary)
+            Spacer()
+            Text("Out").frame(width: columns.amount, alignment: .trailing)
+            Text("In").frame(width: columns.amount, alignment: .trailing)
+            if columns.showsBalance { Text("Balance").frame(width: columns.amount, alignment: .trailing) }
+        }
+        .font(.callout).foregroundStyle(.secondary).padding(.vertical, 4)
+    }
+}
+
+private struct LedgerRow: View {
+    @Environment(AppModel.self) private var model
+    let row: Transaction
+    let date: Date?
+    let columns: LedgerColumns
+
+    private var isGap: Bool { row.kind == "gap" }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(date.map(dayText) ?? "")
+                .font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                .frame(width: columns.date, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 8) {
+                    Text(isGap ? String(localized: "No text for this") : row.title).lineLimit(1)
+                        .strikethrough(row.isVoid)
+                    if let note = row.note {
+                        Badge(text: note, color: row.isVoid || row.possibleDuplicate ? .orange : .secondary)
+                            .fixedSize()
+                    }
+                }
+                Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            column(row.isMoneyIn ? nil : row.amount, row.currency).strikethrough(row.isVoid)
+            column(row.isMoneyIn ? row.amount : nil, row.currency).strikethrough(row.isVoid).foregroundStyle(.tint)
+            if columns.showsBalance {
+                column(isGap ? nil : row.balance, row.balanceCurrency ?? row.currency).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, isGap ? 9 : 4)
+        .background {
+            if isGap {
+                Hatching().clipShape(.rect(cornerRadius: 6))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(.orange.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    }
+                    .padding(.leading, columns.date + 4).padding(.trailing, -8).padding(.vertical, 2)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(spoken)
+    }
+
+    /// Holds its place when it is empty, or the next column would slide into it.
+    private func column(_ value: Decimal?, _ currency: String) -> some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            if let value { Printed(amount: value, currency: currency).fontDesign(.monospaced) }
+        }
+        .frame(width: columns.amount)
+    }
+
+    private func dayText(_ day: Date) -> String {
+        day.formatted(Date.FormatStyle(timeZone: model.timezone).day(.twoDigits).month(.abbreviated))
+    }
+
+    private var detail: String {
+        var parts: [String] = []
+        let kind = String(localized: kindName(row.kind))
+        // Most lines are purchases, so only the others say what they are.
+        if !["purchase", "gap"].contains(row.kind), kind != row.title { parts.append(kind) }
+        if let account = model.accountName(row.accountId) { parts.append(account) }
+        if row.hasTime {
+            parts.append(row.occurredAt.formatted(Date.FormatStyle(timeZone: model.timezone).hour().minute()))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The columns say in or out by their place, which a voice has to say in words.
+    private var spoken: String {
+        let amount = model.money(row.amount, row.currency)
+        let money = row.isMoneyIn ? String(localized: "\(amount) in") : String(localized: "\(amount) out")
+        let title = isGap ? String(localized: "No text for this") : row.title
+        let note = row.note.map { String(localized: $0) }
+        return [dayText(row.occurredAt), title, money, note, detail].compactMap(\.self).joined(separator: ", ")
     }
 }
 

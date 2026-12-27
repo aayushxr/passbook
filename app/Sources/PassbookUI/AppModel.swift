@@ -66,6 +66,9 @@ public final class AppModel {
 
     var page: Page? = .overview
     var filter = TransactionFilter()
+    var search = ""
+    /// The transaction whose details are open.
+    var picked: String?
     let importer: ImportModel
     /// The setup sheet, for someone who has a ledger from the command line already.
     var isTakingOver = false
@@ -104,6 +107,12 @@ public final class AppModel {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lastWake = .now }
+        }
+        // The menu bar's menu shows what is true when it opens.
+        NotificationCenter.default.addObserver(
+            forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { await self?.refreshInstalled() }
         }
         let sleeping = [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification]
         for name in sleeping {
@@ -185,6 +194,13 @@ public final class AppModel {
         await refresh()
     }
 
+    // MARK: What answers
+
+    /// The server on this Mac, which has both the API and an MCP endpoint.
+    var apiIsActive: Bool { installed?.server.running ?? false }
+    /// Claude Code starts an MCP server of its own when it needs one.
+    var mcpIsActive: Bool { apiIsActive || installed?.claudeCode.connected ?? false }
+
     // MARK: Health
 
     var problem: Problem? {
@@ -228,6 +244,36 @@ public final class AppModel {
         if hideAmounts { return "\(currency) ••••" }
         guard let amount else { return String(localized: "No amount") }
         return amount.money(currency, signed: signed)
+    }
+
+    /// The figure alone, for columns.
+    func digits(_ amount: Decimal?, _ currency: String) -> String {
+        if hideAmounts { return "••••" }
+        guard let amount else { return "–" }
+        return amount.formatted(.number.precision(.fractionLength(minorDigits(currency))))
+    }
+
+    /// What a figure is in when nothing else is said.
+    var mainCurrency: String {
+        let counts = Dictionary(grouping: overview?.accounts ?? [], by: \.currency).mapValues(\.count)
+        return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? "QAR"
+    }
+
+    /// The accounts in use, and those with nothing new for a year.
+    var accountGroups: (current: [AccountGroup], older: [AccountGroup]) {
+        let groups = AccountGroup.groups(of: overview?.accounts ?? [])
+        let yearAgo = Date.now.addingTimeInterval(-365 * 86_400)
+        let current = groups.filter { $0.accounts.contains { $0.lastActivityAt > yearAgo } }
+        if current.isEmpty { return (groups, []) }
+        return (current, groups.filter { !current.contains($0) })
+    }
+
+    /// Opens the transactions with only these on the page.
+    func showTransactions(_ filter: TransactionFilter = .init(), search: String = "", picked: String? = nil) {
+        self.filter = filter
+        self.search = search
+        self.picked = picked
+        page = .transactions
     }
 
     // MARK: Lock

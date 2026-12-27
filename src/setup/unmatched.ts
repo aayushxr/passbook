@@ -27,6 +27,35 @@ export function unmatchedTexts(rows: MessageRow[], messagesDb: string, timezone:
     .join("\n");
 }
 
+export interface UnmatchedSender {
+  sender: string;
+  count: number;
+  /** Fewer than `count` when some were deleted from Messages. The newest first. */
+  messages: { received_at: string; text: string }[];
+}
+
+/** The same messages for the Mac app, the sender with the most first. */
+export function unmatchedBySender(
+  rows: MessageRow[],
+  messagesDb: string,
+  timezone: string,
+): UnmatchedSender[] {
+  if (rows.length === 0) return [];
+  const found = new Map(readAgain(rows, messagesDb).map((message) => [message.guid, message]));
+  return largestFirst(groupBy(rows, (row) => senderKey(row.sender))).map((group) => ({
+    sender: printable(group.at(-1)?.sender ?? ""),
+    count: group.length,
+    messages: group
+      .flatMap((row) => {
+        const text = found.get(row.guid)?.text;
+        return text
+          ? [{ received_at: localTime(row.receivedAt, timezone), text: printable(text) }]
+          : [];
+      })
+      .reverse(),
+  }));
+}
+
 function readAgain(rows: MessageRow[], path: string): IncomingMessage[] {
   try {
     const db = openMessages(path);

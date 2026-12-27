@@ -57,7 +57,7 @@ It does not keep the file, its password, your IBAN, your card numbers or the res
 
 To recognise the account next time, it keeps the last four digits of the account number and a fingerprint of the whole number. An account number is short, so someone who has your ledger could work it out from the fingerprint.
 
-An assistant sees imported transactions like any others, but it cannot import a file. That works only in a terminal on your Mac.
+An assistant sees imported transactions like any others, but no tool lets it import a file. Importing works only in a terminal or the passbook app on your Mac.
 
 ## Files on disk
 

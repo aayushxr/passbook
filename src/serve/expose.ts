@@ -75,7 +75,8 @@ async function turnOff(
   else await Tailscale.find(system).turnOff(exposure);
 }
 
-export async function expose(request: Request, options: ExposeOptions): Promise<void> {
+/** Returns whether the address answered. A new one can take a few minutes. */
+export async function expose(request: Request, options: ExposeOptions): Promise<boolean> {
   const { paths, binary, system, print } = options;
   requireInstalled(binary, system);
   if (!existsSync(paths.ledgerDb)) {
@@ -124,13 +125,15 @@ export async function expose(request: Request, options: ExposeOptions): Promise<
         "can delete it if nothing else uses it",
     );
   }
-  if (!(await isReachable(url, system))) {
+  const reachable = await isReachable(url, system);
+  if (!reachable) {
     print("");
     print(
       `${url} did not answer yet. A new address can take a few minutes. ` +
         `Try ${url}/healthz in a browser`,
     );
   }
+  return reachable;
 }
 
 function printAddresses(url: string, print: (line: string) => void): void {

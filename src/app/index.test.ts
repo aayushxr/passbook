@@ -1,0 +1,324 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { ledgerContents, type TestHome } from "../../test/helpers/home.ts";
+import { addMessages, createMessagesDb } from "../../test/helpers/messages-db.ts";
+import { type FakeLine, statementPages, toPdf } from "../../test/helpers/statement-pdf.ts";
+import { collect } from "../collect/index.ts";
+import type { Paths } from "../paths.ts";
+import { agentPlist, writePlist } from "../setup/agent.ts";
+import { type FakeOptions, fakeSystem, setupHome } from "../setup/testing.ts";
+import { createApp, periods } from "./index.ts";
+
+const PASSWORD = "made-up-9";
+const text = (amount: string, shop: string, balance: string, day: number) => ({
+  sender: "QNB",
+  receivedAt: new Date(`2026-03-${String(day).padStart(2, "0")}T09:00:00Z`),
+  text:
+    "Your QNB debit card has been used, below are the details:\n" +
+    `Debit card: MDEBIT1\nAmount: QAR ${amount}\nLocation: ${shop}\n` +
+    `Available balance: QAR ${balance}.\nIn case the transaction is suspicious Please Call 4440`,
+});
+const lines: FakeLine[] = [
+  { date: "01/03/2026", type: "INT/PFT", amount: 100 },
+  { date: "05/03/2026", type: "NAPS-PURCHASE", amount: -1000 },
+  { date: "08/03/2026", type: "FAWRAN DR", amount: -4000, details: ["1", "SAMPLE PERSON", "22"] },
+  { date: "28/03/2026", type: "NAPS-PURCHASE", amount: -2000 },
+];
+
+let home: TestHome;
+let paths: Paths;
+let binary: string;
+beforeEach(async () => {
+  ({ home, paths } = setupHome());
+  binary = join(realpathSync(home.dir), "passbook.app", "Contents", "Helpers", "passbook");
+  mkdirSync(dirname(binary), { recursive: true });
+  writeFileSync(binary, "");
+  home.writeConfig('# keep me\n[cards."qnb:MDEBIT1"]\naccount = "qnb:SAVPLUS1"\n');
+  createMessagesDb(paths.messagesDb, [
+    text("10.00", "Zebra Cafe", "990.00", 5),
+    text("7.00", "Ghost Shop", "943.00", 9),
+    text("20.00", "Kiosk", "923.00", 28),
+    { sender: "QNB", text: "A wording nobody knows", receivedAt: new Date("2026-03-29T09:00:00Z") },
+  ]);
+  await collect({ paths });
+});
+afterEach(() => home.cleanup());
+
+// biome-ignore lint/suspicious/noExplicitAny: the answers are JSON, checked field by field.
+type Json = any;
+
+function app(options: FakeOptions = {}) {
+  const system = fakeSystem(options);
+  const handle = createApp({
+    paths,
+    binary,
+    system,
+    home: home.dir,
+    now: () => new Date("2026-03-31T10:00:00Z"),
+  });
+  return {
+    system,
+    call: (method: string, params?: unknown) => handle(method, params ?? {}) as Json,
+  };
+}
+
+function file(name = "march.pdf", over: Partial<Parameters<typeof statementPages>[0]> = {}) {
+  const path = join(home.dir, name);
+  writeFileSync(path, toPdf(statementPages({ lines, ...over }), PASSWORD));
+  return path;
+}
+
+const contents = () => ledgerContents(paths.ledgerDb);
+
+describe("reading", () => {
+  test("overview has the month, the months with gaps and the newest rows", async () => {
+    const overview = await app().call("overview");
+    expect(overview.today).toBe("2026-03-31");
+    expect(overview.accounts).toMatchObject([{ id: "qnb:SAVPLUS1", balance: 923 }]);
+    expect(overview.spending).toMatchObject([{ currency: "QAR", total: 37, count: 3 }]);
+    expect(overview.previous).toEqual([]);
+    expect(overview.recent[0]).toMatchObject({ merchant: "Kiosk", amount: 20 });
+    expect(overview.missing).toEqual([{ month: "2026-03", account_id: "qnb:SAVPLUS1", gaps: 1 }]);
+  });
+
+  test("shows the text of a message whatever the assistant may see", async () => {
+    const { call } = app();
+    await call("settings.set", { name: "include_message_text", value: false });
+    const { transactions } = await call("transactions", { query: "zebra" });
+    const detail = await call("transaction", { id: transactions[0].id });
+    expect(detail.message_text).toContain("Zebra Cafe");
+  });
+
+  test("shows unmatched messages, and says so when it may not read them", async () => {
+    const { call } = app();
+    expect(await call("unmatched")).toMatchObject({
+      senders: [{ sender: "QNB", count: 1, messages: [{ text: "A wording nobody knows" }] }],
+    });
+    chmodSync(paths.messagesDb, 0);
+    await expect(call("unmatched")).rejects.toThrow("cannot read Messages");
+    expect((await call("state")).messages).toBe("denied");
+  });
+
+  test("refuses what it does not know without repeating it", async () => {
+    const { call } = app();
+    await expect(call("drop")).rejects.toThrow('does not know "drop"');
+    await expect(call("toString")).rejects.toThrow("does not know");
+    const secret = { file: 5, password: "hunter2" };
+    await expect(call("import.open", secret)).rejects.toThrow(/^import.open: file is not valid$/);
+  });
+});
+
+test("periods compares with the same days of the month before", () => {
+  expect(periods("2026-03-31")).toEqual({
+    month: { start_date: "2026-03-01", end_date: "2026-04-01" },
+    previous: { start_date: "2026-02-01", end_date: "2026-03-01" },
+  });
+  expect(periods("2027-01-05").previous).toEqual({
+    start_date: "2026-12-01",
+    end_date: "2026-12-06",
+  });
+});
+
+describe("importing", () => {
+  test("opens, previews, saves and undoes, and keeps the password nowhere", async () => {
+    const before = contents();
+    const { call } = app();
+    const path = file();
+    expect(await call("import.open", { file: path })).toEqual({
+      locked: true,
+      wrong_password: false,
+    });
+    expect(await call("import.open", { file: path, password: "no" })).toEqual({
+      locked: true,
+      wrong_password: true,
+    });
+    const opened = await call("import.open", { file: path, password: PASSWORD });
+    expect(opened).toMatchObject({
+      locked: false,
+      file_name: "march.pdf",
+      lines: 4,
+      account_id: null,
+      accounts: [{ id: "qnb:SAVPLUS1", matched: 2 }],
+    });
+    const what = { id: opened.id, account_id: "qnb:SAVPLUS1" };
+    const preview = await call("import.preview", what);
+    expect(preview).toMatchObject({
+      matched: 2,
+      settled: [],
+      gaps_closed: 1,
+      undecided: 0,
+      choices: [],
+      spending_before: [{ currency: "QAR", amount: 37 }],
+      spending_after: [{ currency: "QAR", amount: 70 }],
+    });
+    expect(preview.added).toHaveLength(2);
+    expect(preview.missing).toMatchObject([{ merchant: "Ghost Shop" }]);
+    expect(contents()).toEqual(before);
+
+    await call("import.save", what);
+    const { statements, missing } = await call("statements");
+    expect(statements).toMatchObject([{ id: opened.id, lines: 4, account_id: "qnb:SAVPLUS1" }]);
+    expect(missing).toEqual([]);
+    for (const name of readdirSync(paths.dataDir)) {
+      expect(readFileSync(join(paths.dataDir, name)).toString("latin1")).not.toContain(PASSWORD);
+    }
+    await call("import.undo", { id: opened.id });
+    expect(contents()).toEqual(before);
+  });
+
+  test("takes a choice for an unclear line, and only one it offered", async () => {
+    addMessages(paths.messagesDb, [
+      text("40.00", "Zebra", "950.00", 7),
+      text("40.00", "Kiosk", "910.00", 8),
+    ]);
+    await collect({ paths });
+    const { call } = app();
+    const opened = await call("import.open", { file: file(), password: PASSWORD });
+    const what = { id: opened.id, account_id: "qnb:SAVPLUS1" };
+    const first = await call("import.preview", what);
+    expect(first).toMatchObject({
+      undecided: 1,
+      choices: [{ amount: -40, name: "SAMPLE PERSON" }],
+    });
+    const [choice] = first.choices;
+    const kiosk = choice.options.find((tx: Json) => tx.merchant === "Kiosk");
+    const picks = { [choice.position]: kiosk.id };
+    const second = await call("import.preview", { ...what, picks });
+    expect(second.undecided).toBe(0);
+    // Still offered, so that the user can change their mind.
+    expect(second.choices).toHaveLength(1);
+    await expect(
+      call("import.preview", { ...what, picks: { [choice.position]: "tx_other" } }),
+    ).rejects.toThrow("for one line only");
+    await call("import.save", { ...what, picks });
+    const { transactions } = await call("transactions", { query: "kiosk", amount: 40 });
+    expect(transactions).toMatchObject([{ source: "both" }]);
+  });
+
+  test("saves only the statement that is open, on an account it could be for", async () => {
+    const { call } = app();
+    const opened = await call("import.open", { file: file(), password: PASSWORD });
+    const save = (id: string, account_id: string) => call("import.save", { id, account_id });
+    await expect(save("00000000", "qnb:SAVPLUS1")).rejects.toThrow("no longer open");
+    await expect(save(opened.id, "qnb:OTHER1")).rejects.toThrow("cannot be for that account");
+    await call("import.close");
+    await expect(save(opened.id, "qnb:SAVPLUS1")).rejects.toThrow("no longer open");
+  });
+});
+
+describe("settings", () => {
+  test("changes the config, keeps its comments and applies at once", async () => {
+    const { call } = app();
+    const set = { name: "nickname", account_id: "qnb:SAVPLUS1", value: "Everyday" };
+    expect(await call("settings.set", set)).toMatchObject({ ok: true });
+    expect((await call("overview")).accounts[0].nickname).toBe("Everyday");
+    expect(readFileSync(paths.configFile, "utf8")).toStartWith("# keep me\n");
+    await call("settings.set", { name: "default_account", bank: "qnb", value: "SAVPLUS1" });
+    expect(await call("settings")).toMatchObject({
+      default_accounts: { qnb: "SAVPLUS1" },
+      accounts: { "qnb:SAVPLUS1": { nickname: "Everyday", credit_limit: null } },
+    });
+    await call("settings.set", { ...set, value: null });
+    expect((await call("overview")).accounts[0].nickname).toBeNull();
+    await expect(call("settings.set", { name: "timezone", value: "UTC" })).rejects.toThrow();
+  });
+});
+
+describe("what is installed", () => {
+  test("tells the app's own collector from another one", async () => {
+    const { call } = app();
+    expect(await call("state")).toMatchObject({
+      ledger: true,
+      messages: "ok",
+      collector: { program: null, ours: false },
+      server: { program: null, running: false, port: 7277 },
+      sharing: null,
+      command: { exists: false, ours: false },
+    });
+    const other = join(home.dir, "old & new", "passbook");
+    writePlist(paths.launchAgentPlist, agentPlist(other, paths));
+    expect((await call("state")).collector).toEqual({ program: other, ours: false });
+    expect(readFileSync(paths.launchAgentPlist, "utf8")).not.toContain("AssociatedBundle");
+    writePlist(paths.launchAgentPlist, agentPlist(binary, paths));
+    expect((await call("state")).collector).toEqual({ program: binary, ours: true });
+    expect(readFileSync(paths.launchAgentPlist, "utf8")).toContain("AssociatedBundleIdentifiers");
+  });
+
+  test("setup reports a missing permission and leaves System Settings closed", async () => {
+    chmodSync(paths.messagesDb, 0);
+    const { call, system } = app({ onStart: () => collect({ paths }) });
+    expect(await call("setup")).toEqual({ ok: false, reason: "MessagesPermissionError" });
+    expect(system.calls.some((made) => made.startsWith("open"))).toBe(false);
+    chmodSync(paths.messagesDb, 0o600);
+    expect(await call("setup")).toEqual({ ok: true, reason: null });
+  });
+
+  test("links the command, over an older passbook but nothing else", async () => {
+    const link = join(home.dir, ".local", "bin", "passbook");
+    let help = "some other tool";
+    const { call } = app({ run: async () => ({ code: 0, problem: "", stdout: help }) });
+    await call("command.link");
+    expect(realpathSync(link)).toBe(binary);
+    await call("command.link");
+
+    const old = app({ run: async () => ({ code: 0, problem: "", stdout: help }) });
+    await Bun.write(`${link}-real`, "old");
+    renameSync(`${link}-real`, link);
+    await expect(old.call("command.link")).rejects.toThrow("take over");
+    writePlist(paths.launchAgentPlist, agentPlist(binary, paths));
+    await expect(old.call("command.link")).rejects.toThrow("some other program");
+    expect(readFileSync(link, "utf8")).toBe("old");
+    help = "passbook <command>\n";
+    await old.call("command.link");
+    expect((await old.call("state")).command).toEqual({ path: link, exists: true, ours: true });
+  });
+
+  test("connects Claude Code", async () => {
+    const ran: string[][] = [];
+    const { call } = app({
+      which: (name) => (name === "claude" ? "/bin/claude" : null),
+      run: async (command) => {
+        ran.push(command);
+        return { code: command.includes("remove") ? 1 : 0, problem: "", stdout: "" };
+      },
+    });
+    expect((await call("state")).claude_code).toEqual({
+      installed: true,
+      connected: false,
+      ours: false,
+    });
+    await call("claude.connect");
+    expect(ran.at(-1)).toEqual([
+      "/bin/claude",
+      ...["mcp", "add", "--scope", "user", "passbook", "--", binary, "mcp"],
+    ]);
+    writeFileSync(
+      join(home.dir, ".claude.json"),
+      JSON.stringify({ mcpServers: { passbook: { command: binary } } }),
+    );
+    expect((await call("state")).claude_code).toMatchObject({ connected: true, ours: true });
+  });
+});
+
+test("the command answers over its standard input and output", async () => {
+  const ran = Bun.spawn(["bun", "src/cli.ts", "app"], {
+    env: { ...process.env, ...home.env },
+    stdin: new Blob(['{"id":7,"method":"transactions","params":{"limit":1}}\n']),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(JSON.parse(await new Response(ran.stdout).text())).toMatchObject({
+    id: 7,
+    result: { count: 1 },
+  });
+  expect(await ran.exited).toBe(0);
+});

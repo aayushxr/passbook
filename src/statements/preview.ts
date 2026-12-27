@@ -45,6 +45,7 @@ function list(rows: string[]): string[] {
 export interface Choice {
   /** Of the line in the statement. */
   position: number;
+  line: StatementLine;
   options: string[];
   text: string;
   /** The same text with only some of the options. */
@@ -73,7 +74,15 @@ export function choicesFor(statement: Statement, after: Reconciled, timezone: st
         }),
         "",
       ].join("\n");
-    return [{ position, options: result.options, text: textFor(result.options), textFor }];
+    return [
+      {
+        position,
+        line: result.line,
+        options: result.options,
+        text: textFor(result.options),
+        textFor,
+      },
+    ];
   });
 }
 
@@ -93,14 +102,31 @@ function spendingIn(rows: Transaction[], statement: Statement, timezone: string)
 const totalText = (totals: [string, number][]): string =>
   totals.map(([currency, minor]) => formatMoney(minor, currency)).join(" + ") || "nothing";
 
+export interface Preview {
+  /** Lines another statement brought in before. */
+  alreadyImported: number;
+  /** Lines matched to a text. */
+  matched: number;
+  /** Those of them whose amount changes, with the row as it was. */
+  settled: { tx: Transaction; was: Transaction }[];
+  /** Rows for lines no text told of. */
+  added: Transaction[];
+  /** Texts that stop counting, because the statement never shows them. */
+  missing: Transaction[];
+  gapsClosed: number;
+  /** Lines nobody decided on, kept as a possible duplicate. */
+  undecided: number;
+  /** Spending on the account in the statement's period, per currency. */
+  spending: { before: [string, number][]; after: [string, number][] };
+}
+
 /** What saving the statement would change. */
-export function previewText(
+export function previewOf(
   statement: Statement,
   before: Reconciled,
   after: Reconciled,
   timezone: string,
-): string {
-  const { currency, accountId } = statement;
+): Preview {
   const old = new Map(before.output.transactions.map((tx) => [tx.id, tx]));
   const results = after.results.get(statement.id) ?? [];
   // Another statement can have brought a line in already.
@@ -110,40 +136,57 @@ export function previewText(
       : old.get(transaction.id)?.source === "text";
   const fresh = results.filter(isNew);
   const matched = fresh.filter((result) => result.matched);
-  const added = fresh.filter((result) => !result.matched);
-  const settled = matched.flatMap(({ transaction: tx }) => {
-    const was = old.get(tx.id);
-    return was && tx.textAmountMinor !== null
-      ? [`${describe(tx, localDate(tx.occurredAt, timezone))} (the text said ${signedAmount(was)})`]
-      : [];
-  });
-  const missing = after.output.transactions.filter(
-    (tx) => tx.status === "not_on_statement" && old.get(tx.id)?.status !== "not_on_statement",
-  );
   const gaps = (rows: Transaction[]) =>
-    rows.filter((tx) => tx.kind === "gap" && tx.accountId === accountId).length;
-  const closed = gaps(before.output.transactions) - gaps(after.output.transactions);
-  const open = results.filter(({ options }) => options.length > 0).length;
+    rows.filter((tx) => tx.kind === "gap" && tx.accountId === statement.accountId).length;
+  return {
+    alreadyImported: results.length - fresh.length,
+    matched: matched.length,
+    settled: matched.flatMap(({ transaction: tx }) => {
+      const was = old.get(tx.id);
+      return was && tx.textAmountMinor !== null ? [{ tx, was }] : [];
+    }),
+    added: fresh.filter((result) => !result.matched).map(({ transaction }) => transaction),
+    missing: after.output.transactions.filter(
+      (tx) => tx.status === "not_on_statement" && old.get(tx.id)?.status !== "not_on_statement",
+    ),
+    gapsClosed: gaps(before.output.transactions) - gaps(after.output.transactions),
+    undecided: results.filter(({ options }) => options.length > 0).length,
+    spending: {
+      before: spendingIn(before.output.transactions, statement, timezone),
+      after: spendingIn(after.output.transactions, statement, timezone),
+    },
+  };
+}
 
+/** The preview as `passbook import` prints it. */
+export function previewText(
+  statement: Statement,
+  before: Reconciled,
+  after: Reconciled,
+  timezone: string,
+): string {
+  const { currency, accountId } = statement;
+  const preview = previewOf(statement, before, after, timezone);
+  const { settled, added, missing } = preview;
   const out = [
     `${statement.fileName}: ${accountId}, ${formatDate(statement.startsOn)} to ${formatDate(statement.endsOn)}`,
     `${count(statement.lines.length, "line")}, from ${formatMoney(statement.openingMinor, currency)} ` +
       `to ${formatMoney(statement.closingMinor, currency)}. Every balance adds up.`,
     "",
   ];
-  if (fresh.length < results.length) {
-    out.push(
-      `  ${count(results.length - fresh.length, "line")} already imported from another statement`,
-    );
+  if (preview.alreadyImported > 0) {
+    out.push(`  ${count(preview.alreadyImported, "line")} already imported from another statement`);
   }
-  out.push(`  ${count(matched.length, "line")} matched to a text`);
+  out.push(`  ${count(preview.matched, "line")} matched to a text`);
   if (settled.length > 0) {
-    out.push(`  ${settled.length} of those get the final amount:`, ...list(settled));
+    const row = ({ tx, was }: (typeof settled)[number]) =>
+      `${describe(tx, localDate(tx.occurredAt, timezone))} (the text said ${signedAmount(was)})`;
+    out.push(`  ${settled.length} of those get the final amount:`, ...list(settled.map(row)));
   }
   if (added.length > 0) {
     out.push(
       `  ${count(added.length, "new transaction")} no text told of:`,
-      ...list(added.map(({ transaction: tx }) => describe(tx, tx.postedOn ?? ""))),
+      ...list(added.map((tx) => describe(tx, tx.postedOn ?? ""))),
     );
   }
   if (missing.length > 0) {
@@ -152,13 +195,15 @@ export function previewText(
       ...list(missing.map((tx) => describe(tx, localDate(tx.occurredAt, timezone)))),
     );
   }
-  if (closed > 0) out.push(`  ${count(closed, "gap")} closed`);
-  if (open > 0) out.push(`  ${count(open, "line")} kept as a possible duplicate`);
+  if (preview.gapsClosed > 0) out.push(`  ${count(preview.gapsClosed, "gap")} closed`);
+  if (preview.undecided > 0) {
+    out.push(`  ${count(preview.undecided, "line")} kept as a possible duplicate`);
+  }
   out.push(
     "",
     "Spending on this account in that time:",
-    `  before  ${totalText(spendingIn(before.output.transactions, statement, timezone))}`,
-    `  after   ${totalText(spendingIn(after.output.transactions, statement, timezone))}`,
+    `  before  ${totalText(preview.spending.before)}`,
+    `  after   ${totalText(preview.spending.after)}`,
     "",
   );
   return out.join("\n");

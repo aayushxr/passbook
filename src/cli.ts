@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Argument parsing only. Each subcommand lives in src/commands and returns an exit code.
 
+import { run as app } from "./commands/app.ts";
 import { run as collect } from "./commands/collect.ts";
 import { run as expose } from "./commands/expose.ts";
 import { run as importStatement } from "./commands/import.ts";
@@ -42,6 +43,7 @@ const USAGE = `passbook <command>
 `;
 
 const commands: Record<string, Command> = {
+  app,
   collect,
   import: importStatement,
   mcp,

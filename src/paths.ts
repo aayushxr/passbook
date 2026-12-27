@@ -31,6 +31,8 @@ export const LAUNCH_AGENT_LABEL = "io.github.aayushxr.passbook.collect";
 export const SERVER_AGENT_LABEL = "io.github.aayushxr.passbook.serve";
 export const TUNNEL_AGENT_LABEL = "io.github.aayushxr.passbook.tunnel";
 export const CODE_SIGN_IDENTIFIER = "io.github.aayushxr.passbook";
+/** The Mac app's. */
+export const APP_BUNDLE_ID = "io.github.aayushxr.passbook.app";
 
 export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
   const home = homedir();

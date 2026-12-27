@@ -1,0 +1,282 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { ConfigError, EXAMPLE_CONFIG, loadConfig, parseConfig } from "./config.ts";
+import { sha256 } from "./text.ts";
+
+const DIR = "/tmp/passbook-config";
+
+// The example in SPEC section 11.
+const SPEC_EXAMPLE = `timezone = "Asia/Qatar"
+
+[packs]
+dir = "~/.config/passbook/packs"
+
+[banks.qnb]
+since = "2025-01-01"
+default_account = "SAVPLUS1"
+
+[accounts."qnb:SAVPLUS1"]
+nickname = "Savings"
+
+[accounts."qnb:VISA2"]
+nickname = "Visa"
+credit_limit = 20000
+
+[cards."qnb:MDEBIT2"]
+account = "qnb:SAVPLUS1"
+`;
+
+const SPEC_CONFIG = {
+  timezone: "Asia/Qatar",
+  packsDir: join(homedir(), ".config", "passbook", "packs"),
+  banks: { qnb: { since: "2025-01-01", defaultAccount: "SAVPLUS1" } },
+  accounts: {
+    "qnb:SAVPLUS1": { nickname: "Savings" },
+    "qnb:VISA2": { nickname: "Visa", creditLimitMinor: 2_000_000 },
+  },
+  cards: { "qnb:MDEBIT2": { account: "qnb:SAVPLUS1" } },
+};
+
+/** The key a config is rejected for, or fails the test when it is accepted. */
+function rejectedKey(toml: string): string | null {
+  try {
+    parseConfig(toml, DIR);
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    expect(error.name).toBe("ConfigError");
+    if (error.key !== null) expect(error.message).toContain(error.key);
+    return error.key;
+  }
+  throw new Error("expected a ConfigError");
+}
+
+describe("parseConfig", () => {
+  test("reads the example in the spec", () => {
+    expect(parseConfig(SPEC_EXAMPLE, DIR)).toEqual({
+      ...SPEC_CONFIG,
+      hash: sha256(SPEC_EXAMPLE),
+    });
+  });
+
+  test("treats a missing file as an empty config", () => {
+    expect(parseConfig(null, DIR)).toEqual({
+      timezone: "Asia/Qatar",
+      packsDir: join(DIR, "packs"),
+      banks: {},
+      accounts: {},
+      cards: {},
+      hash: sha256(""),
+    });
+  });
+
+  test("gives an empty file the same config and hash as a missing one", () => {
+    expect(parseConfig("", DIR)).toEqual(parseConfig(null, DIR));
+  });
+
+  test("hashes the text of the file, so a comment changes the hash", () => {
+    const hash = parseConfig("# a note\n", DIR).hash;
+    expect(hash).toBe(sha256("# a note\n"));
+    expect(hash).not.toBe(parseConfig(null, DIR).hash);
+  });
+
+  test("leaves out the keys a table does not set", () => {
+    const config = parseConfig('[banks.qnb]\n[accounts."qnb:VISA2"]\n[cards."qnb:MDEBIT2"]\n', DIR);
+    expect(config.banks).toEqual({ qnb: {} });
+    expect(Object.keys(config.banks.qnb ?? { since: "" })).toEqual([]);
+    expect(Object.keys(config.accounts["qnb:VISA2"] ?? { nickname: "" })).toEqual([]);
+    expect(Object.keys(config.cards["qnb:MDEBIT2"] ?? { account: "" })).toEqual([]);
+  });
+
+  test("accepts an account no message has mentioned", () => {
+    const config = parseConfig('[accounts."nobank:NOWHERE9"]\nnickname = "Later"\n', DIR);
+    expect(config.accounts["nobank:NOWHERE9"]).toEqual({ nickname: "Later" });
+  });
+
+  test("accepts any IANA time zone", () => {
+    expect(parseConfig('timezone = "Europe/London"\n', DIR).timezone).toBe("Europe/London");
+  });
+
+  test("accepts an unquoted date for since", () => {
+    expect(parseConfig("[banks.qnb]\nsince = 2025-01-01\n", DIR).banks.qnb?.since).toBe(
+      "2025-01-01",
+    );
+  });
+
+  describe("packs.dir", () => {
+    const packsDir = (dir: string) => parseConfig(`[packs]\ndir = "${dir}"\n`, DIR).packsDir;
+
+    test("expands a leading ~ to the home directory", () => {
+      expect(packsDir("~/banks")).toBe(join(homedir(), "banks"));
+      expect(packsDir("~")).toBe(homedir());
+    });
+
+    test("keeps an absolute path", () => {
+      expect(packsDir("/srv/packs")).toBe("/srv/packs");
+    });
+
+    test("resolves a relative path against the config directory", () => {
+      expect(packsDir("mine")).toBe(join(DIR, "mine"));
+      expect(packsDir("~other/packs")).toBe(join(DIR, "~other", "packs"));
+    });
+  });
+
+  describe("credit_limit", () => {
+    const limit = (value: string) =>
+      parseConfig(`[accounts."qnb:VISA2"]\ncredit_limit = ${value}\n`, DIR).accounts["qnb:VISA2"]
+        ?.creditLimitMinor;
+
+    test("turns major units into minor units", () => {
+      expect(limit("20000")).toBe(2_000_000);
+      expect(limit("20_000")).toBe(2_000_000);
+      expect(limit("20000.5")).toBe(2_000_050);
+      expect(limit("20000.50")).toBe(2_000_050);
+      expect(limit("0.07")).toBe(7);
+    });
+
+    test("is exact where multiplying by 100 is not", () => {
+      // 1.15 * 100 and 4.35 * 100 are 114.99999999999999 and 434.99999999999994.
+      expect(limit("1.15")).toBe(115);
+      expect(limit("4.35")).toBe(435);
+      expect(limit("12345678901234.56")).toBe(1_234_567_890_123_456);
+    });
+
+    test.each(["0", "-5", "20000.005", "1e21", "1e-7", "inf", "nan", '"20000"', "true", "[20000]"])(
+      "rejects %s",
+      (value) => {
+        expect(rejectedKey(`[accounts."qnb:VISA2"]\ncredit_limit = ${value}\n`)).toBe(
+          'accounts."qnb:VISA2".credit_limit',
+        );
+      },
+    );
+  });
+
+  describe("errors name the key", () => {
+    test.each([
+      ['timezon = "Asia/Qatar"', "timezon"],
+      ['[pack]\ndir = "x"', "pack"],
+      ['[packs]\ndirectory = "x"', "packs.directory"],
+      ['[banks.qnb]\nsinse = "2025-01-01"', "banks.qnb.sinse"],
+      ['[banks.qnb]\ndefaultAccount = "SAVPLUS1"', "banks.qnb.defaultAccount"],
+      ['[accounts."qnb:VISA2"]\nlimit = 1', 'accounts."qnb:VISA2".limit'],
+      ['[accounts."qnb:VISA2"]\ncreditLimitMinor = 1', 'accounts."qnb:VISA2".creditLimitMinor'],
+      ['[cards."qnb:MDEBIT2"]\nnickname = "x"', 'cards."qnb:MDEBIT2".nickname'],
+      ['[banks."my bank"]\nsinse = "2025-01-01"', 'banks."my bank".sinse'],
+    ])("unknown key in %j", (toml, key) => {
+      expect(rejectedKey(toml)).toBe(key);
+    });
+
+    test.each([
+      ["timezone = 3", "timezone"],
+      ['timezone = "Qatar/Nowhere"', "timezone"],
+      ['timezone = ""', "timezone"],
+      ['packs = "~/packs"', "packs"],
+      ["[packs]\ndir = 1", "packs.dir"],
+      ['[packs]\ndir = ""', "packs.dir"],
+      ["banks = []", "banks"],
+      ['[banks]\nqnb = "2025-01-01"', "banks.qnb"],
+      ["[[banks.qnb]]\nsince = 2025-01-01", "banks.qnb"],
+      ["[banks.qnb]\nsince = 20250101", "banks.qnb.since"],
+      ['[banks.qnb]\nsince = "01/01/2025"', "banks.qnb.since"],
+      ['[banks.qnb]\nsince = "2025-02-30"', "banks.qnb.since"],
+      ["[banks.qnb]\nsince = 2025-01-01T00:00:00Z", "banks.qnb.since"],
+      ["[banks.qnb]\ndefault_account = 1", "banks.qnb.default_account"],
+      ["accounts = 1", "accounts"],
+      ['[accounts."qnb:VISA2"]\nnickname = 7', 'accounts."qnb:VISA2".nickname'],
+      ['[accounts."qnb:VISA2"]\nnickname = " "', 'accounts."qnb:VISA2".nickname'],
+      ["cards = true", "cards"],
+      ['[cards."qnb:MDEBIT2"]\naccount = false', 'cards."qnb:MDEBIT2".account'],
+    ])("wrong type in %j", (toml, key) => {
+      expect(rejectedKey(toml)).toBe(key);
+    });
+
+    test.each([
+      ['[accounts.VISA2]\nnickname = "Visa"', "accounts.VISA2"],
+      ['[accounts."qnb:"]\nnickname = "Visa"', 'accounts."qnb:"'],
+      ['[accounts.":VISA2"]\nnickname = "Visa"', 'accounts.":VISA2"'],
+      ['[cards.MDEBIT2]\naccount = "qnb:SAVPLUS1"', "cards.MDEBIT2"],
+      ['[cards."qnb:MDEBIT2"]\naccount = "SAVPLUS1"', 'cards."qnb:MDEBIT2".account'],
+    ])("id that is not <pack id>:<label> in %j", (toml, key) => {
+      expect(rejectedKey(toml)).toBe(key);
+    });
+
+    test("never repeats a value from the file", () => {
+      for (const toml of [
+        '[accounts."qnb:VISA2"]\nnickname = "Private"\ncredit_limit = "98765"',
+        '[cards."qnb:MDEBIT2"]\naccount = "PrivateLabel"',
+        '[banks.qnb]\nsince = "98765"',
+      ]) {
+        try {
+          parseConfig(toml, DIR);
+          throw new Error("expected a ConfigError");
+        } catch (error) {
+          expect(error).toBeInstanceOf(ConfigError);
+          expect((error as Error).message).not.toMatch(/Private|98765/);
+        }
+      }
+    });
+  });
+
+  test("reports text that is not TOML without a key", () => {
+    expect(rejectedKey("timezone = \n")).toBeNull();
+    expect(() => parseConfig("timezone = \n", DIR)).toThrow(/config\.toml is not valid TOML/);
+    expect(rejectedKey('timezone = "UTC"\ntimezone = "UTC"\n')).toBeNull();
+  });
+
+  test("keeps an id that collides with an object property as an ordinary key", () => {
+    const config = parseConfig('[banks.__proto__]\nsince = "2025-01-01"\n', DIR);
+    expect(Object.keys(config.banks)).toEqual(["__proto__"]);
+    expect(Object.getPrototypeOf(config.banks)).toBe(Object.prototype);
+  });
+});
+
+describe("EXAMPLE_CONFIG", () => {
+  test("is an empty config as written", () => {
+    expect(parseConfig(EXAMPLE_CONFIG, DIR)).toEqual({
+      ...parseConfig(null, DIR),
+      hash: sha256(EXAMPLE_CONFIG),
+    });
+  });
+
+  test("is the spec example once its settings are uncommented", () => {
+    const uncommented = EXAMPLE_CONFIG.replace(/^#(?=\S)/gm, "");
+    expect(uncommented).not.toBe(EXAMPLE_CONFIG);
+    expect(parseConfig(uncommented, DIR)).toEqual({ ...SPEC_CONFIG, hash: sha256(uncommented) });
+  });
+});
+
+describe("loadConfig", () => {
+  const root = mkdtempSync(join(tmpdir(), "passbook-config-"));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  test("returns an empty config when the file is missing", () => {
+    expect(loadConfig(root)).toEqual(parseConfig(null, root));
+  });
+
+  test("returns an empty config when the directory is missing", () => {
+    const missing = join(root, "missing");
+    expect(loadConfig(missing)).toEqual(parseConfig(null, missing));
+  });
+
+  test("reads config.toml from the directory", () => {
+    const dir = join(root, "written");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "config.toml"), SPEC_EXAMPLE);
+    expect(loadConfig(dir)).toEqual({ ...SPEC_CONFIG, hash: sha256(SPEC_EXAMPLE) });
+  });
+
+  test("throws a ConfigError for a bad file", () => {
+    const dir = join(root, "bad");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "config.toml"), "[banks.qnb]\nsince = 5\n");
+    expect(() => loadConfig(dir)).toThrow(ConfigError);
+  });
+
+  test("does not hide a config it cannot read", () => {
+    const dir = join(root, "unreadable");
+    mkdirSync(join(dir, "config.toml"), { recursive: true });
+    expect(() => loadConfig(dir)).toThrow();
+    expect(() => loadConfig(dir)).not.toThrow(ConfigError);
+  });
+});

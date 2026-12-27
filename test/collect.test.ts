@@ -7,6 +7,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import fixtures from "../packs/qnb/fixtures.json";
 import { type CollectResult, collect } from "../src/collect/index.ts";
+import { builtinPacks } from "../src/packs/builtin.ts";
 import { ledgerContents, type TestHome, testHome } from "./helpers/home.ts";
 import { createMessagesDb } from "./helpers/messages-db.ts";
 
@@ -67,10 +68,9 @@ test("the MCP server reports the packs the collector loaded", async () => {
     const status = await client.callTool({ name: "get_status", arguments: {} });
     expect(status.structuredContent).toMatchObject({
       messages: { matched: expected("matched") },
-      packs: [
-        { id: "cbq", templates: expect.any(Number) },
-        { id: "qnb", name: "Qatar National Bank", templates: expect.any(Number) },
-      ],
+      packs: Object.keys(builtinPacks)
+        .sort()
+        .map((id) => ({ id, name: expect.any(String), templates: expect.any(Number) })),
     });
   } finally {
     await client.close();

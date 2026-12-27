@@ -5,8 +5,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { collect } from "../src/collect/index.ts";
 import { migrate, openLedger, setMeta, startRun } from "../src/ledger/index.ts";
+import { builtinPacks } from "../src/packs/builtin.ts";
 import { ledgerContents, type TestHome, testHome } from "./helpers/home.ts";
 import { createMessagesDb } from "./helpers/messages-db.ts";
+
+/** How `status` lists the built-in packs. A new bank should not break these tests. */
+const BUILTIN = Object.keys(builtinPacks)
+  .sort()
+  .map((id) => `${id} (N templates)`)
+  .join(", ");
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 
@@ -49,7 +56,9 @@ describe("status", () => {
     await collectAt("09:00:00");
     const { stdout, stderr, code } = await passbook("status");
     expect({ stderr, code }).toEqual({ stderr: "", code: 0 });
-    expect(stdout.replace(/\d+ templates/g, "N templates")).toBe(
+    expect(
+      stdout.replace(/\d+ templates/g, "N templates").replace(BUILTIN, "<built-in packs>"),
+    ).toBe(
       `Last message        2025-01-01T12:04:00+03:00
 Last run            2025-01-02T12:00:00+03:00, ok, 5 new: 0 matched, 0 ignored, 5 unmatched, 0 rejected
 Messages            0 matched, 0 ignored, 5 unmatched, 0 rejected
@@ -58,7 +67,7 @@ Accounts            0
 Transactions        0
 Without an account  0
 Gaps                0
-Packs               cbq (N templates), qnb (N templates)
+Packs               <built-in packs>
 Timezone            Asia/Qatar
 `,
     );

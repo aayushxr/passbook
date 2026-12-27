@@ -3,7 +3,9 @@
 //
 //   import qnb from "../../packs/qnb/pack.yaml" with { type: "text" };
 
+import qnb from "../../packs/qnb/pack.yaml" with { type: "text" };
+
 /** Pack file texts, keyed by the directory name under `packs/`. */
 export const builtinPacks: Record<string, string> = {
-  // qnb,
+  qnb,
 };

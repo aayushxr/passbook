@@ -11,12 +11,9 @@ import packageJson from "../../package.json" with { type: "json" };
 import { loadConfig } from "../config.ts";
 import {
   assertSchemaSupported,
-  getMeta,
-  LedgerNotFoundError,
-  LedgerOutdatedError,
-  LedgerTooNewError,
-  LedgerUnreadableError,
+  ledgerProblem,
   openLedger,
+  recordedPacks,
 } from "../ledger/index.ts";
 import {
   balanceHistory,
@@ -32,7 +29,6 @@ import type { Config } from "../types.ts";
 import { filterToMinor } from "./money.ts";
 import {
   type AccountCurrencies,
-  type PackSummary,
   presentAccount,
   presentBalanceHistory,
   presentDetail,
@@ -41,19 +37,12 @@ import {
   presentStatus,
 } from "./present.ts";
 
-export type { PackSummary } from "./present.ts";
-
 export interface ServerDeps {
   /** An open ledger. The server only reads it. */
   db: Database;
   config: Config;
   /** Whether `get_transaction` returns the original message text. No other tool ever does. */
   includeRawText: boolean;
-  /**
-   * The packs `get_status` reports as loaded. `serveStdio` reads them from the ledger,
-   * where the collector records them. Leave it out and the tool reports none.
-   */
-  packs?: readonly PackSummary[];
 }
 
 // ---------------------------------------------------------------- descriptions
@@ -346,7 +335,6 @@ const getBalanceHistoryInput = z.strictObject({
 /** An MCP server with the six tools of SPEC 12 over the ledger in `deps.db`. */
 export function createServer(deps: ServerDeps): McpServer {
   const { db, config, includeRawText } = deps;
-  const packs = deps.packs ?? [];
   const { timezone } = config;
 
   const server = new McpServer(
@@ -481,43 +469,13 @@ export function createServer(deps: ServerDeps): McpServer {
       description: getStatusDescription(timezone),
       annotations: READ_ONLY,
     },
-    () => answer(() => presentStatus(ledgerStatus(db), packs, timezone)),
+    () => answer(() => presentStatus(ledgerStatus(db), recordedPacks(db), timezone)),
   );
 
   return server;
 }
 
 // ---------------------------------------------------------------- stdio
-
-/** One line for a ledger this server cannot serve, or null for any other error. */
-function ledgerProblem(error: unknown): string | null {
-  if (error instanceof LedgerNotFoundError) {
-    return (
-      `there is no ledger at ${error.path} yet. Run \`passbook setup\`, or \`passbook collect\` ` +
-      "once, then start the server again"
-    );
-  }
-  if (error instanceof LedgerUnreadableError) {
-    return (
-      `the ledger at ${error.path} cannot be read. Run \`passbook collect\` once, or ` +
-      "`passbook setup`, so the collector finishes creating it, then start the server again"
-    );
-  }
-  if (error instanceof LedgerTooNewError) {
-    return (
-      `the ledger was written by a newer passbook (schema ${error.found}, and this one reads ` +
-      `up to ${error.supported}). Upgrade passbook, then start the server again`
-    );
-  }
-  if (error instanceof LedgerOutdatedError) {
-    return (
-      `the ledger is from an older passbook (schema ${error.found}, and this one needs ` +
-      `${error.supported}). Run \`passbook collect\` once to bring it up to date, then start ` +
-      "the server again"
-    );
-  }
-  return null;
-}
 
 function openForServing(path: string): Database {
   const db = openLedger(path, { readonly: true });
@@ -528,11 +486,6 @@ function openForServing(path: string): Database {
     throw error;
   }
   return db;
-}
-
-/** The packs the last good collector run loaded. None when no run has recorded them. */
-function recordedPacks(db: Database): PackSummary[] {
-  return JSON.parse(getMeta(db, "packs") ?? "[]") as PackSummary[];
 }
 
 /**
@@ -549,7 +502,7 @@ export async function serveStdio(paths: Paths): Promise<void> {
   try {
     db = openForServing(paths.ledgerDb);
   } catch (error) {
-    const problem = ledgerProblem(error);
+    const problem = ledgerProblem(error, "start the server again");
     if (problem === null) throw error;
     process.stderr.write(`passbook: ${problem}\n`);
     process.exitCode = 1;
@@ -557,8 +510,7 @@ export async function serveStdio(paths: Paths): Promise<void> {
   }
 
   try {
-    const packs = recordedPacks(db);
-    const server = createServer({ db, config, includeRawText: true, packs });
+    const server = createServer({ db, config, includeRawText: true });
     const closed = new Promise<void>((resolve) => {
       server.server.onclose = resolve;
     });

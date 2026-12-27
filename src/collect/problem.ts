@@ -3,6 +3,7 @@
 import { ConfigError } from "../config.ts";
 import { MessagesNotFoundError, MessagesPermissionError } from "../messages/index.ts";
 import { PackError } from "../packs/index.ts";
+import { normalise } from "../text.ts";
 
 /** The name a run row records for an error. */
 export function errorName(error: unknown): string {
@@ -28,12 +29,8 @@ export function describeProblem(error: unknown): string {
     // Without a key the message carries the TOML parser's, which can quote the file.
     return error.key === null
       ? "config.toml is not valid TOML. Correct it, then run `passbook collect` again"
-      : oneLine(error.message);
+      : normalise(error.message);
   }
-  if (error instanceof PackError) return oneLine(error.message);
+  if (error instanceof PackError) return normalise(error.message);
   return `the run failed with ${errorName(error)}, and nothing was changed. Run \`passbook collect\` again`;
-}
-
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
 }

@@ -2,7 +2,7 @@
 // Wording the bank repeats is kept. Digits, dates and words that change between messages
 // are replaced.
 
-import { normalise, senderKey } from "../text.ts";
+import { openingKey, senderKey } from "../text.ts";
 import type { PackLabel } from "../types.ts";
 import { type DateSpan, findDates, pick, type Random } from "./dates.ts";
 
@@ -28,9 +28,6 @@ export interface MaskResult {
   /** Groups left out for having fewer than `minCount` messages. */
   skippedGroups: number;
 }
-
-/** Words that open a message and name its group. */
-const GROUP_WORDS = 5;
 
 /**
  * One message cannot show which of its words are fixed, so a group of one is never
@@ -124,10 +121,7 @@ export function maskMessages(
 
 /** The sender, then the first five words of the text with its digits removed. */
 function groupKey(sender: string, text: string): string {
-  const words = normalise(text.replace(/\p{Nd}/gu, ""))
-    .toLowerCase()
-    .split(" ");
-  return `${senderKey(sender)}\n${words.slice(0, GROUP_WORDS).join(" ")}`;
+  return `${senderKey(sender)}\n${openingKey(text)}`;
 }
 
 /** Matches a label of the pack, or nothing when the pack has none. */

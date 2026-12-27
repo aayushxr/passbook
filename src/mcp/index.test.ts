@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { openLedger } from "../ledger/index.ts";
+import { openLedger, recordPacks } from "../ledger/index.ts";
 import { type TempLedger, tempLedger } from "../ledger/testing.ts";
 import { createServer, type ServerDeps } from "./index.ts";
 import { GAP_ID, id, SAV, seedLedger, TEXT_MARK, testConfig, VISA } from "./testing.ts";
@@ -660,7 +660,7 @@ describe("get_balance_history", () => {
 });
 
 describe("get_status", () => {
-  test("reports the ledger's state, with no packs unless it was given some", async () => {
+  test("reports the ledger's state, with no packs before a run recorded any", async () => {
     const reply = await session.call("get_status");
     expect(reply.isError).toBe(false);
     expect(reply.data).toEqual({
@@ -688,22 +688,16 @@ describe("get_status", () => {
     });
   });
 
-  test("reports the packs it was given, with their template counts", async () => {
+  test("reports the packs of the newest run, not those of when the server started", async () => {
     const packs = [
       { id: "qnb", name: "Qatar National Bank", templates: 14 },
       { id: "cbq", name: "Commercial Bank", templates: 9 },
     ];
-    const withPacks = await connect({
-      db: reader,
-      config: testConfig(),
-      includeRawText: true,
-      packs,
-    });
+    recordPacks(ledger.db, packs);
     try {
-      const { data } = await withPacks.call("get_status");
-      expect(data.packs).toEqual(packs);
+      expect((await session.call("get_status")).data.packs).toEqual(packs);
     } finally {
-      await withPacks.close();
+      recordPacks(ledger.db, []);
     }
   });
 

@@ -2,6 +2,7 @@
 // stand in for launchd, System Settings and the clock.
 
 import { realpathSync } from "node:fs";
+import { normalise } from "../text.ts";
 
 export interface CommandResult {
   code: number;
@@ -33,7 +34,7 @@ export const realSystem: System = {
 async function runCommand(command: string[]): Promise<CommandResult> {
   const child = Bun.spawn(command, { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
   const [stderr, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
-  return { code, problem: stderr.replace(/\s+/g, " ").trim() };
+  return { code, problem: normalise(stderr) };
 }
 
 /**

@@ -1,5 +1,6 @@
 // The `date(FORMAT)` placeholder: a format becomes a pattern and a parser.
 
+import { zonedToUtc } from "../time.ts";
 import { literalPattern } from "./regex.ts";
 
 /** Longest first, so `YYYY` is not read as two `YY`. */
@@ -124,51 +125,4 @@ function pad(value: number, width: number): string {
 
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-const clocks = new Map<string, Intl.DateTimeFormat>();
-
-/** Throws a `RangeError` when the runtime does not know the zone. */
-export function assertTimezone(timezone: string): void {
-  clockFor(timezone);
-}
-
-function clockFor(timezone: string): Intl.DateTimeFormat {
-  let clock = clocks.get(timezone);
-  if (!clock) {
-    clock = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
-    });
-    clocks.set(timezone, clock);
-  }
-  return clock;
-}
-
-/** What a clock in the zone shows at an instant, written as if that reading were UTC. */
-function wallClockAt(instant: number, timezone: string): number {
-  const read: Record<string, number> = {};
-  for (const part of clockFor(timezone).formatToParts(new Date(instant))) {
-    if (part.type !== "literal") read[part.type] = Number(part.value);
-  }
-  return Date.UTC(
-    read.year ?? 0,
-    (read.month ?? 1) - 1,
-    read.day ?? 1,
-    read.hour ?? 0,
-    read.minute ?? 0,
-    read.second ?? 0,
-  );
-}
-
-/** The instant at which a clock in the zone shows the given wall time. */
-function zonedToUtc(wall: number, timezone: string): number {
-  const firstGuess = wall - (wallClockAt(wall, timezone) - wall);
-  return wall - (wallClockAt(firstGuess, timezone) - firstGuess);
 }

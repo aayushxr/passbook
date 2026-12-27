@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { QueryError } from "../ledger/queries.ts";
-import { filterToMinor, minorUnitDigits, toMajor, toMajorOrNull } from "./money.ts";
+import { filterToMinor, toMajor, toMajorOrNull } from "./money.ts";
 
 test("minor units become a decimal number in major units", () => {
   expect(toMajor(4500, "QAR")).toBe(45);
@@ -25,9 +25,6 @@ test("an overdrawn balance keeps its sign", () => {
 });
 
 test("uses the decimal places of the currency", () => {
-  expect(minorUnitDigits("QAR")).toBe(2);
-  expect(minorUnitDigits("KWD")).toBe(3);
-  expect(minorUnitDigits("JPY")).toBe(0);
   expect(toMajor(12345, "KWD")).toBe(12.345);
   expect(toMajor(7, "BHD")).toBe(0.007);
   expect(toMajor(12345, "JPY")).toBe(12345);

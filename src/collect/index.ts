@@ -5,7 +5,6 @@ import type { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { loadConfig } from "../config.ts";
 import { derive } from "../derive/index.ts";
-import { startOfDayUtc } from "../ledger/dates.ts";
 import {
   finishRun,
   getMeta,
@@ -13,22 +12,24 @@ import {
   listMessages,
   migrate,
   openLedger,
+  recordPacks,
   replaceDerived,
   setMeta,
   startRun,
   upsertMessages,
 } from "../ledger/index.ts";
-import type { PackSummary } from "../mcp/present.ts";
 import { type MessagesDb, openMessages, readByGuids, readMessages } from "../messages/index.ts";
 import { loadPacks, matchMessage } from "../packs/index.ts";
 import type { Paths } from "../paths.ts";
 import { sha256, shapeHash } from "../text.ts";
+import { startOfDayUtc } from "../time.ts";
 import type {
   Config,
   IncomingMessage,
   MatchResult,
   MessageRow,
   Pack,
+  PackSummary,
   RunCounts,
   RunSummary,
 } from "../types.ts";
@@ -142,7 +143,7 @@ async function run(
       setMeta(db, "cursor_rowid", String(lastRowId));
       setMeta(db, "packs_hash", packsHash);
       setMeta(db, "config_hash", config.hash);
-      setMeta(db, "packs", JSON.stringify(packs.map(summarisePack)));
+      recordPacks(db, packs.map(summarisePack));
       const summary: CollectResult = {
         ...countOutcomes(added),
         ok: true,

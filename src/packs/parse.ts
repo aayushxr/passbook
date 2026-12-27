@@ -1,6 +1,7 @@
 // Reads a pack file into a `Pack`, checking everything a pack author can get wrong (SPEC 6.1).
 
 import { senderKey, sha256 } from "../text.ts";
+import { isTimezone } from "../time.ts";
 import type {
   Direction,
   EventStatus,
@@ -11,8 +12,8 @@ import type {
   TemplateFields,
   TemplateKind,
 } from "../types.ts";
-import { assertTimezone } from "./dates.ts";
 import { PackError } from "./errors.ts";
+import { isMapping, type Mapping } from "./mapping.ts";
 import { compilePack } from "./template.ts";
 
 const PACK_KEYS = [
@@ -46,12 +47,6 @@ const STATUSES: EventStatus[] = ["posted", "pending", "declined"];
 const DIRECTIONS: Direction[] = ["debit", "credit"];
 
 type Fail = (problem: string) => never;
-type Mapping = Record<string, unknown>;
-
-function isMapping(value: unknown): value is Mapping {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function rejectUnknownKeys(mapping: Mapping, known: string[], fail: Fail): void {
   for (const key of Object.keys(mapping)) {
     if (!known.includes(key)) fail(`unknown key ${key}; the keys are ${known.join(", ")}`);
@@ -173,9 +168,7 @@ export function parsePack(yamlText: string, sourceName: string): Pack {
   const country = requireString(document, "country", /^[A-Z]{2}$/, "two capital letters", fail);
   const currency = requireString(document, "currency", /^[A-Z]{3}$/, "three capital letters", fail);
   const timezone = requireString(document, "timezone", /\S/, "an IANA zone", fail);
-  try {
-    assertTimezone(timezone);
-  } catch {
+  if (!isTimezone(timezone)) {
     return fail(`timezone ${timezone} is not an IANA zone such as Asia/Qatar`);
   }
   const senders = parseSenders(document.senders, fail);

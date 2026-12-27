@@ -4,14 +4,9 @@ import { join } from "node:path";
 import { senderKey } from "../text.ts";
 import type { MatchResult, Pack } from "../types.ts";
 import { PackError } from "./errors.ts";
+import { isMapping, type Mapping } from "./mapping.ts";
 import { matchingTemplates, matchMessage } from "./match.ts";
 import { parsePack } from "./parse.ts";
-
-type Mapping = Record<string, unknown>;
-
-function isMapping(value: unknown): value is Mapping {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function describeResult(result: MatchResult): string {
   switch (result.outcome) {

@@ -9,6 +9,7 @@ import type {
   MatchedMessage,
   MessageRow,
   Outcome,
+  PackSummary,
   ParsedEvent,
   RunSummary,
 } from "../types.ts";
@@ -63,6 +64,39 @@ export class LedgerOutdatedError extends Error {
   ) {
     super(`the ledger has schema ${found} and this passbook needs ${supported}`);
   }
+}
+
+/**
+ * One line that says what is wrong with a ledger this build cannot read and what to do
+ * about it, or null for any other error. `next` is the step after that, such as
+ * `try again`.
+ */
+export function ledgerProblem(error: unknown, next: string): string | null {
+  if (error instanceof LedgerNotFoundError) {
+    return (
+      `there is no ledger at ${error.path} yet. Run \`passbook setup\`, or \`passbook collect\` ` +
+      `once, then ${next}`
+    );
+  }
+  if (error instanceof LedgerUnreadableError) {
+    return (
+      `the ledger at ${error.path} cannot be read. Run \`passbook collect\` once, or ` +
+      `\`passbook setup\`, so the collector finishes creating it, then ${next}`
+    );
+  }
+  if (error instanceof LedgerTooNewError) {
+    return (
+      `the ledger was written by a newer passbook (schema ${error.found}, and this one reads ` +
+      `up to ${error.supported}). Upgrade passbook, then ${next}`
+    );
+  }
+  if (error instanceof LedgerOutdatedError) {
+    return (
+      `the ledger is from an older passbook (schema ${error.found}, and this one needs ` +
+      `${error.supported}). Run \`passbook collect\` once to bring it up to date, then ${next}`
+    );
+  }
+  return null;
 }
 
 /**
@@ -146,6 +180,15 @@ export function setMeta(db: Database, key: string, value: string): void {
   ).run(key, value);
 }
 
+/** The packs the last good collector run loaded. None when no run has recorded them. */
+export function recordedPacks(db: Database): PackSummary[] {
+  return JSON.parse(getMeta(db, "packs") ?? "[]") as PackSummary[];
+}
+
+export function recordPacks(db: Database, packs: PackSummary[]): void {
+  setMeta(db, "packs", JSON.stringify(packs));
+}
+
 // ---------------------------------------------------------------- runs
 
 /** Inserts an unfinished run row and returns its id. `startedAt` is UTC ISO. */
@@ -174,6 +217,32 @@ export function finishRun(db: Database, id: number, summary: RunSummary): void {
       id,
     );
   if (result.changes === 0) throw new Error(`no run with id ${id}`);
+}
+
+/** The id of the newest run, finished or not. 0 when none has been recorded. */
+export function newestRunId(db: Database): number {
+  if (schemaVersion(db) === 0) return 0;
+  const row = db.query<{ id: number | null }, []>("SELECT MAX(id) AS id FROM runs").get();
+  return row?.id ?? 0;
+}
+
+export interface FinishedRun {
+  ok: boolean;
+  error: string | null;
+  seen: number;
+}
+
+/** The first finished run after the one with this id. Null while there is none. */
+export function finishedRunAfter(db: Database, id: number): FinishedRun | null {
+  // The collector creates the tables on its first run ever.
+  if (schemaVersion(db) === 0) return null;
+  const row = db
+    .query<{ ok: number; error: string | null; seen: number }, [number]>(
+      `SELECT ok, error, seen FROM runs
+       WHERE id > ? AND finished_at IS NOT NULL ORDER BY id LIMIT 1`,
+    )
+    .get(id);
+  return row && { ...row, ok: row.ok !== 0 };
 }
 
 // ---------------------------------------------------------------- messages
@@ -225,38 +294,16 @@ export function upsertMessages(db: Database, rows: MessageRow[]): void {
   }).immediate();
 }
 
-export interface MessageFilter {
-  /** Keep only these outcomes. Empty or absent keeps all. */
-  outcomes?: Outcome[];
-  packId?: string;
-  /** Sender exactly as stored. */
-  sender?: string;
-}
-
-/** Ingest log rows in `received_at`, then `rowid` order. */
-export function listMessages(db: Database, filter: MessageFilter = {}): MessageRow[] {
-  const where: string[] = [];
-  const args: string[] = [];
-  if (filter.outcomes && filter.outcomes.length > 0) {
-    where.push(`outcome IN (${filter.outcomes.map(() => "?").join(", ")})`);
-    args.push(...filter.outcomes);
-  }
-  if (filter.packId !== undefined) {
-    where.push("pack_id = ?");
-    args.push(filter.packId);
-  }
-  if (filter.sender !== undefined) {
-    where.push("sender = ?");
-    args.push(filter.sender);
-  }
+/** Ingest log rows in `received_at`, then `rowid` order, of one outcome or of all. */
+export function listMessages(db: Database, outcome?: Outcome): MessageRow[] {
   const sql =
     "SELECT guid, rowid, sender, received_at, pack_id, outcome, template_id, shape_hash, " +
     "raw_text, parsed FROM messages" +
-    (where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "") +
+    (outcome === undefined ? "" : " WHERE outcome = ?") +
     " ORDER BY received_at, rowid, guid";
   return db
     .prepare<MessageRecord, string[]>(sql)
-    .all(...args)
+    .all(...(outcome === undefined ? [] : [outcome]))
     .map(messageFromRecord);
 }
 

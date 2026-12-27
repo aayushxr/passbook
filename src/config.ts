@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { sha256 } from "./text.ts";
+import { isIsoDate, isTimezone } from "./time.ts";
 import type { Config } from "./types.ts";
 
 export const DEFAULT_TIMEZONE = "Asia/Qatar";
@@ -193,29 +194,14 @@ function readTimezone(value: unknown): string {
   return fail(["timezone"], `must be an IANA time zone, like "${DEFAULT_TIMEZONE}"`);
 }
 
-function isTimezone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function readDate(value: unknown, path: Path): string {
   // An unquoted TOML date arrives as a Temporal.PlainDate, which prints as the same date.
   const unquoted = Object.prototype.toString.call(value) === "[object Temporal.PlainDate]";
   const text = unquoted ? String(value) : value;
-  if (typeof text !== "string" || !isCalendarDate(text)) {
+  if (typeof text !== "string" || !isIsoDate(text)) {
     fail(path, 'must be a date, like "2025-01-01"');
   }
   return text;
-}
-
-function isCalendarDate(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const date = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
 }
 
 /**

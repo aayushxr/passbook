@@ -17,6 +17,8 @@ test("keeps the sign of an overdrawn balance", () => {
 
 test("uses the decimal places of the currency", () => {
   expect(minorUnitDigits("QAR")).toBe(2);
+  expect(minorUnitDigits("KWD")).toBe(3);
+  expect(minorUnitDigits("JPY")).toBe(0);
   expect(toMinorUnits("12.345", "KWD")).toBe(12345);
   expect(toMinorUnits("12.5", "KWD")).toBe(12500);
   expect(toMinorUnits("1,200", "JPY")).toBe(1200);

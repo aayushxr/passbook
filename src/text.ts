@@ -5,6 +5,24 @@ export function normalise(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** `1 message`, `2 messages`. */
+export function count(amount: number, noun: string): string {
+  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+}
+
+/** Words that open a message and name its group, in `mask` and in `unmatched`. */
+const OPENING_WORDS = 5;
+
+/** The first words of a message, normalised. */
+export function firstWords(text: string): string {
+  return normalise(text).split(" ").slice(0, OPENING_WORDS).join(" ");
+}
+
+/** The first words with numbers removed and in lowercase, so that amounts split no group. */
+export function openingKey(text: string): string {
+  return firstWords(text.replace(/\p{Nd}/gu, "")).toLowerCase();
+}
+
 /** Lowercase with whitespace removed, so `cb sms` and `Cb SMS` are one sender (SPEC 6.1). */
 export function senderKey(sender: string): string {
   return sender.toLowerCase().replace(/\s+/g, "");

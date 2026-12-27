@@ -1,5 +1,6 @@
-// Calendar dates in a named timezone. The ledger stores UTC instants, and date filters
-// arrive as `YYYY-MM-DD` in the user's zone (SPEC 4, 12).
+// Times and calendar dates in a named timezone. The ledger stores UTC instants. Banks print
+// local times, date filters arrive as `YYYY-MM-DD`, and the tools show the wall clock of the
+// config's zone (SPEC 4, 6.2, 12).
 
 const DAY_MS = 86_400_000;
 
@@ -23,6 +24,16 @@ function formatter(timezone: string): Intl.DateTimeFormat {
   return f;
 }
 
+/** False when the runtime does not know the zone. */
+export function isTimezone(timezone: string): boolean {
+  try {
+    formatter(timezone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The wall clock in `timezone` at a UTC instant, read as if it were UTC, in ms. */
 function wallClock(utcMs: number, timezone: string): number {
   const parts = formatter(timezone).formatToParts(utcMs);
@@ -40,6 +51,12 @@ function wallClock(utcMs: number, timezone: string): number {
 
 function offsetMs(utcMs: number, timezone: string): number {
   return wallClock(utcMs, timezone) - Math.floor(utcMs / 1000) * 1000;
+}
+
+/** The instant at which a clock in the zone shows the wall time, given as if it were UTC. */
+export function zonedToUtc(wall: number, timezone: string): number {
+  const firstGuess = wall - offsetMs(wall, timezone);
+  return wall - offsetMs(firstGuess, timezone);
 }
 
 /** True for a real calendar date written `YYYY-MM-DD`. */
@@ -71,4 +88,26 @@ export function localDate(utcIso: string, timezone: string): string {
   const ms = Date.parse(utcIso);
   if (Number.isNaN(ms)) throw new RangeError(`not a timestamp: ${utcIso}`);
   return new Date(wallClock(ms, timezone)).toISOString().slice(0, 10);
+}
+
+const two = (n: number): string => String(n).padStart(2, "0");
+
+/**
+ * A stored UTC instant as the local time in `timezone` with its UTC offset, to the
+ * second: `2025-03-09T20:59:59.000Z` in Asia/Qatar is `2025-03-09T23:59:59+03:00`.
+ */
+export function localTime(utcIso: string, timezone: string): string {
+  const ms = Date.parse(utcIso);
+  if (Number.isNaN(ms)) throw new RangeError(`not a timestamp: ${utcIso}`);
+  const wall = wallClock(ms, timezone);
+  const offsetMinutes = Math.round(offsetMs(ms, timezone) / 60_000);
+  const sign = offsetMinutes < 0 ? "-" : "+";
+  const hours = Math.floor(Math.abs(offsetMinutes) / 60);
+  const minutes = Math.abs(offsetMinutes) % 60;
+  return `${new Date(wall).toISOString().slice(0, 19)}${sign}${two(hours)}:${two(minutes)}`;
+}
+
+/** `localTime`, keeping null for a time the ledger does not have. */
+export function localTimeOrNull(utcIso: string | null, timezone: string): string | null {
+  return utcIso === null ? null : localTime(utcIso, timezone);
 }

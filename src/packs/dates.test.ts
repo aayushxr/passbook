@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { assertTimezone, parseDateFormat } from "./dates.ts";
+import { parseDateFormat } from "./dates.ts";
 
 test("a format with no time gives an ISO date, whatever the zone", () => {
   const format = parseDateFormat("DD-MM-YYYY");
@@ -67,9 +67,4 @@ test("a format that cannot be read says why", () => {
   expect(() => parseDateFormat("HH:mm")).toThrow(/needs DD/);
   expect(() => parseDateFormat("DD-MM-YYYY ss")).toThrow(/to read a time/);
   expect(() => parseDateFormat("DD-MM-YYYY HH:mm A")).toThrow(/hh and A together/);
-});
-
-test("assertTimezone accepts an IANA zone and refuses anything else", () => {
-  expect(() => assertTimezone("Asia/Qatar")).not.toThrow();
-  expect(() => assertTimezone("Asia/Nowhere")).toThrow(RangeError);
 });

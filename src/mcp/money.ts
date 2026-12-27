@@ -2,44 +2,7 @@
 // Both directions move digits. Nothing here multiplies or divides an amount.
 
 import { QueryError } from "../ledger/queries.ts";
-
-/**
- * ISO 4217 currencies that do not have two decimal places. The pack engine holds the
- * same list for reading amounts, and the two must agree.
- */
-const MINOR_UNIT_DIGITS: Record<string, number> = {
-  BIF: 0,
-  CLP: 0,
-  DJF: 0,
-  GNF: 0,
-  ISK: 0,
-  JPY: 0,
-  KMF: 0,
-  KRW: 0,
-  PYG: 0,
-  RWF: 0,
-  UGX: 0,
-  UYI: 0,
-  VND: 0,
-  VUV: 0,
-  XAF: 0,
-  XOF: 0,
-  XPF: 0,
-  BHD: 3,
-  IQD: 3,
-  JOD: 3,
-  KWD: 3,
-  LYD: 3,
-  OMR: 3,
-  TND: 3,
-  CLF: 4,
-  UYW: 4,
-};
-
-/** How many decimal places a currency has. */
-export function minorUnitDigits(currency: string): number {
-  return MINOR_UNIT_DIGITS[currency] ?? 2;
-}
+import { minorUnitDigits } from "../money.ts";
 
 /**
  * Minor units as a decimal number in major units: 123450 in QAR is 1234.5. The digits

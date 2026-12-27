@@ -81,6 +81,14 @@ export interface Pack {
   hash: string;
 }
 
+/** One loaded pack as the ledger records it and `get_status` reports it. */
+export interface PackSummary {
+  id: string;
+  name: string;
+  /** How many templates the pack holds. */
+  templates: number;
+}
+
 /**
  * The named values a template captured, in the vocabulary of SPEC 6.3.
  * Money is in minor units. This is what a fixture's `expect.fields` is compared with.

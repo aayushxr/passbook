@@ -7,7 +7,7 @@ import { maskMessages } from "../mask/index.ts";
 import { openMessages, readMessages } from "../messages/index.ts";
 import { loadPacks } from "../packs/index.ts";
 import { resolvePaths } from "../paths.ts";
-import { senderKey } from "../text.ts";
+import { count, senderKey } from "../text.ts";
 import type { Pack, PackLabel } from "../types.ts";
 
 const DEFAULT_MIN_COUNT = 3;
@@ -132,8 +132,4 @@ function wholeNumber(
     throw new Error(`mask: ${name} must be a whole number, ${min} or more`);
   }
   return value;
-}
-
-function count(amount: number, noun: string): string {
-  return `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 }

@@ -10,17 +10,9 @@ import {
   type TransactionDetail,
   type TransactionPage,
 } from "../ledger/queries.ts";
-import type { Transaction } from "../types.ts";
+import { localTime, localTimeOrNull } from "../time.ts";
+import type { PackSummary, Transaction } from "../types.ts";
 import { toMajor, toMajorOrNull } from "./money.ts";
-import { localTime, localTimeOrNull } from "./time.ts";
-
-/** What `get_status` says about one loaded pack. */
-export interface PackSummary {
-  id: string;
-  name: string;
-  /** How many templates the pack holds. */
-  templates: number;
-}
 
 /** Account id to the currency its balance is in. */
 export type AccountCurrencies = ReadonlyMap<string, string>;

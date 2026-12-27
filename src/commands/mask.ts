@@ -2,8 +2,10 @@
 // that someone can contribute a pack without publishing their finances (SPEC section 14).
 
 import { writeFileSync } from "node:fs";
+import { loadConfig } from "../config.ts";
 import { maskMessages } from "../mask/index.ts";
 import { openMessages, readMessages } from "../messages/index.ts";
+import { loadPacks } from "../packs/index.ts";
 import { resolvePaths } from "../paths.ts";
 import { senderKey } from "../text.ts";
 import type { Pack, PackLabel } from "../types.ts";
@@ -68,13 +70,10 @@ export function labelsForSender(packs: Pack[], key: string): PackLabel[] {
 
 export async function run(args: string[]): Promise<number> {
   const options = parseArgs(args);
-  const summary = writeMaskedFixtures({
-    messagesDb: resolvePaths().messagesDb,
-    ...options,
-    // The pack loader is not in the tree yet. Once it is, pass the loaded packs here so
-    // that the sender's labels are kept.
-    packs: [],
-  });
+  const paths = resolvePaths();
+  // The labels of a pack that lists the sender are kept, so the fixtures stay usable.
+  const packs = await loadPacks({ localDir: loadConfig(paths.configDir).packsDir });
+  const summary = writeMaskedFixtures({ messagesDb: paths.messagesDb, ...options, packs });
 
   const lines = [
     `Wrote ${count(summary.fixtures, "fixture")} to ${options.out}, from ${count(summary.messages, "message")}.`,

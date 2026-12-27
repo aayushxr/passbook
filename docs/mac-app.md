@@ -1,6 +1,6 @@
 # The Mac app
 
-passbook.app sets up passbook, shows your accounts and transactions, imports statements and shares the ledger. It needs macOS 26 on a Mac with Apple silicon, and contains the whole program, so there is nothing else to install.
+passbook is an MCP server and an API. This app is an optional companion for people who would rather not use the terminal. It sets up passbook, shows your accounts and transactions, imports statements and shares the ledger. It needs macOS 26 on a Mac with Apple silicon, and contains the whole program, so there is nothing else to install.
 
 Get it with [Homebrew](https://brew.sh):
 
@@ -69,7 +69,7 @@ Choose who can reach passbook on the Sharing page:
 - **Anyone with the token, at my own domain.** Uses Cloudflare and needs a domain there.
 - **Anyone with the token, through Tailscale.** Uses Tailscale Funnel.
 
-Then copy the address, and the token if there is one, into the other app. The [README](../README.md#use-it-from-other-apps-and-devices) says what each one needs. Other devices can only read, and never get the original texts.
+Then copy the address, and the token if there is one, into the other app. The [README](../README.md#from-other-devices) says what each one needs. Other devices can only read, and never get the original texts.
 
 If somebody else may have seen the token, click **Replace…**. Apps with the old token stop working until you give them the new one.
 

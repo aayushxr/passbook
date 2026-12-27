@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-passbook reads the bank texts that arrive on your Mac, turns them into a ledger, and lets an AI assistant query that ledger over [MCP](https://modelcontextprotocol.io). It is built for banks in Qatar.
+passbook is an [MCP](https://modelcontextprotocol.io) server and a read-only JSON API for your bank transactions. It reads the bank texts that arrive on your Mac and turns them into a ledger, which your AI assistant, scripts and apps can query. It is built for banks in Qatar.
 
 You run your own copy on your own Mac. There is no hosted service and no account to create.
 
@@ -15,7 +15,7 @@ passbook is not affiliated with, endorsed by or supported by any bank.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
-  <img src="docs/images/how-it-works.svg" alt="Your bank sends a text. On your Mac, Messages receives it, passbook collect reads it in the background with the help of bank packs, and writes it to ledger.db, a SQLite file. Your assistant starts passbook mcp, which reads the ledger and cannot change it.">
+  <img src="docs/images/how-it-works.svg" alt="Your bank sends a text. On your Mac, Messages receives it, passbook collect reads it in the background with the help of bank packs, and writes it to ledger.db, a SQLite file. Two programs read the ledger and cannot change it: passbook mcp, which your assistant starts, and passbook serve, which answers your apps, scripts and other devices with MCP and a JSON API over HTTP.">
 </picture>
 
 A bank pack is a YAML file that describes the wording of one bank's texts. passbook only reads messages from senders that a pack lists.
@@ -34,60 +34,56 @@ Your bank is not here? You can add it with a pull request, without knowing TypeS
 You need:
 
 - A Mac that receives your bank texts. On your iPhone, turn on Text Message Forwarding for the Mac, or use Messages in iCloud on both devices. Check that a recent bank text shows up in Messages on the Mac.
-- An MCP client that can start a local server, such as Claude Code.
+- An MCP client that can start a local server, such as Claude Code, or something of your own that calls the API.
 
 Read [Limits](#limits) and [Privacy](docs/privacy.md) first. In particular, whatever your MCP client reads from the ledger goes to that client's model provider.
 
 ## Install
 
-The easiest way is the [Mac app](docs/mac-app.md), which does everything in windows, from setup to importing statements. It needs macOS 26 and Apple silicon:
+With [Homebrew](https://brew.sh), on macOS 26 and Apple silicon:
 
 ```sh
 brew install --cask aayushxr/tap/passbook
+passbook setup
 ```
 
-Or download it from [the latest release](https://github.com/aayushxr/passbook/releases/latest).
+`setup` creates the data and config directories, installs a launchd agent and starts a first run. The agent runs the collector when Messages writes to its database, and every 15 minutes as a fallback.
 
-The rest of this page is about the command line. The app can add the `passbook` command for you, in Settings, General. To build only the command from source, you need [Bun](https://bun.sh). The project is tested with version 1.4.5.
+The Messages database is protected by macOS, so the first run usually fails for lack of permission. `setup` then opens the Privacy pane of System Settings. Switch passbook on under Full Disk Access there and run `passbook setup` again.
+
+You can also do all of this in the small [Mac app](docs/mac-app.md) that comes with the command. Without Homebrew, download it from [the latest release](https://github.com/aayushxr/passbook/releases/latest).
+
+### Build from source
+
+You need [Bun](https://bun.sh). The project is tested with version 1.4.5.
 
 ```sh
 git clone https://github.com/aayushxr/passbook.git
 cd passbook
 bun install
 bun run build
-```
-
-This writes one executable, `dist/passbook`. Then set up the background collector:
-
-```sh
 dist/passbook setup
 ```
 
-`setup` creates the data and config directories, installs a launchd agent and starts a first run. The agent runs the collector when Messages writes to its database, and every 15 minutes as a fallback.
-
-The Messages database is protected by macOS, so the first run usually fails for lack of permission. `setup` then opens the Privacy pane of System Settings. Give `dist/passbook` Full Disk Access there and run `dist/passbook setup` again.
-
-The agent runs the executable from where it was when you ran `setup`. If you move it, run `setup` again.
-
-### Rebuilding
+This writes one executable, `dist/passbook`. Use that path wherever this page says `passbook`, and give that file Full Disk Access. The agent runs the executable from where it was when you ran `setup`. If you move it, run `setup` again.
 
 macOS ties Full Disk Access to the executable's signature. By default each build gets a new one, so you have to grant access again after every rebuild. To keep the grant, set `PASSBOOK_SIGN_IDENTITY` to the name of a code signing identity in your keychain when you run `bun run build`.
 
 ## Connect an MCP client
 
-For Claude Code, run this from the passbook directory:
+For Claude Code:
 
 ```sh
-claude mcp add --scope user passbook -- "$PWD/dist/passbook" mcp
+claude mcp add --scope user passbook -- "$(which passbook)" mcp
 ```
 
-Other clients need the same two things: the full path to `dist/passbook` as the command, and `mcp` as its only argument. Many use a JSON file like this:
+Other clients need the same two things: the full path to `passbook` as the command, which `which passbook` prints, and `mcp` as its only argument. Many use a JSON file like this:
 
 ```json
 {
   "mcpServers": {
     "passbook": {
-      "command": "/full/path/to/passbook/dist/passbook",
+      "command": "/opt/homebrew/bin/passbook",
       "args": ["mcp"]
     }
   }
@@ -98,11 +94,9 @@ The server needs a ledger, so let the collector finish one run first. It does no
 
 Then ask something like "What did I spend last week, and where?"
 
-## Use it from other apps and devices
+## Use the API
 
-`passbook mcp` works for apps that run on your Mac and can start it. For anything else there is a small web server. It is off until you turn it on.
-
-For scripts and apps on your Mac:
+`passbook mcp` works for assistants that run on your Mac and can start it. For scripts, apps and other devices there is a small web server, with a read-only JSON API. It is off until you turn it on:
 
 ```sh
 passbook serve install
@@ -111,7 +105,9 @@ curl "http://127.0.0.1:7277/api/v1/spending?start_date=2026-12-01&group_by=merch
 
 The same server speaks MCP at `http://127.0.0.1:7277/mcp`. The [spec](SPEC.md#173-addresses) lists every address.
 
-To reach it from other devices, pick one:
+### From other devices
+
+Pick one:
 
 | Command | Who can reach it |
 |---|---|
@@ -199,8 +195,6 @@ Spending covers purchases, cash withdrawals, outgoing transfers, fees and other 
 | `passbook pack test <dir>` | Checks a pack against its sample messages |
 | `passbook uninstall` | Removes the background collector and the web server. Keeps the ledger and config |
 
-If `passbook` is not on your `PATH`, use `dist/passbook`.
-
 `collect`, `mask` and `unmatched --show` open the Messages database. When you run them yourself, your terminal app needs Full Disk Access too.
 
 ## Configuration
@@ -254,17 +248,18 @@ Check anything that matters against your bank's app or statement.
 ## Uninstall
 
 ```sh
-dist/passbook uninstall
+passbook uninstall
 claude mcp remove --scope user passbook
+brew uninstall --cask passbook
 ```
 
 This leaves your ledger and config in place. [Privacy](docs/privacy.md#deleting-your-data) explains how to delete them.
 
 ## More
 
-- [The Mac app](docs/mac-app.md)
 - [Privacy](docs/privacy.md)
 - [Writing a bank pack](docs/writing-a-pack.md)
+- [The Mac app](docs/mac-app.md)
 - [Contributing](CONTRIBUTING.md)
 - [Reporting a security problem](SECURITY.md)
 - [Design spec](SPEC.md)

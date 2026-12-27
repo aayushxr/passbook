@@ -2,6 +2,7 @@
 // imported by the program itself.
 
 import type { Database } from "bun:sqlite";
+import { parseConfig } from "../config.ts";
 import { finishRun, replaceDerived, startRun, upsertMessages } from "../ledger/index.ts";
 import { makeAccount, makeCard, makeMessage, makeTransaction } from "../ledger/testing.ts";
 import type { Config, Transaction } from "../types.ts";
@@ -13,8 +14,8 @@ export const GAP_ID = "gap_0123456789abcdef";
 /** What every seeded message's text starts with. No tool but `get_transaction` may show it. */
 export const TEXT_MARK = "made-up text of";
 
-export function testConfig(timezone = "Asia/Qatar"): Config {
-  return { timezone, packsDir: "/nonexistent/packs", banks: {}, accounts: {}, cards: {}, hash: "" };
+export function testConfig(over: Partial<Config> = {}): Config {
+  return { ...parseConfig(null, "/nonexistent"), ...over };
 }
 
 /**

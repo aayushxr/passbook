@@ -29,7 +29,8 @@ These hold everywhere in the code. A change that breaks one is a bug.
    An ignored, unmatched or rejected message leaves a row with no text.
 2. No passcode, PIN or one-time password is ever written to the ledger, a log or stdout
    by the collector. Rule 1 does most of this work. Templates must also never capture
-   one into a field.
+   one into a field, and a message that carries one must never match a transaction
+   template. `passbook pack test` checks this on the fixtures.
 3. Log lines never contain message text, amounts, merchants or balances. They contain
    counts, ids, template ids and error names.
 4. The collector makes no network connection. The MCP server reads the ledger and
@@ -245,10 +246,12 @@ field.
 ```
 
 `fields` lists every field the template yields and no others, by the names of section
-6.3, with money in minor units. A message with a link expects `rejected`. A fixture with no `expect` yet fails the pack test. `passbook pack test <dir>` loads the
-pack, runs every fixture and prints one line per failure. It exits non-zero on any
-failure, on a fixture that matches two templates, and on a template no fixture
-exercises. `bun test` runs it for every pack in `packs/`.
+6.3, with money in minor units. A message with a link expects `rejected`. A fixture with
+no `expect` yet fails the pack test. So does one that expects `matched` and holds the
+wording of a passcode or PIN, in English or Arabic, because the ledger would store its
+text. `passbook pack test <dir>` loads the pack, runs every fixture and prints one line
+per failure. It exits non-zero on any failure, on a fixture that matches two templates,
+and on a template no fixture exercises. `bun test` runs it for every pack in `packs/`.
 
 Every transactional message in a pack's fixtures must expect `matched`. `unmatched` is
 allowed only for messages that are not transactions.
@@ -486,6 +489,7 @@ and `internal` is 0. Declined rows, gap rows and credits never count.
 
 ```toml
 timezone = "Asia/Qatar"
+include_message_text = true
 
 [packs]
 dir = "~/.config/passbook/packs"
@@ -506,10 +510,12 @@ credit_limit = 20000
 account = "qnb:SAVPLUS1"
 ```
 
-Every key is optional and a missing file is an empty config. `currency` is the
-currency of the account's balance, for a bank that does not print it. `credit_limit` is in
-major units of the account's currency. An unknown key or a wrong type is an error that names the key. A config entry for
-an account no message has mentioned is not an error.
+Every key is optional and a missing file is an empty config. `include_message_text` is
+true unless set. When it is false, `get_transaction` leaves out the text of the message.
+`currency` is the currency of the account's balance, for a bank that does not print it.
+`credit_limit` is in major units of the account's currency. An unknown key or a wrong
+type is an error that names the key. A config entry for an account no message has
+mentioned is not an error.
 
 ## 12. MCP tools
 
@@ -524,7 +530,7 @@ and end exclusive.
 |---|---|---|
 | `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured |
 | `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant or counterparty), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
-| `get_transaction` | `id` | The full row, including the original message text |
+| `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
 | `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
 | `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, packs loaded with template counts |

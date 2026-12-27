@@ -8,13 +8,17 @@ passbook itself makes no network connections. Your MCP client probably does.
 
 When an assistant calls a passbook tool, the result goes to the MCP client. The client normally sends it to the company that runs the model. That can include balances, amounts, merchants, the names of people you exchange money with, and, through `get_transaction`, the full text of a bank message.
 
-What happens to it there depends on that provider's terms and your settings. If you do not want your transactions to reach a model provider, do not connect a client that uses one.
+To keep the text of messages out of this, put `include_message_text = false` at the top of `~/.config/passbook/config.toml` and restart the MCP client. `get_transaction` then returns the values passbook read, such as the amount and the merchant, without the message itself.
+
+What happens to the data at the provider depends on that provider's terms and your settings. If you do not want your transactions to reach a model provider, do not connect a client that uses one.
 
 ## What passbook reads
 
 The collector opens the Messages database read-only. It loads messages only from the senders listed in your bank packs.
 
 macOS has no permission for a single sender. Full Disk Access lets the `passbook` executable read any file your user account can read, including all of your messages. passbook does not use it for anything else, but you are trusting the code you built.
+
+Another program could borrow that access. passbook is built with Bun, and an executable built that way runs other code when it is started with certain environment variables, `BUN_BE_BUN` and `BUN_OPTIONS`. The build has no switch to turn this off. A program that already runs as you could therefore start `passbook` in that way and read what passbook may read. If you do not accept that, do not give passbook Full Disk Access.
 
 The MCP server does not need Full Disk Access. It reads the ledger and the config file, and never opens the Messages database.
 
@@ -31,7 +35,7 @@ Every message from a bank sender gets one of four outcomes:
 
 For messages without text, the ledger still records the sender, the time, the outcome, the message's id in Messages and a fingerprint of the wording. The fingerprint is a short hash, made after replacing every digit with `#`. It lets passbook count how many different unknown messages there are.
 
-One-time passcodes and PINs stay out of the ledger because they arrive in messages that are ignored or unmatched. This depends on the packs. A badly written pack could treat a passcode message as a transaction, and its text would then be stored. Check for this in any pack you write or install.
+One-time passcodes and PINs stay out of the ledger because they arrive in messages that are ignored or unmatched. This depends on the packs. A badly written pack could treat a passcode message as a transaction, and its text would then be stored. `passbook pack test` fails when a sample message that should be a transaction mentions a passcode or PIN, but it sees only the samples. Check for this in any pack you write or install.
 
 If a pack changes and a stored message no longer matches, passbook removes its text.
 

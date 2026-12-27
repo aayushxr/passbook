@@ -32,6 +32,10 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 # The time zone that date filters and displayed times use.
 #timezone = "Asia/Qatar"
 
+# Whether an assistant can read the original text of a transaction's message. Change it to
+# false to keep the text on this Mac.
+#include_message_text = true
+
 # Where your own bank packs live. A pack here replaces a built-in pack with the same id.
 #[packs]
 #dir = "~/.config/passbook/packs"
@@ -63,7 +67,7 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 type Table = Record<string, unknown>;
 type Path = readonly string[];
 
-const ROOT_KEYS = ["timezone", "packs", "banks", "accounts", "cards"];
+const ROOT_KEYS = ["timezone", "include_message_text", "packs", "banks", "accounts", "cards"];
 const ID_FORM = '"<pack id>:<label>", like "qnb:SAVPLUS1"';
 
 /**
@@ -80,6 +84,7 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
 
   return {
     timezone: readTimezone(root.timezone),
+    includeMessageText: optionalBoolean(root, ["include_message_text"]) ?? true,
     packsDir: dir === undefined ? resolve(configDir, "packs") : expandDir(dir, configDir),
     banks: section(root, "banks", ["since", "default_account"], (entry, path) => {
       const bank: Config["banks"][string] = {};
@@ -186,6 +191,12 @@ function section<T>(
   });
   // fromEntries defines own properties, so an id like `__proto__` stays an ordinary key.
   return Object.fromEntries(entries);
+}
+
+function optionalBoolean(table: Table, path: Path): boolean | undefined {
+  const value = table[path.at(-1) ?? ""];
+  if (value !== undefined && typeof value !== "boolean") fail(path, "must be true or false");
+  return value;
 }
 
 function optionalString(entry: Table, path: Path): string | undefined {

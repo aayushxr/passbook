@@ -221,6 +221,7 @@ The test also fails when:
 
 - a fixture has no `expect`
 - a fixture matches more than one template
+- a fixture expects `matched` and its text mentions a passcode or PIN
 - a template has no fixture that uses it
 
 ## 5. Use the pack
@@ -325,7 +326,7 @@ If the bank prints a label for a card, use `label`. If it prints only the last f
 
 ### Passcodes
 
-Give every passcode, PIN and activation code message an `ignore` template, and match the code with `{_:digits}`. passbook keeps the full text of messages that match any other kind, so a passcode message must never match a transaction template. The pack test cannot check this for you.
+Give every passcode, PIN and activation code message an `ignore` template, and match the code with `{_:digits}`. passbook keeps the full text of messages that match any other kind, so a passcode message must never match a transaction template. The pack test fails when a fixture expects `matched` and its text mentions a passcode, PIN or similar, but it can only check the messages in your fixtures.
 
 ### Regex templates
 

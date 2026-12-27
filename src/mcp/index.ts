@@ -39,8 +39,6 @@ export interface ServerDeps {
   /** An open ledger. The server only reads it. */
   db: Database;
   config: Config;
-  /** Whether `get_transaction` returns the original message text. No other tool ever does. */
-  includeRawText: boolean;
 }
 
 // ---------------------------------------------------------------- descriptions
@@ -140,11 +138,11 @@ const listTransactionsDescription = (timezone: string): string =>
     `\`spending_only\` keeps only rows that count as spending. ${SPENDING_RULE}`,
   ].join("\n\n");
 
-const getTransactionDescription = (includeRawText: boolean, timezone: string): string =>
+const getTransactionDescription = (includeMessageText: boolean, timezone: string): string =>
   [
     "Returns one transaction by its `id`: every field `list_transactions` gives for a row, " +
       "plus `message_guid`" +
-      (includeRawText
+      (includeMessageText
         ? " and `message_text`, the original text of the bank message the transaction was " +
           "read from. A gap row has no message, so its `message_guid` and `message_text` are " +
           "null."
@@ -333,8 +331,9 @@ const getBalanceHistoryInput = z.strictObject({
 
 /** An MCP server with the six tools of SPEC 12 over the ledger in `deps.db`. */
 export function createServer(deps: ServerDeps): McpServer {
-  const { db, config, includeRawText } = deps;
-  const { timezone } = config;
+  const { db, config } = deps;
+  // Only `get_transaction` ever returns message text.
+  const { timezone, includeMessageText } = config;
 
   const server = new McpServer(
     { name: "passbook", version: packageJson.version },
@@ -391,13 +390,13 @@ export function createServer(deps: ServerDeps): McpServer {
     "get_transaction",
     {
       title: "Get transaction",
-      description: getTransactionDescription(includeRawText, timezone),
+      description: getTransactionDescription(includeMessageText, timezone),
       inputSchema: getTransactionInput,
       annotations: READ_ONLY,
     },
     ({ id }) =>
       answer(() => {
-        const detail = getTransaction(db, id, { includeText: includeRawText });
+        const detail = getTransaction(db, id, { includeText: includeMessageText });
         if (!detail) {
           throw new QueryError(
             `no transaction has the id "${id}". Ids come from list_transactions`,
@@ -501,7 +500,7 @@ export async function serveStdio(paths: Paths): Promise<void> {
   }
 
   try {
-    const server = createServer({ db, config, includeRawText: true });
+    const server = createServer({ db, config });
     const closed = new Promise<void>((resolve) => {
       server.server.onclose = resolve;
     });

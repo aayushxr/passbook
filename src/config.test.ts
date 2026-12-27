@@ -9,6 +9,7 @@ const DIR = "/tmp/passbook-config";
 
 // The example in SPEC section 11.
 const SPEC_EXAMPLE = `timezone = "Asia/Qatar"
+include_message_text = true
 
 [packs]
 dir = "~/.config/passbook/packs"
@@ -31,6 +32,7 @@ account = "qnb:SAVPLUS1"
 
 const SPEC_CONFIG = {
   timezone: "Asia/Qatar",
+  includeMessageText: true,
   packsDir: join(homedir(), ".config", "passbook", "packs"),
   banks: { qnb: { since: "2025-01-01", defaultAccount: "SAVPLUS1" } },
   accounts: {
@@ -64,6 +66,7 @@ describe("parseConfig", () => {
   test("treats a missing file as an empty config", () => {
     expect(parseConfig(null, DIR)).toEqual({
       timezone: "Asia/Qatar",
+      includeMessageText: true,
       packsDir: join(DIR, "packs"),
       banks: {},
       accounts: {},
@@ -97,6 +100,11 @@ describe("parseConfig", () => {
 
   test("accepts any IANA time zone", () => {
     expect(parseConfig('timezone = "Europe/London"\n', DIR).timezone).toBe("Europe/London");
+  });
+
+  test("can leave message text out of get_transaction", () => {
+    expect(parseConfig("include_message_text = false\n", DIR).includeMessageText).toBe(false);
+    expect(rejectedKey('include_message_text = "no"\n')).toBe("include_message_text");
   });
 
   test("accepts an unquoted date for since", () => {

@@ -57,7 +57,7 @@ beforeAll(async () => {
   ledger = tempLedger();
   seedLedger(ledger.db);
   reader = openLedger(ledger.path, { readonly: true });
-  session = await connect({ db: reader, config: testConfig(), includeRawText: true });
+  session = await connect({ db: reader, config: testConfig() });
 });
 
 afterAll(async () => {
@@ -274,7 +274,7 @@ describe("list_transactions", () => {
         }),
       ],
     });
-    const own = await connect({ db: ledger.db, config: testConfig(), includeRawText: true });
+    const own = await connect({ db: ledger.db, config: testConfig() });
     try {
       const { data } = await own.call("list_transactions", {});
       const row = { balance: 15955, balance_currency: "QAR", reference: "FT0012345" };
@@ -328,7 +328,7 @@ describe("list_transactions", () => {
   });
 
   test("another timezone moves both the filter and the times shown", async () => {
-    const utc = await connect({ db: reader, config: testConfig("UTC"), includeRawText: false });
+    const utc = await connect({ db: reader, config: testConfig({ timezone: "UTC" }) });
     try {
       const day = await utc.call("list_transactions", { end_date: "2025-03-10" });
       expect(ids(day)).toEqual([id("b"), id("a")]);
@@ -502,8 +502,8 @@ describe("get_transaction", () => {
     }
   });
 
-  test("without includeRawText the text never leaves, and the description says so", async () => {
-    const quiet = await connect({ db: reader, config: testConfig(), includeRawText: false });
+  test("with include_message_text off the text never leaves, and the description says so", async () => {
+    const quiet = await connect({ db: reader, config: testConfig({ includeMessageText: false }) });
     try {
       const reply = await quiet.call("get_transaction", { id: id("h") });
       expect(reply.isError).toBe(false);
@@ -732,7 +732,7 @@ describe("get_status", () => {
   test("an empty ledger has no last run and no last message", async () => {
     const empty = tempLedger();
     const emptyReader = openLedger(empty.path, { readonly: true });
-    const fresh = await connect({ db: emptyReader, config: testConfig(), includeRawText: true });
+    const fresh = await connect({ db: emptyReader, config: testConfig() });
     try {
       const { data } = await fresh.call("get_status");
       expect(data).toMatchObject({
@@ -775,7 +775,7 @@ describe("privacy", () => {
   test("an unexpected failure is reported by name only", async () => {
     const doomed = tempLedger();
     const doomedReader = openLedger(doomed.path, { readonly: true });
-    const broken = await connect({ db: doomedReader, config: testConfig(), includeRawText: true });
+    const broken = await connect({ db: doomedReader, config: testConfig() });
     doomedReader.close();
     try {
       for (const [name, args] of [

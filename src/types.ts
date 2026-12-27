@@ -147,6 +147,8 @@ export interface Config {
   timezone: string;
   /** Absolute path of the local packs directory. */
   packsDir: string;
+  /** Whether the MCP server gives out the text of a matched message. */
+  includeMessageText: boolean;
   /** Keyed by pack id. */
   banks: Record<string, { since?: string; defaultAccount?: string }>;
   /** Keyed by account id, `<pack id>:<label>`. */

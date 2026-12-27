@@ -108,7 +108,7 @@ All six tools are read-only.
 |---|---|
 | `list_accounts` | Accounts and credit cards, with the last balance a text reported |
 | `list_transactions` | Transactions, filtered by date, account, bank, kind, status, amount or text |
-| `get_transaction` | One transaction, including the original text message |
+| `get_transaction` | One transaction, including the original text message unless you turn that off |
 | `get_spending_summary` | Spending per currency, grouped by merchant, account, day, month or kind |
 | `get_balance_history` | The balances that texts reported for one account over time |
 | `get_status` | When the collector last ran, how many texts matched, and which packs are loaded |
@@ -137,6 +137,8 @@ If `passbook` is not on your `PATH`, use `dist/passbook`.
 Settings live in `~/.config/passbook/config.toml`. Every key is optional.
 
 ```toml
+include_message_text = true     # false keeps the text of messages from the assistant
+
 [banks.qnb]
 since = "2026-01-01"            # leave out older messages
 default_account = "SAVPLUS1"    # used when a text names no account

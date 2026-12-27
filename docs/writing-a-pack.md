@@ -7,6 +7,8 @@ A bank pack teaches passbook the wording of one bank's texts. It is two files:
 
 You need an account at the bank, so that you have its texts. You do not need to know TypeScript.
 
+If your bank already has a pack and only some texts are missed, go to [Fix or extend an existing pack](#fix-or-extend-an-existing-pack).
+
 This guide builds a pack for Dune Bank, which does not exist. Every message in it is invented. Run the commands from a checkout of the repository, after `bun install`.
 
 ## 1. Get masked messages
@@ -237,9 +239,96 @@ The next collector run picks it up and reads the bank's older messages too. Then
 
 A local pack with the same `id` as a built-in one replaces it.
 
-## 6. Share the pack
+## 6. Send it as a pull request
 
-Read every fixture again for real names, numbers and amounts. Then follow [Bank packs](../CONTRIBUTING.md#bank-packs) in the contributing guide.
+Bank packs are added through pull requests on GitHub. Read every fixture once more for real names, numbers and amounts before you push, because anyone can see what you push.
+
+1. [Fork the repository](https://github.com/aayushxr/passbook/fork) and clone your fork:
+
+   ```sh
+   git clone https://github.com/<your GitHub name>/passbook.git
+   cd passbook
+   bun install
+   git switch -c dunebank-pack
+   ```
+
+2. Copy your two files into a folder named after the pack's `id`:
+
+   ```sh
+   mkdir packs/dunebank
+   cp ~/dunebank/pack.yaml ~/dunebank/fixtures.json packs/dunebank/
+   ```
+
+3. Add the pack to `src/packs/builtin.ts`, so that it ships with passbook. It takes one `import` line, and one name in the list:
+
+   ```ts
+   import cbq from "../../packs/cbq/pack.yaml" with { type: "text" };
+   import dunebank from "../../packs/dunebank/pack.yaml" with { type: "text" };
+   import qnb from "../../packs/qnb/pack.yaml" with { type: "text" };
+
+   export const builtinPacks: Record<string, string> = {
+     cbq,
+     dunebank,
+     qnb,
+   };
+   ```
+
+   If the `id` has a dash, write the import without it and name both in the list: `"dune-bank": dunebank,`.
+
+4. Add a row for the bank to the table under "Supported banks" in `README.md`. Say what the pack covers and what it does not.
+
+5. Run the checks:
+
+   ```sh
+   bun run passbook pack test packs/dunebank
+   bun test
+   bun run typecheck
+   bun run lint
+   ```
+
+6. Commit only the files you meant to change, push, and open the pull request:
+
+   ```sh
+   git status
+   git add packs/dunebank src/packs/builtin.ts README.md
+   git commit -m "Add a Dune Bank pack"
+   git push -u origin dunebank-pack
+   ```
+
+   GitHub prints a link that opens the pull request.
+
+In the description, say:
+
+- roughly how recent the texts are
+- which kinds of text the pack covers
+- which kinds you know are missing
+- that you checked the fixtures for real data
+
+A pack does not have to cover everything. One that reads card purchases and transfers is already useful, and others can add to it.
+
+### What happens next
+
+GitHub runs the same checks on your pull request. A reviewer then reads the templates and the fixtures. They look for real data first, then for a passcode text that could match a transaction template, and for templates so loose that they match the wrong text. They cannot try the pack on real texts unless they use that bank, so what you say about your own results helps. You can quote the `Messages` line of `passbook status`, which holds only counts. Never share the output of `passbook unmatched --show`, which holds your real messages.
+
+## Fix or extend an existing pack
+
+Banks change their wording. If yours has a pack but some of its texts are missed:
+
+1. Run `bun run passbook unmatched --show` to see them. They are real messages, so keep the output to yourself.
+2. In your fork, open `packs/<id>/pack.yaml` and add a template for the new wording. Keep the old template, because people still have older texts. Change it only if it is wrong.
+3. Add a masked or invented fixture for the new wording to `packs/<id>/fixtures.json`. Leave the fixtures that are there alone: they show that the older texts still match.
+4. Run `bun run passbook pack test packs/<id>`.
+5. Try it on your own ledger. A local pack takes the place of the built-in one with the same `id`:
+
+   ```sh
+   mkdir -p ~/.config/passbook/packs
+   cp -R packs/<id> ~/.config/passbook/packs/
+   ```
+
+   After the next collector run, `passbook status` shows how many texts match. Delete that copy once a version of passbook with your change is out. Until you do, it hides every later update to the pack.
+6. Open a pull request as in [step 6](#6-send-it-as-a-pull-request). You do not need to touch `src/packs/builtin.ts` or the table.
+
+If you cannot write the template yourself, open an issue with the wording. Invent every name, number, amount and date in it.
 
 ## Template reference
 

@@ -36,7 +36,7 @@ A bank pack is a YAML file that describes the wording of one bank's texts. passb
 | QNB | [`packs/qnb`](packs/qnb/pack.yaml) | Card purchases, transfers, salary, and other account credits and debits. Also reads savings account statements |
 | Commercial Bank | [`packs/cbq`](packs/cbq/pack.yaml) | Built from old texts. The bank may have changed its wording since, so expect some texts not to match |
 
-For another bank, see [Writing a bank pack](docs/writing-a-pack.md).
+Your bank is not here? You can add it with a pull request, without knowing TypeScript. [Writing a bank pack](docs/writing-a-pack.md) goes through it step by step.
 
 ## Before you install
 

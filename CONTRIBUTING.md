@@ -48,17 +48,26 @@ If your change makes the spec or the docs wrong, update them in the same pull re
 
 ## Bank packs
 
-[Writing a bank pack](docs/writing-a-pack.md) covers the whole process. To propose a pack:
+A new bank is the most useful thing you can add. You need an account at the bank, because the pack is built from its texts. You do not need to know TypeScript.
 
-1. Put `pack.yaml` and `fixtures.json` in `packs/<id>/`.
-2. Add the pack to `src/packs/builtin.ts`: one import, and its name in the list.
-3. Run `bun run passbook pack test packs/<id>` and the three checks above.
-4. Read every fixture once more, looking for real data.
-5. In the pull request, say roughly how recent the messages are and which kinds of message you could not cover.
+- **Your bank is not listed:** follow [Writing a bank pack](docs/writing-a-pack.md) from the start. It goes from your texts to an open pull request.
+- **Your bank has a pack but misses some texts:** see [Fix or extend an existing pack](docs/writing-a-pack.md#fix-or-extend-an-existing-pack).
 
-Every fixture that describes a transaction must expect `matched`.
+A pull request for a new pack changes four files:
 
-If your bank already has a pack but some texts do not match, add a template and a masked fixture for each new wording.
+| File | What goes in it |
+|---|---|
+| `packs/<id>/pack.yaml` | The templates |
+| `packs/<id>/fixtures.json` | Masked or invented messages, and what each should give |
+| `src/packs/builtin.ts` | One import, and its name in the list |
+| `README.md` | A row in the table of supported banks |
+
+Before you open it, check that:
+
+- no fixture holds a real name, number, amount or merchant
+- every template has a fixture, and every fixture that describes a transaction expects `matched`
+- passcode, PIN and activation code texts have an `ignore` template
+- `bun run passbook pack test packs/<id>` and the three checks above pass
 
 ## Commits
 

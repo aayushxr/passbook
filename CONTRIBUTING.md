@@ -94,3 +94,7 @@ Before you open it, check that:
 ## Commits
 
 Write one plain sentence in the imperative, such as "Add the declined purchase template to the QNB pack".
+
+## The drawing in the README
+
+Open `docs/images/how-it-works.excalidraw` at [excalidraw.com](https://excalidraw.com) and change it there. Save that file, and export the drawing as SVG without a background twice: `how-it-works.svg`, and `how-it-works-dark.svg` in dark mode.

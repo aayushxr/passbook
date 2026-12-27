@@ -988,3 +988,8 @@ agents name the app in `AssociatedBundleIdentifiers`. One Full Disk Access switc
 
 The program is signed first, with its entitlements (section 15), and the app around it after that,
 with the hardened runtime and none.
+
+`scripts/release.sh` makes the download from it: signed with a Developer ID, notarised, with the
+ticket stapled, as `passbook-<version>.zip`, and the Homebrew cask from `scripts/cask.rb`. It is for
+Apple silicon only. The cask is called `passbook`, which is how the app knows that Homebrew
+installed it. Upgrading never touches the background jobs, and removing keeps the ledger.

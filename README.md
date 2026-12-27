@@ -48,16 +48,21 @@ Your bank is not here? You can add it with a pull request, without knowing TypeS
 You need:
 
 - A Mac that receives your bank texts. On your iPhone, turn on Text Message Forwarding for the Mac, or use Messages in iCloud on both devices. Check that a recent bank text shows up in Messages on the Mac.
-- [Bun](https://bun.sh). The project is tested with version 1.4.5.
 - An MCP client that can start a local server, such as Claude Code.
 
 Read [Limits](#limits) and [Privacy](docs/privacy.md) first. In particular, whatever your MCP client reads from the ledger goes to that client's model provider.
 
 ## Install
 
-There are two ways to run passbook. The [Mac app](docs/mac-app.md) needs macOS 26 and does everything in windows, from setup to importing statements. The rest of this page is about the command line.
+The easiest way is the [Mac app](docs/mac-app.md), which does everything in windows, from setup to importing statements. It needs macOS 26 and Apple silicon:
 
-Build from source:
+```sh
+brew install --cask aayushxr/tap/passbook
+```
+
+Or download it from [the latest release](https://github.com/aayushxr/passbook/releases/latest).
+
+The rest of this page is about the command line. The app can add the `passbook` command for you, in Settings, General. To build only the command from source, you need [Bun](https://bun.sh). The project is tested with version 1.4.5.
 
 ```sh
 git clone https://github.com/aayushxr/passbook.git

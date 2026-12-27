@@ -42,6 +42,14 @@ templates:
       Available balance: {balance_currency:currency} {balance:money}.
       Keep using your QNB credit card to enjoy unique benefits.
       In case the transaction is suspicious Please Call {_:digits}
+  - id: credit-card-atm-withdrawal
+    kind: cash_withdrawal
+    text: |
+      Your QNB credit card {card:label} has been used for an ATM cash withdrawal for
+      {currency:currency} {amount:money} {approximate:lit(approx.)?} at {merchant:text}
+      and the available balance is {balance_currency:currency} {balance:money}.
+      Keep using your QNB credit card to enjoy unique benefits.
+      In case the transaction is suspicious Please Call {_:digits}
   # The bank leaves the amount out of some declines.
   - id: card-declined
     kind: purchase
@@ -51,6 +59,12 @@ templates:
       for {currency:currency} {amount:money?} at {merchant:text} was declined.
       Please call {_:digits} for assistance.
       In case the transaction is suspicious please call {_:digits}.
+  - id: card-declined-unnamed
+    kind: purchase
+    status: declined
+    text: |
+      We are sorry to inform you that your attempted transaction for {currency:currency}
+      {amount:money} at {merchant:text} was declined. Please call the {_:digits} for assistance.
   # Names no card, account or merchant.
   - id: transaction-successful
     kind: purchase
@@ -87,6 +101,18 @@ templates:
       Value Date: {value_date:date(DD-MM-YYYY)}
       The Available Balance is: {balance_currency:currency} {balance:money}
       In case this transaction is suspicious please call {_:digits}.
+  # Prints both an alias and a name. The name says more to a reader, so it is the one kept.
+  - id: transfer-in-alias-name
+    kind: transfer_in
+    text: |
+      There was a fund transfer to your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      From Alias: {_:word}
+      Name: {counterparty:text}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      The Available Balance is : {balance_currency:currency} {balance:money}
+      In case this transaction is suspicious please call {_:digits}.
   - id: transfer-in-name
     kind: transfer_in
     text: |
@@ -108,6 +134,13 @@ templates:
       Date: {value_date:date(DD-MM-YYYY)}
       Available Balance: {balance:money}
       Thank you,
+  - id: account-debited-no-balance
+    kind: debit
+    text: |
+      Your account was debited, Details:
+      Account Number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      Date: {value_date:date(DD-MM-YYYY)}
   - id: transfer-out
     kind: transfer_out
     text: |
@@ -128,6 +161,17 @@ templates:
       Value Date : {value_date:date(DD-MM-YYYY)}
       The available balance is {balance_currency:currency} {balance:money}
       In case the transaction is suspicious please call {_:digits}.
+  - id: transfer-out-swift
+    kind: transfer_out
+    text: |
+      Funds were transferred from your account, Details:
+      Account number: {account:label}
+      Amount: {currency:currency} {amount:money}
+      To beneficiary: {counterparty:text}
+      Value Date: {value_date:date(DD-MM-YYYY)}
+      Swift Reference: {reference:word}
+      Available Balance: {balance:money}
+      Thank you.
   # The closing timestamp is discarded: nothing in the message says whether the day or
   # the month comes first.
   - id: transfer-out-account
@@ -145,7 +189,7 @@ templates:
     kind: transfer_out
     text: |
       Your funds transfer request using Fawran has been processed successfully, details:
-      To Alias: {counterparty:text}
+      To Alias: {counterparty:text?}
       Amount: {currency:currency} {amount:money}
       The Available Balance is: {balance_currency:currency} {balance:money}
       In case this transaction is suspicious please call {_:digits}.
@@ -160,6 +204,28 @@ templates:
       If you have not applied for Digital Account opening, please report this immediately
       by calling {_:digits}
       {_:text}
+  - id: otp-beneficiary-activation
+    kind: ignore
+    text: |
+      Transfer Beneficiary activation OTP This is a confidential One Time Password (OTP),
+      please do not share it with anyone. Sharing your OTP with others will put you at the
+      risk of fraud. Beneficiary name: {_:text} Your confidential beneficiary activation in
+      QNB Mobile Banking OTP is {_:digits}. In case this transaction is suspicious, please
+      call {_:digits}.
+  - id: otp-fund-transfer
+    kind: ignore
+    text: |
+      Fund transfer OTP This is a confidential One Time Password (OTP), please do not share
+      it with anyone. Sharing your OTP with others will put you at the risk of fraud.
+      Transfer details: Beneficiary name: {_:text} Transfer amount: {_:currency} {_:money}
+      Your confidential fund transfer in QNB Mobile Banking OTP is {_:digits}
+      In case this transaction is suspicious, please call {_:digits}.
+  # Names no card, amount or merchant, so there is nothing to record.
+  - id: travel-card-declined
+    kind: ignore
+    text: |
+      The transaction on your Multi-Currency Travel Card was declined as the product
+      exclusively works on selected International currencies. {_:text}
   - id: otp-wallet-card
     kind: ignore
     text: |

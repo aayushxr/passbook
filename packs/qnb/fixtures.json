@@ -790,7 +790,7 @@
   {
     "id": "m323",
     "sender": "QNB",
-    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: samplealias\nTransfer amount : QAR 488.56\n\nYour confidential Fawran transfer OTP is 6425612 .\n\nIn case this transaction is suspicious, please call 84305364.",
+    "text": "Fawran transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details: \nBeneficiary Alias: omarnoor\nTransfer amount : QAR 488.56\n\nYour confidential Fawran transfer OTP is 6425612 .\n\nIn case this transaction is suspicious, please call 84305364.",
     "expect": {
       "outcome": "ignored",
       "template": "otp-fawran-transfer"
@@ -1137,6 +1137,131 @@
         "balance": 56566,
         "balance_currency": "QAR"
       }
+    }
+  },
+  {
+    "id": "n001",
+    "sender": "QNB",
+    "text": "Your QNB credit card VISA7 has been used for an ATM cash withdrawal for  QAR 350 approx. at PALM STREET B and the available balance is QAR 4120.55.\r\nKeep using your QNB credit card to enjoy unique benefits.\r\rIn case the transaction is suspicious Please Call 40010020",
+    "expect": {
+      "outcome": "matched",
+      "template": "credit-card-atm-withdrawal",
+      "fields": {
+        "card": "VISA7",
+        "currency": "QAR",
+        "amount": 35000,
+        "approximate": true,
+        "merchant": "PALM STREET B",
+        "balance_currency": "QAR",
+        "balance": 412055
+      }
+    }
+  },
+  {
+    "id": "n002",
+    "sender": "QNB",
+    "text": "We are sorry to inform you that your attempted transaction for USD 45 at LANTERN* 83QX19 was declined. Please call the 40010020 for assistance.",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-declined-unnamed",
+      "fields": {
+        "currency": "USD",
+        "amount": 4500,
+        "merchant": "LANTERN* 83QX19"
+      }
+    }
+  },
+  {
+    "id": "n003",
+    "sender": "QNB",
+    "text": "There was a fund transfer to your account, Details: \r\nAccount number: SAVPLUS4 \r\nAmount: QAR 275 \r\nFrom Alias: 30405060  \r\nName: MARIAM TEST PERSON\r\nValue Date: 14-03-2025 \r\nThe Available Balance is : QAR 981.40\r\n In case this transaction is suspicious please call 40010020.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-in-alias-name",
+      "fields": {
+        "account": "SAVPLUS4",
+        "currency": "QAR",
+        "amount": 27500,
+        "counterparty": "MARIAM TEST PERSON",
+        "value_date": "2025-03-14",
+        "balance_currency": "QAR",
+        "balance": 98140
+      }
+    }
+  },
+  {
+    "id": "n004",
+    "sender": "QNB",
+    "text": "Your account was debited, Details:\r\n\r\nAccount Number: SAVPLUS4\r\n\r\nAmount: QAR 1200\r\n\r\nDate: 02-05-2025",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-no-balance",
+      "fields": {
+        "account": "SAVPLUS4",
+        "currency": "QAR",
+        "amount": 120000,
+        "value_date": "2025-05-02"
+      }
+    }
+  },
+  {
+    "id": "n005",
+    "sender": "QNB",
+    "text": "Funds were transferred from your account, Details:\r\n\r\nAccount number: SAVPLUS4\r\nAmount: QAR 731.5\r\nTo beneficiary: EXAMPLE TRADING LIMITED\r\nValue Date: 09-06-2025\r\nSwift Reference: MS1A20304050\r\nAvailable Balance: 118.25\r\n\r\n\r\nThank you.",
+    "expect": {
+      "outcome": "matched",
+      "template": "transfer-out-swift",
+      "fields": {
+        "account": "SAVPLUS4",
+        "currency": "QAR",
+        "amount": 73150,
+        "counterparty": "EXAMPLE TRADING LIMITED",
+        "value_date": "2025-06-09",
+        "reference": "MS1A20304050",
+        "balance": 11825
+      }
+    }
+  },
+  {
+    "id": "n006",
+    "sender": "QNB",
+    "text": "Your funds transfer request using Fawran has been processed successfully, details: \r\n\r\nTo Alias:  \r\nAmount: QAR 640 \r\nThe Available Balance is: QAR 1503.10\r\n\r\nIn case this transaction is suspicious please call 40010020.",
+    "expect": {
+      "outcome": "matched",
+      "template": "fawran-transfer-out",
+      "fields": {
+        "currency": "QAR",
+        "amount": 64000,
+        "balance_currency": "QAR",
+        "balance": 150310
+      }
+    }
+  },
+  {
+    "id": "n007",
+    "sender": "QNB",
+    "text": "Transfer Beneficiary activation OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud. \n\nBeneficiary name: EXAMPLE TRADING LIMITED \n\nYour confidential beneficiary activation in QNB Mobile Banking OTP is 1020304.\n\nIn case this transaction is suspicious, please call 40010020.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-beneficiary-activation"
+    }
+  },
+  {
+    "id": "n008",
+    "sender": "QNB",
+    "text": "Fund transfer OTP\n\nThis is a confidential One Time Password (OTP), please do not share it with anyone. Sharing your OTP with others will put you at the risk of fraud.\n\nTransfer details:\nBeneficiary name: EXAMPLE TRADING LIMITED\nTransfer amount: USD 410.75\n\nYour confidential fund transfer in QNB Mobile Banking OTP is 1020304\n\nIn case this transaction is suspicious, please call 40010020.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "otp-fund-transfer"
+    }
+  },
+  {
+    "id": "n009",
+    "sender": "QNB",
+    "text": "The transaction on your Multi-Currency Travel Card was declined as the product exclusively works on selected International currencies. Continue using your card in available foreign currencies and enjoy preferential exchange rates and savings on conversion fees.",
+    "expect": {
+      "outcome": "ignored",
+      "template": "travel-card-declined"
     }
   }
 ]

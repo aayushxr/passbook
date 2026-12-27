@@ -48,6 +48,12 @@ templates:
       Card **{card:last4} used for {currency:currency}{amount:money} at {merchant:text}
       at {occurred_at:date(HH:mm, DD-MMM-YY)} Available Limit:
       {balance_currency:currency}{balance:money}.Enquiry {_:digits}, suspicious {_:digits}
+  - id: card-used-balance
+    kind: purchase
+    text: |
+      Card **{card:last4} used for {currency:currency}{amount:money} at {merchant:text}
+      at {occurred_at:date(HH:mm, DD-MMM-YY)}. Balance
+      {balance_currency:currency}{balance:money}.Enquiry {_:digits}, suspicious {_:digits}
 
   - id: debit-card-debited
     kind: purchase
@@ -148,6 +154,15 @@ templates:
     text: |
       Recent transaction on your Debit card declined for security reasons. If you wish to
       proceed or find this suspicious, please call {_:digits} for assistance.
+  - id: debit-card-declined-funds
+    kind: purchase
+    status: declined
+    text: |
+      Dear Customer, we have noticed that your transaction on Debit Card ending with
+      {card:last4} for {currency:currency} {amount:money} at {merchant:text} on
+      {occurred_at:date(HH:mm, DD-MMM-YY)} has not been successful due to insufficient funds.
+      Your current available balance is {balance_currency:currency} {balance:money}.
+      {_:lit(Commercial Bank SMS)?}
 
   # ------------------------------------------------------------ Card reversals
 
@@ -282,6 +297,12 @@ templates:
       Your {account:label} has been credited with {currency:currency} {amount:money} for
       Miscellaneous Credit at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account Balance:
       {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
+  - id: account-credited-long
+    kind: credit
+    text: |
+      Your {account:label} has been credited with {currency:currency} {amount:money} for
+      Account Credited at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account
+      Balance: {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
 
   # ------------------------------------------------------------ Account alerts, newer wording
   # "CUR1 debited with QAR 1.00 for <reason> at ..." and "CUR1 debited by QAR 1.00 <reason>
@@ -302,6 +323,20 @@ templates:
       {_:lit(for)?} Cheque Bouncing Fee at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label}
       Balance: {balance_currency:currency} {balance:money}.
       {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+  # Prints the fee twice.
+  - id: account-debited-cheque-bouncing-fee-twice
+    kind: fee
+    text: |
+      {account:label} debited by {currency:currency} {amount:money} Cheque Bouncing Fee,
+      {_:currency} {_:money} for Cheque Bouncing Fee at
+      {occurred_at:date(HH:mm, DD-MMM-YY)}.Balance: {balance_currency:currency} {balance:money}.
+      Enquiry call {_:digits}.
+  - id: account-debited-commission-long
+    kind: fee
+    text: |
+      Your {account:label} has been debited with {currency:currency} {amount:money} for
+      Commission Fee Charged at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account
+      Balance: {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
 
   - id: account-debited
     kind: debit
@@ -310,6 +345,12 @@ templates:
       {_:lit(for)?} Ac Debited at {occurred_at:date(HH:mm, DD-MMM-YY)}.{_:label} Balance:
       {balance_currency:currency} {balance:money}.
       {_:lit(Enquiries)?}{_:lit(Enquiry call)?} {_:digits}.
+  - id: account-debited-long
+    kind: debit
+    text: |
+      Your {account:label} has been debited with {currency:currency} {amount:money} for
+      Account Debited at {occurred_at:date(HH:mm, DD-MMM-YY)}.Current Account
+      Balance: {balance_currency:currency} {balance:money}. For enquiries, call {_:digits}.
 
   - id: account-debited-telex-transfer
     kind: transfer_out

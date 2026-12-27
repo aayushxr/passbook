@@ -1636,7 +1636,7 @@
   {
     "id": "m119",
     "sender": "cbsms",
-    "text": "Credit Card **6748 used\nfor USD 2.11\nat TEA HOUSE 24\nat 21:52\n17-Mar-24\nAvailable Limit: QAR 41.80\nEnquiry 24056035",
+    "text": "Credit Card **6748 used\nfor USD 2.11\nat LANTERN KIOSK 24\nat 21:52\n17-Mar-24\nAvailable Limit: QAR 41.80\nEnquiry 24056035",
     "expect": {
       "outcome": "matched",
       "template": "credit-card-used-date-line",
@@ -1644,7 +1644,7 @@
         "card": "6748",
         "amount": 211,
         "currency": "USD",
-        "merchant": "TEA HOUSE 24",
+        "merchant": "LANTERN KIOSK 24",
         "balance": 4180,
         "balance_currency": "QAR",
         "occurred_at": "2024-03-17T18:52:00.000Z"
@@ -3354,6 +3354,110 @@
     "expect": {
       "outcome": "ignored",
       "template": "wallet-card-added"
+    }
+  },
+  {
+    "id": "n001",
+    "sender": "cbsms",
+    "text": "Card **1357 used for QAR42.75 at LANTERN CAFE DOHA QA at 19:05, 11-Oct-17. Balance QAR2,310.60.Enquiry 40010020, suspicious 40010030",
+    "expect": {
+      "outcome": "matched",
+      "template": "card-used-balance",
+      "fields": {
+        "card": "1357",
+        "currency": "QAR",
+        "amount": 4275,
+        "merchant": "LANTERN CAFE DOHA QA",
+        "balance_currency": "QAR",
+        "balance": 231060,
+        "occurred_at": "2017-10-11T16:05:00.000Z"
+      }
+    }
+  },
+  {
+    "id": "n002",
+    "sender": "cbsms",
+    "text": "Dear Customer, we have noticed that your transaction on Debit Card ending with 1357 for USD 80 at LANTERN COM     CYP on 10:20, 04-Dec-17 has not been successful due to insufficient funds. Your current available balance is QAR 61.15.\r\rCommercial Bank SMS",
+    "expect": {
+      "outcome": "matched",
+      "template": "debit-card-declined-funds",
+      "fields": {
+        "card": "1357",
+        "currency": "USD",
+        "amount": 8000,
+        "merchant": "LANTERN COM CYP",
+        "balance_currency": "QAR",
+        "balance": 6115,
+        "occurred_at": "2017-12-04T07:20:00.000Z"
+      }
+    }
+  },
+  {
+    "id": "n003",
+    "sender": "cbsms",
+    "text": "Your CUR1 has been credited with QAR 25.00 for Account Credited at 12:30, 06-Nov-17.Current Account Balance: QAR 95.20. For enquiries, call 40010020.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-credited-long",
+      "fields": {
+        "account": "CUR1",
+        "currency": "QAR",
+        "amount": 2500,
+        "balance_currency": "QAR",
+        "balance": 9520,
+        "occurred_at": "2017-11-06T09:30:00.000Z"
+      }
+    }
+  },
+  {
+    "id": "n004",
+    "sender": "cbsms",
+    "text": "CUR1 debited by QAR 150.00 Cheque Bouncing Fee,QAR 150.00 for Cheque Bouncing Fee at 08:45, 07-Mar-18.Balance: QAR 1,204.90. Enquiry call 40010020.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-cheque-bouncing-fee-twice",
+      "fields": {
+        "account": "CUR1",
+        "currency": "QAR",
+        "amount": 15000,
+        "balance_currency": "QAR",
+        "balance": 120490,
+        "occurred_at": "2018-03-07T05:45:00.000Z"
+      }
+    }
+  },
+  {
+    "id": "n005",
+    "sender": "cbsms",
+    "text": "Your CUR1 has been debited with QAR 25.00 for Commission Fee Charged at 12:15, 06-Nov-17.Current Account Balance: QAR 70.20. For enquiries, call 40010020.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-commission-long",
+      "fields": {
+        "account": "CUR1",
+        "currency": "QAR",
+        "amount": 2500,
+        "balance_currency": "QAR",
+        "balance": 7020,
+        "occurred_at": "2017-11-06T09:15:00.000Z"
+      }
+    }
+  },
+  {
+    "id": "n006",
+    "sender": "cbsms",
+    "text": "Your CUR1 has been debited with QAR 330.00 for Account Debited at 14:00, 19-Dec-17.Current Account Balance: QAR 10,480.35. For enquiries, call 40010020.",
+    "expect": {
+      "outcome": "matched",
+      "template": "account-debited-long",
+      "fields": {
+        "account": "CUR1",
+        "currency": "QAR",
+        "amount": 33000,
+        "balance_currency": "QAR",
+        "balance": 1048035,
+        "occurred_at": "2017-12-19T11:00:00.000Z"
+      }
     }
   }
 ]

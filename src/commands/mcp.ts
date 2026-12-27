@@ -1,6 +1,15 @@
-// Placeholder. The ticket that owns this command replaces the body.
+// `passbook mcp`: the stdio MCP server (SPEC 12, 13).
 
-export async function run(_args: string[]): Promise<number> {
-  process.stderr.write("passbook: `mcp` is not built yet\n");
-  return 1;
+import { serveStdio } from "../mcp/index.ts";
+import { resolvePaths } from "../paths.ts";
+
+export async function run(args: string[]): Promise<number> {
+  if (args.length > 0) {
+    process.stderr.write("passbook: `mcp` takes no arguments\n");
+    return 1;
+  }
+  // Returns when the client hangs up. A ledger it cannot serve is reported on stderr by
+  // serveStdio, which sets the exit code itself, so carry that code out.
+  await serveStdio(resolvePaths());
+  return process.exitCode === 1 ? 1 : 0;
 }

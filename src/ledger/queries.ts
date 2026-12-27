@@ -1,8 +1,10 @@
 // Every read the MCP tools need (SPEC 8.2, 12). Each function takes an open ledger and
-// typed parameters and returns plain objects. Money stays in minor units here. Whoever
-// presents a result converts it.
+// typed parameters and returns plain objects. Money comes back in minor units, and whoever
+// presents a result converts it. Only the amount filters are in major units, since one
+// filter is compared with rows in several currencies.
 
 import type { Database } from "bun:sqlite";
+import { MAX_MINOR_UNIT_DIGITS, MINOR_UNIT_DIGITS, minorUnitDigits } from "../money.ts";
 import { isIsoDate, localDate, startOfDayUtc } from "../time.ts";
 import type {
   Account,
@@ -191,11 +193,11 @@ export interface ListTransactionsParams {
   kinds?: TransactionKind[];
   /** Default `posted`, `pending` and `inferred`. Declined rows appear only when named. */
   statuses?: TransactionStatus[];
-  /** Inclusive bounds in minor units, compared with `amount_minor` whatever the currency. */
-  minAmountMinor?: number;
-  maxAmountMinor?: number;
-  /** Exact amount in minor units. Cannot be combined with a bound. */
-  amountMinor?: number;
+  /** Inclusive bounds in major units, compared with each row's amount in its own currency. */
+  minAmount?: number;
+  maxAmount?: number;
+  /** Exact amount in major units. Cannot be combined with a bound. */
+  amount?: number;
   /** Text to find in the merchant or the counterparty, ignoring ASCII case. */
   query?: string;
   /** Keep only rows that count as spending (SPEC 10.4). */
@@ -217,22 +219,37 @@ export interface TransactionPage {
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 
+/** A row's amount in ten-thousandths of a major unit, which compares across currencies. */
+const SCALED_AMOUNT_SQL = `amount_minor * ${scaleSql()}`;
+
+/** What turns minor units of a row's currency into ten-thousandths of a major unit. */
+function scaleSql(): string {
+  const cases = Object.entries(MINOR_UNIT_DIGITS).map(
+    ([currency, digits]) => `WHEN '${currency}' THEN ${10 ** (MAX_MINOR_UNIT_DIGITS - digits)}`,
+  );
+  const usual = 10 ** (MAX_MINOR_UNIT_DIGITS - minorUnitDigits(""));
+  return `CASE currency ${cases.join(" ")} ELSE ${usual} END`;
+}
+
 /** Rows with no amount sort below every real amount. */
 const SORT_KEYS: Record<TransactionSortBy, string> = {
   date: "occurred_at",
-  amount: "COALESCE(amount_minor, -1)",
+  amount: `COALESCE(${SCALED_AMOUNT_SQL}, -1)`,
 };
 
+/** Where a page ended: the sort key, position and id of its last row. */
 interface Cursor {
   by: TransactionSortBy;
   order: SortOrder;
-  /** Sort key and id of the last row of the page before. */
   key: Binding;
+  position: number;
   id: string;
 }
 
-function encodeCursor(cursor: Cursor): string {
-  return Buffer.from(JSON.stringify([1, cursor.by, cursor.order, cursor.key, cursor.id])).toString(
+const CURSOR_VERSION = 2;
+
+function encodeCursor({ by, order, key, position, id }: Cursor): string {
+  return Buffer.from(JSON.stringify([CURSOR_VERSION, by, order, key, position, id])).toString(
     "base64url",
   );
 }
@@ -244,32 +261,46 @@ function decodeCursor(text: string): Cursor {
   } catch {
     parsed = null;
   }
-  if (Array.isArray(parsed) && parsed.length === 5) {
-    const [version, by, order, key, id] = parsed as unknown[];
+  if (Array.isArray(parsed) && parsed.length === 6) {
+    const [version, by, order, key, position, id] = parsed as unknown[];
     if (
-      version === 1 &&
+      version === CURSOR_VERSION &&
       (by === "date" || by === "amount") &&
       (order === "asc" || order === "desc") &&
-      (by === "date" ? typeof key === "string" : Number.isSafeInteger(key)) &&
+      (by === "date" ? typeof key === "string" : typeof key === "number") &&
+      typeof position === "number" &&
+      Number.isSafeInteger(position) &&
       typeof id === "string"
     ) {
-      return { by, order, key: key as Binding, id };
+      return { by, order, key: key as Binding, position, id };
     }
   }
   throw new QueryError("cursor is not one this server issued");
 }
 
-function minorAmount(name: string, value: number | undefined): number | undefined {
-  if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
-    throw new QueryError(`${name} must be a whole number of minor units, zero or more`);
+/** An amount filter in ten-thousandths of a major unit. Digits are moved, not multiplied. */
+function scaledAmount(name: string, major: number | undefined): number | undefined {
+  if (major === undefined) return undefined;
+  // The shortest text that reads back as the same number, so 12.5 is "12.5".
+  const [whole = "", fraction = ""] = String(major).split(".");
+  const scaled = Number(whole + fraction.padEnd(MAX_MINOR_UNIT_DIGITS, "0"));
+  if (
+    !/^\d+(?:\.\d+)?$/.test(String(major)) ||
+    fraction.length > MAX_MINOR_UNIT_DIGITS ||
+    !Number.isSafeInteger(scaled)
+  ) {
+    throw new QueryError(
+      `${name} must be an amount of zero or more with at most four decimal places, like 250 or 12.5`,
+    );
   }
-  return value;
+  return scaled;
 }
 
 /**
- * One page of transactions. Sorted by time, newest first, unless asked otherwise. The
- * transaction id breaks ties, and ids survive a rebuild, so a cursor stays good across
- * collector runs.
+ * One page of transactions. Sorted by time, newest first, unless asked otherwise. Rows
+ * with equal keys keep the order they were derived in. A rebuild can move a row's position
+ * but not its id, so a cursor looks the position up again and stays good across collector
+ * runs.
  */
 export function listTransactions(db: Database, params: ListTransactionsParams): TransactionPage {
   const limit = params.limit ?? DEFAULT_LIMIT;
@@ -299,9 +330,9 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
   const by = cursor?.by ?? params.sortBy ?? "date";
   const order = cursor?.order ?? params.sortOrder ?? "desc";
 
-  const amount = minorAmount("amount", params.amountMinor);
-  const min = minorAmount("min_amount", params.minAmountMinor);
-  const max = minorAmount("max_amount", params.maxAmountMinor);
+  const amount = scaledAmount("amount", params.amount);
+  const min = scaledAmount("min_amount", params.minAmount);
+  const max = scaledAmount("max_amount", params.maxAmount);
   if (amount !== undefined && (min !== undefined || max !== undefined)) {
     throw new QueryError("amount cannot be combined with min_amount or max_amount");
   }
@@ -316,9 +347,9 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
     "status",
     params.statuses && params.statuses.length > 0 ? params.statuses : DEFAULT_STATUSES,
   );
-  if (amount !== undefined) where.add("amount_minor = ?", amount);
-  if (min !== undefined) where.add("amount_minor >= ?", min);
-  if (max !== undefined) where.add("amount_minor <= ?", max);
+  if (amount !== undefined) where.add(`${SCALED_AMOUNT_SQL} = ?`, amount);
+  if (min !== undefined) where.add(`${SCALED_AMOUNT_SQL} >= ?`, min);
+  if (max !== undefined) where.add(`${SCALED_AMOUNT_SQL} <= ?`, max);
   const text = params.query?.trim();
   if (text) {
     const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
@@ -328,14 +359,22 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
 
   const key = SORT_KEYS[by];
   const descending = order === "desc";
-  if (cursor) where.add(`(${key}, id) ${descending ? "<" : ">"} (?, ?)`, cursor.key, cursor.id);
+  if (cursor) {
+    where.add(
+      `(${key}, position) ${descending ? "<" : ">"}
+       (?, COALESCE((SELECT position FROM transactions WHERE id = ?), ?))`,
+      cursor.key,
+      cursor.id,
+      cursor.position,
+    );
+  }
   const direction = descending ? "DESC" : "ASC";
 
   // One row more than asked for shows whether another page exists.
   const records = db
-    .prepare<TransactionRecord, Binding[]>(
-      `SELECT ${TRANSACTION_COLUMNS} FROM transactions${where.sql()}
-       ORDER BY ${key} ${direction}, id ${direction} LIMIT ?`,
+    .prepare<TransactionRecord & { sort_key: Binding }, Binding[]>(
+      `SELECT ${TRANSACTION_COLUMNS}, ${key} AS sort_key FROM transactions${where.sql()}
+       ORDER BY sort_key ${direction}, position ${direction} LIMIT ?`,
     )
     .all(...where.args, limit + 1);
 
@@ -343,12 +382,7 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
   const last = page.at(-1);
   const nextCursor =
     records.length > limit && last
-      ? encodeCursor({
-          by,
-          order,
-          key: by === "date" ? last.occurred_at : (last.amount_minor ?? -1),
-          id: last.id,
-        })
+      ? encodeCursor({ by, order, key: last.sort_key, position: last.position, id: last.id })
       : null;
   return { transactions: page.map(transactionFromRecord), count: page.length, nextCursor };
 }
@@ -556,23 +590,24 @@ export interface BalanceHistory {
 }
 
 /**
- * The balance after each transaction on the account that carried one, oldest first.
+ * The balance after each transaction on the account that carried one, oldest first. A
+ * balance in another currency than the account's is left out, since it cannot be compared.
  * Null when the ledger has no such account.
  */
 export function balanceHistory(db: Database, params: BalanceHistoryParams): BalanceHistory | null {
   const where = new Where();
   where.add("account_id = ?", params.accountId);
-  where.add("balance_minor IS NOT NULL");
   where.dates(params.timezone, params.startDate, params.endDate);
   return snapshot(db, () => {
     const account = db
       .query<{ currency: string }, [string]>("SELECT currency FROM accounts WHERE id = ?")
       .get(params.accountId);
     if (!account) return null;
+    where.add("balance_currency = ?", account.currency);
     const points = db
       .prepare<{ id: string; occurred_at: string; balance_minor: number }, Binding[]>(
         `SELECT id, occurred_at, balance_minor FROM transactions${where.sql()}
-         ORDER BY occurred_at, id`,
+         ORDER BY occurred_at, position`,
       )
       .all(...where.args)
       .map((r) => ({ at: r.occurred_at, balanceMinor: r.balance_minor, transactionId: r.id }));

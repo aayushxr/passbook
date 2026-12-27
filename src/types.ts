@@ -5,6 +5,8 @@ export type Outcome = "matched" | "ignored" | "unmatched" | "rejected";
 
 export type LabelKind = "deposit" | "debit_card" | "credit_card";
 
+export type CardKind = Exclude<LabelKind, "deposit">;
+
 export type Direction = "debit" | "credit";
 
 /** What a template can produce. `ignore` recognises a message that is not a transaction. */
@@ -61,6 +63,8 @@ export interface PackTemplate {
   regex?: string;
   /** For `regex` templates: field name to placeholder type, where the default is wrong. */
   types?: Record<string, string>;
+  /** What the text says a card named by its last four digits is, when it says. */
+  cardKind?: CardKind;
   /** Constant fields added to every match. */
   set?: TemplateFields;
 }
@@ -103,14 +107,20 @@ export interface ParsedEvent {
   /** Null when the bank printed no amount, which happens on some declines. */
   amountMinor: number | null;
   currency: string;
+  /** Present when the bank printed an amount and no currency, so `currency` is the pack's. */
+  currencyAssumed?: true;
   approximate: boolean;
   /** Deposit account label. */
   account?: string;
   /** Card label, or the last four digits when the bank prints those. */
   card?: string;
+  /** What the text says the card is. Absent when it does not say, or prints a label. */
+  cardKind?: CardKind;
   merchant?: string;
   counterparty?: string;
+  /** In the decimal places of `balanceCurrency`, or of the pack's currency without one. */
   balanceMinor?: number;
+  /** Absent when the bank printed the balance without a currency. */
   balanceCurrency?: string;
   /** ISO date, `YYYY-MM-DD`. */
   valueDate?: string;
@@ -140,7 +150,16 @@ export interface Config {
   /** Keyed by pack id. */
   banks: Record<string, { since?: string; defaultAccount?: string }>;
   /** Keyed by account id, `<pack id>:<label>`. */
-  accounts: Record<string, { nickname?: string; creditLimitMinor?: number }>;
+  accounts: Record<
+    string,
+    {
+      nickname?: string;
+      /** ISO 4217 code of the account's balance. */
+      currency?: string;
+      /** Major units as decimal text. Only the derivation knows the account's currency. */
+      creditLimit?: string;
+    }
+  >;
   /** Keyed by card id. `account` is an account id. */
   cards: Record<string, { account?: string }>;
   /** SHA-256 of the config file's text, or of the empty string when there is no file. */
@@ -174,8 +193,9 @@ export interface Card {
   id: string;
   bank: string;
   label: string;
-  kind: "debit_card" | "credit_card";
-  /** The account the card draws on. A credit card points at its own account. */
+  /** Null for a card named by its last four digits when no text says what it is. */
+  kind: CardKind | null;
+  /** The account the card draws on. A labelled credit card points at its own account. */
   accountId: string | null;
   linkSource: CardLinkSource;
 }
@@ -198,6 +218,10 @@ export interface Transaction {
   merchant: string | null;
   counterparty: string | null;
   balanceMinor: number | null;
+  /** The currency of `balanceMinor`, which is not always the amount's. Null without one. */
+  balanceCurrency: string | null;
+  /** The bank's reference for the transaction. */
+  reference: string | null;
   /** UTC ISO. The bank's printed time when it gave one, else the time the text arrived. */
   occurredAt: string;
   valueDate: string | null;
@@ -219,15 +243,23 @@ export interface MatchedMessage {
   event: ParsedEvent;
 }
 
+/** What the derivation needs to know about a pack. */
+export type PackFacts = Pick<Pack, "id" | "currency" | "labels">;
+
 export interface DeriveInput {
   messages: MatchedMessage[];
-  packs: Pack[];
+  /** The packs of every message, whether or not they could be loaded this time. */
+  packs: PackFacts[];
   config: Config;
 }
 
 export interface DeriveOutput {
   accounts: Account[];
   cards: Card[];
+  /**
+   * In the order the balance chain walked them, with each gap row before the event that
+   * revealed it. The ledger keeps this order to break ties between equal times.
+   */
   transactions: Transaction[];
 }
 

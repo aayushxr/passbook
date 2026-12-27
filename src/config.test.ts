@@ -19,6 +19,7 @@ default_account = "SAVPLUS1"
 
 [accounts."qnb:SAVPLUS1"]
 nickname = "Savings"
+currency = "QAR"
 
 [accounts."qnb:VISA2"]
 nickname = "Visa"
@@ -33,8 +34,8 @@ const SPEC_CONFIG = {
   packsDir: join(homedir(), ".config", "passbook", "packs"),
   banks: { qnb: { since: "2025-01-01", defaultAccount: "SAVPLUS1" } },
   accounts: {
-    "qnb:SAVPLUS1": { nickname: "Savings" },
-    "qnb:VISA2": { nickname: "Visa", creditLimitMinor: 2_000_000 },
+    "qnb:SAVPLUS1": { nickname: "Savings", currency: "QAR" },
+    "qnb:VISA2": { nickname: "Visa", creditLimit: "20000" },
   },
   cards: { "qnb:MDEBIT2": { account: "qnb:SAVPLUS1" } },
 };
@@ -125,31 +126,43 @@ describe("parseConfig", () => {
   describe("credit_limit", () => {
     const limit = (value: string) =>
       parseConfig(`[accounts."qnb:VISA2"]\ncredit_limit = ${value}\n`, DIR).accounts["qnb:VISA2"]
-        ?.creditLimitMinor;
+        ?.creditLimit;
 
-    test("turns major units into minor units", () => {
-      expect(limit("20000")).toBe(2_000_000);
-      expect(limit("20_000")).toBe(2_000_000);
-      expect(limit("20000.5")).toBe(2_000_050);
-      expect(limit("20000.50")).toBe(2_000_050);
-      expect(limit("0.07")).toBe(7);
+    test("keeps the amount as text, since only the derivation knows the currency", () => {
+      expect(limit("20000")).toBe("20000");
+      expect(limit("20_000")).toBe("20000");
+      expect(limit("20000.50")).toBe("20000.5");
+      expect(limit("0.07")).toBe("0.07");
+      expect(limit("20000.125")).toBe("20000.125");
+      expect(limit("12345678901234.56")).toBe("12345678901234.56");
     });
 
-    test("is exact where multiplying by 100 is not", () => {
-      // 1.15 * 100 and 4.35 * 100 are 114.99999999999999 and 434.99999999999994.
-      expect(limit("1.15")).toBe(115);
-      expect(limit("4.35")).toBe(435);
-      expect(limit("12345678901234.56")).toBe(1_234_567_890_123_456);
+    test("is checked against the account's currency when the config gives it", () => {
+      const both = (value: string, currency: string) =>
+        `[accounts."qnb:VISA2"]\ncurrency = "${currency}"\ncredit_limit = ${value}\n`;
+      expect(parseConfig(both("20000.125", "KWD"), DIR).accounts["qnb:VISA2"]).toEqual({
+        currency: "KWD",
+        creditLimit: "20000.125",
+      });
+      expect(rejectedKey(both("20000.125", "QAR"))).toBe('accounts."qnb:VISA2".credit_limit');
     });
 
-    test.each(["0", "-5", "20000.005", "1e21", "1e-7", "inf", "nan", '"20000"', "true", "[20000]"])(
-      "rejects %s",
-      (value) => {
-        expect(rejectedKey(`[accounts."qnb:VISA2"]\ncredit_limit = ${value}\n`)).toBe(
-          'accounts."qnb:VISA2".credit_limit',
-        );
-      },
-    );
+    test.each([
+      "0",
+      "-5",
+      "20000.00005",
+      "1e21",
+      "1e-7",
+      "inf",
+      "nan",
+      '"20000"',
+      "true",
+      "[20000]",
+    ])("rejects %s", (value) => {
+      expect(rejectedKey(`[accounts."qnb:VISA2"]\ncredit_limit = ${value}\n`)).toBe(
+        'accounts."qnb:VISA2".credit_limit',
+      );
+    });
   });
 
   describe("errors name the key", () => {
@@ -183,6 +196,8 @@ describe("parseConfig", () => {
       ["[banks.qnb]\nsince = 2025-01-01T00:00:00Z", "banks.qnb.since"],
       ["[banks.qnb]\ndefault_account = 1", "banks.qnb.default_account"],
       ["accounts = 1", "accounts"],
+      ['[accounts."qnb:VISA2"]\ncurrency = "riyal"', 'accounts."qnb:VISA2".currency'],
+      ['[accounts."qnb:VISA2"]\ncurrency = 1', 'accounts."qnb:VISA2".currency'],
       ['[accounts."qnb:VISA2"]\nnickname = 7', 'accounts."qnb:VISA2".nickname'],
       ['[accounts."qnb:VISA2"]\nnickname = " "', 'accounts."qnb:VISA2".nickname'],
       ["cards = true", "cards"],

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { MAX_MINOR_UNIT_DIGITS, toMinorUnits } from "./money.ts";
 import { sha256 } from "./text.ts";
 import { isIsoDate, isTimezone } from "./time.ts";
 import type { Config } from "./types.ts";
@@ -43,15 +44,18 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 #default_account = "SAVPLUS1"
 
 # One table per account, named "<pack id>:<label>".
-# credit_limit is in whole currency units, so 20000 means QAR 20,000.
+# currency: the currency of the account's balance, for a bank that does not print it.
+# credit_limit: in that currency, so 20000 means QAR 20,000.
 #[accounts."qnb:SAVPLUS1"]
 #nickname = "Savings"
+#currency = "QAR"
 
 #[accounts."qnb:VISA2"]
 #nickname = "Visa"
 #credit_limit = 20000
 
-# One table per debit card, to name the account it draws on when passbook cannot tell.
+# One table per card, to name the account it draws on when passbook cannot tell. A card the
+# bank names only by its last four digits is "cbq:1234".
 #[cards."qnb:MDEBIT2"]
 #account = "qnb:SAVPLUS1"
 `;
@@ -84,13 +88,24 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
       if (defaultAccount !== undefined) bank.defaultAccount = defaultAccount;
       return bank;
     }),
-    accounts: section(root, "accounts", ["nickname", "credit_limit"], (entry, path) => {
+    accounts: section(root, "accounts", ["nickname", "currency", "credit_limit"], (entry, path) => {
       requireId(path);
       const account: Config["accounts"][string] = {};
       const nickname = optionalString(entry, [...path, "nickname"]);
       if (nickname !== undefined) account.nickname = nickname;
+      const currency = optionalString(entry, [...path, "currency"]);
+      if (currency !== undefined) {
+        if (!/^[A-Z]{3}$/.test(currency)) {
+          fail([...path, "currency"], 'must be a currency code in capitals, like "QAR"');
+        }
+        account.currency = currency;
+      }
       if (entry.credit_limit !== undefined) {
-        account.creditLimitMinor = readCreditLimit(entry.credit_limit, [...path, "credit_limit"]);
+        const limitPath = [...path, "credit_limit"];
+        account.creditLimit = readCreditLimit(entry.credit_limit, limitPath);
+        if (currency !== undefined && toMinorUnits(account.creditLimit, currency) === undefined) {
+          fail(limitPath, `is too large or has more decimal places than ${currency} allows`);
+        }
       }
       return account;
     }),
@@ -130,21 +145,21 @@ function parseToml(text: string): Table {
 }
 
 /** `banks.qnb.since`, with any part that is not a bare TOML key in quotes. */
-function keyPath(path: Path): string {
+export function configKey(path: Path): string {
   return path
     .map((part) => (/^[A-Za-z0-9_-]+$/.test(part) ? part : JSON.stringify(part)))
     .join(".");
 }
 
 function fail(path: Path, problem: string): never {
-  const key = keyPath(path);
+  const key = configKey(path);
   throw new ConfigError(key, `config.toml: ${key} ${problem}`);
 }
 
 function checkKeys(value: Table, path: Path, allowed: readonly string[]): void {
   for (const key of Object.keys(value)) {
     if (allowed.includes(key)) continue;
-    const unknown = keyPath([...path, key]);
+    const unknown = configKey([...path, key]);
     throw new ConfigError(unknown, `config.toml: unknown key ${unknown}`);
   }
 }
@@ -205,17 +220,19 @@ function readDate(value: unknown, path: Path): string {
 }
 
 /**
- * Major units to minor units by moving digits, so no arithmetic touches the fraction.
- * Config does not know an account's currency, so this assumes two decimal places.
+ * The limit as decimal text. The account's currency decides how many decimal places it may
+ * have, and only the derivation knows that, so this checks no more than any currency allows.
  */
-function readCreditLimit(value: unknown, path: Path): number {
-  const match = typeof value === "number" ? /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value)) : null;
-  const [, whole = "", fraction = ""] = match ?? [];
-  const minor = match ? Number(whole + fraction.padEnd(2, "0")) : 0;
-  if (!Number.isSafeInteger(minor) || minor <= 0) {
-    fail(path, "must be a positive amount with at most two decimal places, like 20000 or 20000.50");
+function readCreditLimit(value: unknown, path: Path): string {
+  const text = typeof value === "number" ? String(value) : "";
+  if (!/^\d+(?:\.\d+)?$/.test(text) || Number(text) <= 0 || !fitsSomeCurrency(text)) {
+    fail(path, "must be a positive amount, like 20000 or 20000.50");
   }
-  return minor;
+  return text;
+}
+
+function fitsSomeCurrency(amount: string): boolean {
+  return (amount.split(".")[1]?.length ?? 0) <= MAX_MINOR_UNIT_DIGITS;
 }
 
 /** A leading `~` is the home directory. Anything else relative is relative to the config. */

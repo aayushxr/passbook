@@ -63,7 +63,10 @@ export function makeCard(over: Partial<Card> & Pick<Card, "id">): Card {
   return { bank, label, kind: "debit_card", accountId: null, linkSource: "none", ...over };
 }
 
-/** A posted card purchase unless told otherwise. `id` and `messageGuid` come from `guid`. */
+/**
+ * A posted card purchase unless told otherwise. `id` and `messageGuid` come from `guid`,
+ * and a balance is in riyals.
+ */
 export function makeTransaction(guid: string, over: Partial<Transaction> = {}): Transaction {
   return {
     id: txId(guid),
@@ -80,6 +83,8 @@ export function makeTransaction(guid: string, over: Partial<Transaction> = {}): 
     merchant: null,
     counterparty: null,
     balanceMinor: null,
+    balanceCurrency: (over.balanceMinor ?? null) === null ? null : "QAR",
+    reference: null,
     occurredAt: "2025-01-01T00:00:00.000Z",
     valueDate: null,
     templateId: "debit-card-purchase",

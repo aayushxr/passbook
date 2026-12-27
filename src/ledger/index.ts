@@ -351,9 +351,10 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
   const insertTransaction = db.query(
     `INSERT INTO transactions
        (id, message_guid, bank, account_id, card_id, kind, direction, status, amount_minor,
-        currency, approximate, merchant, counterparty, balance_minor, occurred_at, value_date,
-        template_id, account_resolution, internal, window_start)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        currency, approximate, merchant, counterparty, balance_minor, balance_currency,
+        reference, occurred_at, value_date, template_id, account_resolution, internal,
+        window_start, position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   db.transaction(() => {
     db.run("DELETE FROM transactions");
@@ -377,7 +378,7 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
     for (const c of out.cards) {
       insertCard.run(c.id, c.bank, c.label, c.kind, c.accountId, c.linkSource);
     }
-    for (const t of out.transactions) {
+    for (const [position, t] of out.transactions.entries()) {
       insertTransaction.run(
         t.id,
         t.messageGuid,
@@ -393,12 +394,15 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         t.merchant,
         t.counterparty,
         t.balanceMinor,
+        t.balanceCurrency,
+        t.reference,
         t.occurredAt,
         t.valueDate,
         t.templateId,
         t.accountResolution,
         t.internal ? 1 : 0,
         t.windowStart,
+        position,
       );
     }
   }).immediate();

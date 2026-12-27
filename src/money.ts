@@ -1,7 +1,8 @@
-// Money as text, and its conversion to minor units without floating point.
+// Decimal places of currencies, and money as text turned into minor units without floating
+// point (SPEC 4).
 
 /** ISO 4217 currencies that do not have two decimal places. */
-const MINOR_UNIT_DIGITS: Record<string, number> = {
+export const MINOR_UNIT_DIGITS: Record<string, number> = {
   BIF: 0,
   CLP: 0,
   DJF: 0,
@@ -30,6 +31,9 @@ const MINOR_UNIT_DIGITS: Record<string, number> = {
   UYW: 4,
 };
 
+/** The most decimal places any currency has. */
+export const MAX_MINOR_UNIT_DIGITS = 4;
+
 /** How many decimal places a currency has. */
 export function minorUnitDigits(currency: string): number {
   return MINOR_UNIT_DIGITS[currency] ?? 2;
@@ -53,4 +57,16 @@ export function toMinorUnits(raw: string, currency: string): number | undefined 
   const minor = Number(whole + fraction.padEnd(digits, "0"));
   if (!Number.isSafeInteger(minor)) return undefined;
   return negative && minor !== 0 ? -minor : minor;
+}
+
+/**
+ * Minor units that were read in the decimal places of one currency, as minor units of
+ * another: 3300 for a bare "33" read as riyals is 33000 in dinars. Null when the other
+ * currency has too few decimal places to hold the amount.
+ */
+export function rescale(minor: number, from: string, to: string): number | null {
+  const shift = minorUnitDigits(to) - minorUnitDigits(from);
+  const factor = 10 ** Math.abs(shift);
+  if (shift < 0) return minor % factor === 0 ? minor / factor : null;
+  return Number.isSafeInteger(minor * factor) ? minor * factor : null;
 }

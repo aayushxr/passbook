@@ -15,8 +15,8 @@ export interface Row {
   /** Arrival time. Ordering and the reorder window use this, never the printed time. */
   receivedMs: number;
   rowId: number;
-  /** Currency of the event's balance, and of the account when it prints none. */
-  balanceCurrency: string;
+  /** The currency money without one was read in. Null when the pack is not known. */
+  packCurrency: string | null;
 }
 
 function hash16(text: string): string {
@@ -58,7 +58,7 @@ export function readRows({ messages, packs }: DeriveInput): Row[] {
       ids,
       receivedMs: Date.parse(message.receivedAt),
       rowId: message.rowId,
-      balanceCurrency: event.balanceCurrency ?? pack?.currency ?? event.currency,
+      packCurrency: pack?.currency ?? null,
       tx: {
         id: transactionId(message.guid),
         messageGuid: message.guid,
@@ -73,7 +73,10 @@ export function readRows({ messages, packs }: DeriveInput): Row[] {
         approximate: event.approximate,
         merchant: event.merchant ?? null,
         counterparty: event.counterparty ?? null,
-        balanceMinor: event.balanceMinor ?? null,
+        // Filled in once the account, and so its currency, is known.
+        balanceMinor: null,
+        balanceCurrency: null,
+        reference: event.reference ?? null,
         occurredAt: event.occurredAt ?? message.receivedAt,
         valueDate: event.valueDate ?? null,
         templateId: message.templateId,

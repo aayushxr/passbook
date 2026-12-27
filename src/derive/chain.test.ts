@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ConfigError } from "../config.ts";
 import { at, type Entry, gapsOf, run, txOf } from "./testing.ts";
 
 const OPENING: Entry = {
@@ -59,6 +60,8 @@ describe("the balance chain", () => {
         merchant: null,
         counterparty: null,
         balanceMinor: null,
+        balanceCurrency: null,
+        reference: null,
         occurredAt: at("10:00"),
         valueDate: null,
         templateId: null,
@@ -175,7 +178,7 @@ describe("a credit card account", () => {
 
   test("a purchase lowers available credit and a payment raises it", () => {
     const out = run(card, {
-      accounts: { "alpha:CC1": { nickname: "Card", creditLimitMinor: 6000_00 } },
+      accounts: { "alpha:CC1": { nickname: "Card", creditLimit: "6000" } },
     });
     expect(gapsOf(out)).toEqual([]);
     expect(out.accounts).toEqual([
@@ -217,7 +220,7 @@ describe("a credit card account", () => {
   });
 });
 
-describe("events the chain skips", () => {
+describe("events with no balance to use", () => {
   test("a declined event keeps its account and moves no balance", () => {
     const out = run([
       OPENING,
@@ -261,24 +264,6 @@ describe("events the chain skips", () => {
     });
   });
 
-  test("an event without a balance is skipped, so its money shows as a gap", () => {
-    const out = run([
-      OPENING,
-      { at: "10:00", kind: "debit", account: "SAV1", amountMinor: 100_00 },
-      { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 850_00 },
-    ]);
-    expect(txOf(out, "m2")).toMatchObject({ accountId: "alpha:SAV1", balanceMinor: null });
-    expect(gapsOf(out)).toMatchObject([
-      {
-        direction: "debit",
-        amountMinor: 100_00,
-        windowStart: at("09:00"),
-        occurredAt: at("11:00"),
-      },
-    ]);
-    expect(out.transactions.map((tx) => tx.messageGuid)).toEqual(["m1", "m2", null, "m3"]);
-  });
-
   test("an account with no balance at all has none", () => {
     const out = run([{ at: "10:00", kind: "debit", account: "SAV1", amountMinor: 100_00 }]);
     expect(account(out, "alpha:SAV1")).toMatchObject({
@@ -307,5 +292,135 @@ describe("an amount in another currency than the balance", () => {
     expect(gapsOf(out)).toEqual([]);
     expect(txOf(out, "m2")).toMatchObject({ currency: "USD", amountMinor: 10_00 });
     expect(account(out, "alpha:SAV1")).toMatchObject({ balanceMinor: 950_00, currency: "QAR" });
+  });
+});
+
+describe("an event with an amount and no balance", () => {
+  const silent: Entry = { at: "10:00", kind: "debit", account: "SAV1", amountMinor: 100_00 };
+
+  test("is carried into the balance the next one should have", () => {
+    const out = run([
+      OPENING,
+      silent,
+      { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 850_00 },
+    ]);
+    expect(txOf(out, "m2")).toMatchObject({ accountId: "alpha:SAV1", balanceMinor: null });
+    expect(gapsOf(out)).toEqual([]);
+    // The account shows the last balance the bank stated, never one worked out.
+    expect(account(out, "alpha:SAV1")).toMatchObject({ balanceMinor: 850_00 });
+  });
+
+  test("leaves only the rest of the difference in a gap, between the two stated balances", () => {
+    const out = run([
+      OPENING,
+      silent,
+      { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 820_00 },
+    ]);
+    expect(gapsOf(out)).toMatchObject([
+      {
+        direction: "debit",
+        amountMinor: 30_00,
+        windowStart: at("09:00"),
+        occurredAt: at("11:00"),
+      },
+    ]);
+    expect(out.transactions.map((tx) => tx.messageGuid)).toEqual(["m1", "m2", null, "m3"]);
+  });
+
+  test("restarts the chain when the amount is unknown or in another currency", () => {
+    for (const unknown of [
+      { ...silent, amountMinor: null },
+      { ...silent, currency: "USD" },
+    ]) {
+      const out = run([
+        OPENING,
+        unknown,
+        { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 700_00 },
+        { at: "12:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 640_00 },
+      ]);
+      expect(gapsOf(out)).toMatchObject([{ direction: "debit", amountMinor: 10_00 }]);
+      expect(gapsOf(out)[0]?.windowStart).toBe(at("11:00"));
+    }
+  });
+
+  test("whose text came just before one it followed trades places with it", () => {
+    const out = run([
+      OPENING,
+      silent,
+      { at: "10:01", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 950_00 },
+      { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 10_00, balanceMinor: 840_00 },
+    ]);
+    expect(gapsOf(out)).toEqual([]);
+    expect(out.transactions.map((tx) => tx.messageGuid)).toEqual(["m1", "m3", "m2", "m4"]);
+  });
+
+  test("whose text came just after one it preceded trades places with it", () => {
+    const out = run([
+      OPENING,
+      { at: "10:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 850_00 },
+      { ...silent, at: "10:01" },
+      { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 10_00, balanceMinor: 840_00 },
+    ]);
+    expect(gapsOf(out)).toEqual([]);
+    expect(out.transactions.map((tx) => tx.messageGuid)).toEqual(["m1", "m3", "m2", "m4"]);
+  });
+
+  test("placed on the account by a guess makes no gap when the balance holds without it", () => {
+    // Names nothing, so it falls to the only account, though a credit card may have paid.
+    const out = run([
+      OPENING,
+      { at: "10:00", kind: "purchase", amountMinor: 70_00 },
+      { at: "11:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 950_00 },
+    ]);
+    expect(txOf(out, "m2").accountResolution).toBe("sole");
+    expect(gapsOf(out)).toEqual([]);
+  });
+});
+
+describe("the order of the rows", () => {
+  test("is the order the chain used, not the order the texts arrived in", () => {
+    const out = run([
+      OPENING,
+      { at: "10:05", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 850_00 },
+      { at: "10:06", kind: "debit", account: "SAV1", amountMinor: 100_00, balanceMinor: 900_00 },
+    ]);
+    expect(out.transactions.map((tx) => tx.messageGuid)).toEqual(["m1", "m3", "m2"]);
+  });
+
+  test("swaps past an event on another account in between", () => {
+    const out = run([
+      OPENING,
+      { at: "10:05:00", kind: "debit", account: "SAV1", amountMinor: 50_00, balanceMinor: 850_00 },
+      { at: "10:05:20", kind: "credit", account: "CUR1", amountMinor: 1_00, balanceMinor: 9_00 },
+      { at: "10:05:40", kind: "debit", account: "SAV1", amountMinor: 100_00, balanceMinor: 900_00 },
+    ]);
+    expect(gapsOf(out)).toEqual([]);
+    expect(out.transactions.map((tx) => tx.messageGuid)).toEqual(["m1", "m4", "m2", "m3"]);
+  });
+});
+
+describe("a credit limit", () => {
+  const dinars: Entry = {
+    at: "09:00",
+    kind: "purchase",
+    card: "CC1",
+    amountMinor: 1_000,
+    currency: "KWD",
+    balanceMinor: 99_000,
+    balanceCurrency: "KWD",
+  };
+
+  test("is read in the decimal places of the account's currency", () => {
+    const out = run([dinars], { accounts: { "alpha:CC1": { creditLimit: "100.5" } } });
+    expect(account(out, "alpha:CC1")).toMatchObject({ currency: "KWD", creditLimitMinor: 100_500 });
+  });
+
+  test("with more decimal places than the currency has is a config error that names the key", () => {
+    const limited = () =>
+      run([{ ...dinars, currency: "JPY", balanceCurrency: "JPY" }], {
+        accounts: { "alpha:CC1": { creditLimit: "100.5" } },
+      });
+    expect(limited).toThrow(ConfigError);
+    expect(limited).toThrow('accounts."alpha:CC1".credit_limit');
   });
 });

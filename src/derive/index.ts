@@ -1,59 +1,69 @@
 // Derives accounts, cards and transactions from matched events, pack labels and config
 // (SPEC 10). A pure function: no I/O, and the same input always gives the same rows.
 
-import type { Account, Card, DeriveInput, DeriveOutput, Transaction } from "../types.ts";
-import { buildChains } from "./chain.ts";
+import { ConfigError, configKey } from "../config.ts";
+import { toMinorUnits } from "../money.ts";
+import type { Account, Card, Config, DeriveInput, DeriveOutput, Transaction } from "../types.ts";
+import { amountIn, balanceIn } from "./balance.ts";
 import { markInternal } from "./internal.ts";
-import { type Known, linkCards, resolveAccounts } from "./resolve.ts";
+import { survey } from "./known.ts";
+import { linkCards, walk } from "./resolve.ts";
 import { type Row, readRows, splitId } from "./rows.ts";
 
 function byId(a: { id: string }, b: { id: string }): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function add(map: Map<string, Set<string>>, key: string, value: string): void {
-  const set = map.get(key) ?? new Set<string>();
-  set.add(value);
-  map.set(key, set);
-}
-
-/** Everything the resolution needs to know about the whole history up front. */
-function survey(rows: Row[], input: DeriveInput): Known {
-  const known: Known = {
-    config: input.config,
-    depositsByBank: new Map(),
-    creditCardAccounts: new Set(),
-  };
-  for (const row of rows) if (row.ids.creditCard) known.creditCardAccounts.add(row.ids.creditCard);
-  for (const row of rows) {
-    const { deposit, debitCard } = row.ids;
-    if (deposit) add(known.depositsByBank, row.tx.bank, deposit);
-    const linked = debitCard ? input.config.cards[debitCard]?.account : undefined;
-    if (linked && !known.creditCardAccounts.has(linked)) {
-      add(known.depositsByBank, splitId(linked, row.tx.bank).bank, linked);
+/**
+ * Puts the event's balance on its transaction, and gives money that was printed without a
+ * currency the account's, or the pack's when there is no account.
+ */
+function setMoney(row: Row, accountCurrency: string | null): void {
+  const { event, tx } = row;
+  if (accountCurrency !== null && event.currencyAssumed) {
+    const amount = amountIn(row, accountCurrency);
+    if (amount !== null) {
+      tx.amountMinor = amount;
+      tx.currency = accountCurrency;
     }
   }
-  return known;
+  const currency = event.balanceCurrency ?? accountCurrency ?? row.packCurrency;
+  if (currency === null) return;
+  tx.balanceMinor = balanceIn(row, currency);
+  tx.balanceCurrency = tx.balanceMinor === null ? null : currency;
+}
+
+function creditLimit(config: Config, id: string, currency: string): number | null {
+  const limit = config.accounts[id]?.creditLimit;
+  if (limit === undefined) return null;
+  const minor = toMinorUnits(limit, currency);
+  if (minor === undefined) {
+    const key = configKey(["accounts", id, "credit_limit"]);
+    throw new ConfigError(
+      key,
+      `config.toml: ${key} is too large or has more decimal places than ${currency} allows`,
+    );
+  }
+  return minor;
 }
 
 export function derive(input: DeriveInput): DeriveOutput {
+  const { config } = input;
   const rows = readRows(input);
   const known = survey(rows, input);
 
-  // Card links first, since they decide which events move which balance. Then the
-  // events again, now that every card's account is settled.
+  // Card links first, since they decide which events move which balance. Then the events
+  // again, now that every card's account is settled.
   const links = linkCards(rows, known);
-  resolveAccounts(rows, links, known).forEach((resolved, i) => {
-    const row = rows[i];
-    if (row === undefined) return;
-    row.tx.accountId = resolved.accountId;
-    row.tx.accountResolution = resolved.resolution;
-  });
+  const { order, resolved, gaps, chains } = walk(rows, links, known);
 
-  const chains = buildChains(rows);
   const transactions: Transaction[] = [];
-  for (const row of rows) {
-    const gap = chains.gaps.get(row);
+  for (const row of order) {
+    const { accountId, resolution } = resolved.get(row) ?? { accountId: null, resolution: "none" };
+    row.tx.accountId = accountId;
+    row.tx.accountResolution = resolution;
+    setMoney(row, accountId === null ? null : known.currencyOf(accountId, row));
+    const gap = gaps.get(row);
     if (gap) transactions.push(gap);
     transactions.push(row.tx);
   }
@@ -65,15 +75,16 @@ export function derive(input: DeriveInput): DeriveOutput {
     const at = row.tx.occurredAt;
     const account = accounts.get(id);
     if (account === undefined) {
-      const latest = chains.latest.get(id);
+      const latest = chains.get(id)?.latest;
+      const currency = known.currencyOf(id, row);
       accounts.set(id, {
         id,
         ...splitId(id, row.tx.bank),
-        kind: known.creditCardAccounts.has(id) ? "credit_card" : "deposit",
-        currency: latest?.balance.currency ?? row.balanceCurrency,
-        nickname: input.config.accounts[id]?.nickname ?? null,
-        creditLimitMinor: input.config.accounts[id]?.creditLimitMinor ?? null,
-        balanceMinor: latest?.balance.minor ?? null,
+        kind: known.isCreditCardAccount(id) ? "credit_card" : "deposit",
+        currency,
+        nickname: config.accounts[id]?.nickname ?? null,
+        creditLimitMinor: creditLimit(config, id, currency),
+        balanceMinor: latest?.minor ?? null,
         balanceAt: latest?.at ?? null,
         firstSeenAt: at,
         lastSeenAt: at,
@@ -86,27 +97,29 @@ export function derive(input: DeriveInput): DeriveOutput {
 
   const cards = new Map<string, Card>();
   for (const row of rows) {
-    const { deposit, creditCard, debitCard } = row.ids;
+    const { deposit, creditCard, debitCard, bareCard } = row.ids;
+    const { bank } = row.tx;
     for (const id of new Set([deposit, creditCard, row.tx.accountId])) {
       if (id !== null) seen(id, row);
     }
     if (creditCard) {
       cards.set(creditCard, {
         id: creditCard,
-        bank: row.tx.bank,
+        bank,
         label: row.labels.creditCard ?? "",
         kind: "credit_card",
         accountId: creditCard,
         linkSource: "self",
       });
     }
-    if (debitCard) {
-      const link = links.get(debitCard);
-      cards.set(debitCard, {
-        id: debitCard,
-        bank: row.tx.bank,
-        label: row.labels.debitCard ?? "",
-        kind: "debit_card",
+    const other = debitCard ?? bareCard;
+    if (other) {
+      const link = links.get(other);
+      cards.set(other, {
+        id: other,
+        bank,
+        label: row.labels.debitCard ?? row.labels.bareCard ?? "",
+        kind: debitCard ? "debit_card" : (known.bareCards.get(other) ?? null),
         accountId: link?.accountId ?? null,
         linkSource: link?.source ?? "none",
       });

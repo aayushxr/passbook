@@ -116,7 +116,7 @@ The keys above `templates` describe the bank:
 | `id` | Short name in lowercase letters, digits, `-` and `_`. Account ids start with it |
 | `name` | The bank's name |
 | `country` | Two-letter country code |
-| `currency` | The currency to assume when a text prints none |
+| `currency` | The currency to assume when neither the texts nor the config say what an account is in |
 | `timezone` | The time zone the bank prints times in |
 | `senders` | Every sender name the bank uses |
 | `labels` | The short names the bank prints for accounts and cards, without the number at the end. Leave it out if the bank prints none |
@@ -249,6 +249,7 @@ Read every fixture again for real names, numbers and amounts. Then follow [Bank 
 | `text` or `regex` | The wording. Use exactly one |
 | `status` | `posted`, `pending` or `declined`. The default is `posted` |
 | `direction` | `debit` or `credit`, when the default for the kind is wrong |
+| `card_kind` | `debit_card` or `credit_card`, for a card captured with `last4`. Leave it out if the text does not say which it is |
 | `set` | Fixed values to add, such as `{ approximate: true }` |
 | `types` | Placeholder types for a `regex` template |
 
@@ -307,7 +308,11 @@ The text types are `text`, `word`, `digits`, `last4` and `label`. Each field can
 
 Capture the balance whenever the bank prints it. passbook uses balances to link debit cards to accounts and to notice missing texts.
 
-If the bank prints a label for a card, use `label`. With `last4`, passbook records the card but cannot tie the transaction to an account.
+If a text names no card or account, do not capture a credit card's available limit as `balance`. Match it with `{_:money}`. Otherwise passbook could take it for the balance of a deposit account.
+
+If a text prints an amount or a balance without a currency, leave `currency` or `balance_currency` out. passbook then uses the account's currency.
+
+If the bank prints a label for a card, use `label`. If it prints only the last four digits, use `last4`, and set `card_kind` when the text says "credit card" or "debit card" or prints an available limit. passbook ties a debit card to a deposit account by its balances. It does not tie a credit card named by four digits to any account.
 
 ### Passcodes
 

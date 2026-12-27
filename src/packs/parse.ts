@@ -3,6 +3,7 @@
 import { senderKey, sha256 } from "../text.ts";
 import { isTimezone } from "../time.ts";
 import type {
+  CardKind,
   Direction,
   EventStatus,
   LabelKind,
@@ -27,9 +28,20 @@ const PACK_KEYS = [
   "templates",
 ];
 const LABEL_KEYS = ["prefix", "kind"];
-const TEMPLATE_KEYS = ["id", "kind", "status", "direction", "text", "regex", "types", "set"];
+const TEMPLATE_KEYS = [
+  "id",
+  "kind",
+  "status",
+  "direction",
+  "card_kind",
+  "text",
+  "regex",
+  "types",
+  "set",
+];
 
 const LABEL_KINDS: LabelKind[] = ["deposit", "debit_card", "credit_card"];
+const CARD_KINDS: CardKind[] = ["debit_card", "credit_card"];
 const TEMPLATE_KINDS: TemplateKind[] = [
   "purchase",
   "cash_withdrawal",
@@ -113,6 +125,9 @@ function parseTemplate(entry: unknown, fail: Fail): PackTemplate {
   };
   if (entry.direction !== undefined) {
     template.direction = oneOf(entry.direction, "direction", DIRECTIONS, fail);
+  }
+  if (entry.card_kind !== undefined) {
+    template.cardKind = oneOf(entry.card_kind, "card_kind", CARD_KINDS, fail);
   }
   for (const key of ["text", "regex"] as const) {
     const value = entry[key];

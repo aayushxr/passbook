@@ -108,19 +108,23 @@ export interface TransactionRecord {
   merchant: string | null;
   counterparty: string | null;
   balance_minor: number | null;
+  balance_currency: string | null;
+  reference: string | null;
   occurred_at: string;
   value_date: string | null;
   template_id: string | null;
   account_resolution: AccountResolution;
   internal: number;
   window_start: string | null;
+  position: number;
 }
 
 /** The `transactions` columns in table order, for SELECT lists. */
 export const TRANSACTION_COLUMNS =
   "id, message_guid, bank, account_id, card_id, kind, direction, status, amount_minor, " +
-  "currency, approximate, merchant, counterparty, balance_minor, occurred_at, value_date, " +
-  "template_id, account_resolution, internal, window_start";
+  "currency, approximate, merchant, counterparty, balance_minor, balance_currency, " +
+  "reference, occurred_at, value_date, template_id, account_resolution, internal, window_start, " +
+  "position";
 
 export function transactionFromRecord(r: TransactionRecord): Transaction {
   return {
@@ -138,6 +142,8 @@ export function transactionFromRecord(r: TransactionRecord): Transaction {
     merchant: r.merchant,
     counterparty: r.counterparty,
     balanceMinor: r.balance_minor,
+    balanceCurrency: r.balance_currency,
+    reference: r.reference,
     occurredAt: r.occurred_at,
     valueDate: r.value_date,
     templateId: r.template_id,

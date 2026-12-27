@@ -2,8 +2,8 @@ import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { openLedger, recordPacks } from "../ledger/index.ts";
-import { type TempLedger, tempLedger } from "../ledger/testing.ts";
+import { openLedger, recordPacks, replaceDerived } from "../ledger/index.ts";
+import { makeTransaction, type TempLedger, tempLedger } from "../ledger/testing.ts";
 import { createServer, type ServerDeps } from "./index.ts";
 import { GAP_ID, id, SAV, seedLedger, TEXT_MARK, testConfig, VISA } from "./testing.ts";
 
@@ -228,6 +228,7 @@ describe("list_transactions", () => {
       spending: true,
       account_resolution: "card_link",
       template_id: "debit-card-purchase",
+      reference: null,
     });
     expect(data.transactions[1]).toMatchObject({ amount: 120.5, amount_minor: 12050 });
   });
@@ -257,6 +258,33 @@ describe("list_transactions", () => {
       balance_minor: null,
       balance_currency: null,
     });
+  });
+
+  test("gives the bank's reference and a balance's own currency with no account", async () => {
+    const ledger = tempLedger();
+    replaceDerived(ledger.db, {
+      accounts: [],
+      cards: [],
+      transactions: [
+        makeTransaction("g-ref", {
+          currency: "USD",
+          balanceMinor: 1595500,
+          balanceCurrency: "QAR",
+          reference: "FT0012345",
+        }),
+      ],
+    });
+    const own = await connect({ db: ledger.db, config: testConfig(), includeRawText: true });
+    try {
+      const { data } = await own.call("list_transactions", {});
+      const row = { balance: 15955, balance_currency: "QAR", reference: "FT0012345" };
+      expect(data.transactions[0]).toMatchObject(row);
+      const one = await own.call("get_transaction", { id: data.transactions[0].id });
+      expect(one.data).toMatchObject(row);
+    } finally {
+      await own.close();
+      ledger.cleanup();
+    }
   });
 
   test("a gap row says when the money moved and names no message", async () => {
@@ -349,7 +377,7 @@ describe("list_transactions", () => {
       sort_order: "asc",
       limit: 3,
     });
-    expect(ids(reply)).toEqual([id("k"), id("h"), id("a")]);
+    expect(ids(reply)).toEqual([id("k"), id("h"), id("i")]);
   });
 
   test("pages with the cursor until every row has been seen once", async () => {
@@ -403,8 +431,8 @@ describe("list_transactions", () => {
       [{ amount: 50, min_amount: 10 }, "amount cannot be combined with min_amount or max_amount"],
       [{ cursor: "not-a-cursor" }, "cursor is not one this server issued"],
       [
-        { max_amount: 1.234 },
-        "max_amount must be an amount of zero or more with at most two decimal places, like 250 or 12.5",
+        { max_amount: 1.23456 },
+        "max_amount must be an amount of zero or more with at most four decimal places, like 250 or 12.5",
       ],
     ];
     for (const [args, message] of cases) {

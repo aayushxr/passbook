@@ -26,9 +26,7 @@ import {
 } from "../ledger/queries.ts";
 import type { Paths } from "../paths.ts";
 import type { Config } from "../types.ts";
-import { filterToMinor } from "./money.ts";
 import {
-  type AccountCurrencies,
   presentAccount,
   presentBalanceHistory,
   presentDetail,
@@ -132,7 +130,8 @@ const listTransactionsDescription = (timezone: string): string =>
       "carried none), `occurred_at`, `value_date` (a date the bank printed, if any), " +
       "`internal` (true for both sides of a move between the user's own accounts), " +
       "`spending` (true when the row counts as spending), `account_resolution` (how the " +
-      "account was worked out; `none` means it could not be) and `template_id`.",
+      "account was worked out; `none` means it could not be), `template_id` and `reference` " +
+      "(the bank's reference, if it printed one).",
     `${MONEY_RULE} ${timeRule(timezone)} ${dateRule(timezone)}`,
     "Rows with status `posted`, `pending` and `inferred` are returned by default. Declined " +
       "rows are left out unless `statuses` names `declined`. Internal moves are returned and " +
@@ -254,8 +253,8 @@ const amountInput = (meaning: string) =>
     .min(0)
     .optional()
     .describe(
-      `${meaning}, in major units with at most two decimal places, like 250 or 12.5. ` +
-        "It is compared with each row's amount in that row's own currency",
+      `${meaning}, in major units, like 250 or 12.5. It is compared with each row's amount in ` +
+        "that row's own currency",
     );
 
 const listTransactionsInput = z.strictObject({
@@ -342,10 +341,6 @@ export function createServer(deps: ServerDeps): McpServer {
     { instructions: instructions(timezone) },
   );
 
-  /** A transaction's balance is in its account's currency, which only the account knows. */
-  const accountCurrencies = (): AccountCurrencies =>
-    new Map(listAccounts(db).map((account) => [account.id, account.currency]));
-
   server.registerTool(
     "list_accounts",
     {
@@ -369,10 +364,6 @@ export function createServer(deps: ServerDeps): McpServer {
     },
     (input) =>
       answer(() => {
-        const minor = (name: "min_amount" | "max_amount" | "amount"): number | undefined => {
-          const value = input[name];
-          return value === undefined ? undefined : filterToMinor(name, value);
-        };
         const page = listTransactions(db, {
           timezone,
           limit: input.limit,
@@ -384,15 +375,15 @@ export function createServer(deps: ServerDeps): McpServer {
           banks: input.banks,
           kinds: input.kinds,
           statuses: input.statuses,
-          minAmountMinor: minor("min_amount"),
-          maxAmountMinor: minor("max_amount"),
-          amountMinor: minor("amount"),
+          minAmount: input.min_amount,
+          maxAmount: input.max_amount,
+          amount: input.amount,
           query: input.query,
           spendingOnly: input.spending_only,
           sortBy: input.sort_by,
           sortOrder: input.sort_order,
         });
-        return presentPage(page, accountCurrencies(), timezone);
+        return presentPage(page, timezone);
       }),
   );
 
@@ -412,7 +403,7 @@ export function createServer(deps: ServerDeps): McpServer {
             `no transaction has the id "${id}". Ids come from list_transactions`,
           );
         }
-        return presentDetail(detail, accountCurrencies(), timezone);
+        return presentDetail(detail, timezone);
       }),
   );
 

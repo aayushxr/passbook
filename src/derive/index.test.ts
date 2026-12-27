@@ -116,6 +116,8 @@ describe("the whole derivation", () => {
         merchant: "CORNER SHOP",
         counterparty: "SOMEONE",
         balanceMinor: 77_00,
+        balanceCurrency: "QAR",
+        reference: "REF1",
         occurredAt: at("09:00"),
         valueDate: "2026-03-01",
         templateId: "purchase-template",
@@ -216,7 +218,7 @@ describe("accounts", () => {
     const out = run(STORY, {
       accounts: {
         "alpha:SAV1": { nickname: "Savings" },
-        "alpha:CC1": { nickname: "Card", creditLimitMinor: 1000_00 },
+        "alpha:CC1": { nickname: "Card", creditLimit: "1000" },
         "alpha:SAV7": { nickname: "Never seen" },
       },
     });

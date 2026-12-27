@@ -1,0 +1,71 @@
+# Privacy
+
+passbook handles bank messages, so this page says what it reads, what it keeps and where the data can go.
+
+## Your MCP client sends data to its model provider
+
+passbook itself makes no network connections. Your MCP client probably does.
+
+When an assistant calls a passbook tool, the result goes to the MCP client. The client normally sends it to the company that runs the model. That can include balances, amounts, merchants, the names of people you exchange money with, and, through `get_transaction`, the full text of a bank message.
+
+What happens to it there depends on that provider's terms and your settings. If you do not want your transactions to reach a model provider, do not connect a client that uses one.
+
+## What passbook reads
+
+The collector opens the Messages database read-only. It loads messages only from the senders listed in your bank packs.
+
+macOS has no permission for a single sender. Full Disk Access lets the `passbook` executable read any file your user account can read, including all of your messages. passbook does not use it for anything else, but you are trusting the code you built.
+
+The MCP server does not need Full Disk Access. It reads the ledger and the config file, and never opens the Messages database.
+
+## What passbook keeps
+
+Every message from a bank sender gets one of four outcomes:
+
+| Outcome | Meaning | Text kept in the ledger |
+|---|---|---|
+| Matched | A transaction template fits it | Yes, the full text and the values read from it |
+| Ignored | A template recognises it as something else, such as a login notice or a passcode | No |
+| Unmatched | No template fits it | No |
+| Rejected | It contains a web link, which bank alerts do not | No |
+
+For messages without text, the ledger still records the sender, the time, the outcome, the message's id in Messages and a fingerprint of the wording. The fingerprint is a short hash, made after replacing every digit with `#`. It lets passbook count how many different unknown messages there are.
+
+One-time passcodes and PINs stay out of the ledger because they arrive in messages that are ignored or unmatched. This depends on the packs. A badly written pack could treat a passcode message as a transaction, and its text would then be stored. Check for this in any pack you write or install.
+
+If a pack changes and a stored message no longer matches, passbook removes its text.
+
+## Files on disk
+
+| Path | Contents |
+|---|---|
+| `~/Library/Application Support/passbook/ledger.db` | Transactions, accounts, balances, the text of matched messages, and a history of collector runs |
+| `ledger.db-wal` and `ledger.db-shm`, in the same directory | SQLite working files. They can hold the same data as the ledger |
+| `collect.lock`, in the same directory | An empty file that stops two collector runs from overlapping |
+| `~/.config/passbook/config.toml` | Your settings, including account nicknames and credit limits |
+| `~/.config/passbook/packs/` | Bank packs you added |
+| `~/Library/Logs/passbook/collect.log` | Times, message counts and errors. No message text, amounts, merchants or balances |
+| `~/Library/LaunchAgents/io.github.aayushxr.passbook.collect.plist` | Tells macOS when to run the collector |
+
+The ledger is not encrypted. Its file permissions stop other user accounts on the Mac from reading it, but any program running as you can. Turn on FileVault to protect it when the Mac is off. Backups of your home folder, such as Time Machine, may include it.
+
+## Commands that show message text
+
+Two commands work with messages the ledger holds no text for. Both run only when you start them.
+
+- `passbook unmatched --show` prints unmatched messages in your terminal. They may include passcodes or personal details, so take care before you paste the output anywhere.
+- `passbook mask` writes masked messages to a file you name. Masking can miss things, so [read the file](writing-a-pack.md#read-the-masked-file) before you share it.
+
+## Deleting your data
+
+Deleting a text in Messages does not remove it from the ledger if it has already matched.
+
+To delete everything, close your MCP client, run `passbook uninstall`, then remove the files:
+
+```sh
+rm -r ~/Library/Application\ Support/passbook
+rm -r ~/.config/passbook
+rm -r ~/Library/Logs/passbook
+```
+
+This also deletes any packs you keep in `~/.config/passbook/packs`. Afterwards, remove passbook from Full Disk Access in System Settings and from your MCP client. Copies in your backups, and anything already sent to a model provider, are not affected.

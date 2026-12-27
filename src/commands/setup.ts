@@ -1,6 +1,16 @@
-// Placeholder. The ticket that owns this command replaces the body.
+// `passbook setup`: installs the background collector and checks its permission (SPEC 15).
 
-export async function run(_args: string[]): Promise<number> {
-  process.stderr.write("passbook: `setup` is not built yet\n");
-  return 1;
+import { resolvePaths } from "../paths.ts";
+import { setup } from "../setup/index.ts";
+import { compiledBinary, realSystem, type System } from "../setup/system.ts";
+
+export async function run(args: string[], system: System = realSystem): Promise<number> {
+  if (args.length > 0) throw new Error("usage: passbook setup");
+  await setup({
+    paths: resolvePaths(),
+    binary: compiledBinary(),
+    system,
+    print: (line) => process.stdout.write(`${line}\n`),
+  });
+  return 0;
 }

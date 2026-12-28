@@ -2,12 +2,18 @@
 
 passbook is an MCP server and an API. This app is an optional companion for people who would rather not use the terminal. It sets up passbook, shows your accounts and transactions, imports statements and shares the ledger. It needs macOS 26 on a Mac with Apple silicon, and contains the whole program, so there is nothing else to install.
 
-A signed download and a Homebrew cask are coming with version 0.1.0, which is waiting for Apple to notarise it. They will be on the [releases page](https://github.com/aayushxr/passbook/releases). Until then, [build it](#build-it) yourself.
+Get it with [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask aayushxr/tap/passbook
+```
+
+Or download the zip from [the latest release](https://github.com/aayushxr/passbook/releases/latest) and open it. The download is signed and notarised by Apple. You can also [build it](#build-it) yourself.
 
 ## Set it up
 
 1. Check that Messages on this Mac receives your bank's texts. If not, turn on Text Message Forwarding on your iPhone: Settings, Apps, Messages.
-2. Move passbook to Applications and open it.
+2. Move passbook to Applications, unless Homebrew did, and open it.
 3. Click **Open System Settings** and switch passbook on under Full Disk Access. macOS protects Messages, and has no permission for a single sender.
 4. Go back to passbook. It reads your bank's texts and shows the ledger.
 

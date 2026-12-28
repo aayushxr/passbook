@@ -8,7 +8,7 @@ cask "passbook" do
   homepage "https://github.com/aayushxr/passbook"
 
   depends_on arch: :arm64
-  depends_on macos: ">= :tahoe"
+  depends_on macos: :tahoe
 
   app "passbook.app"
   binary "#{appdir}/passbook.app/Contents/Helpers/passbook"

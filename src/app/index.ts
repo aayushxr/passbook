@@ -8,9 +8,18 @@ import { collect } from "../collect/index.ts";
 import { loadConfig } from "../config.ts";
 import { saveSetting } from "../config-edit.ts";
 import { GAP_KINDS } from "../gaps/index.ts";
+import type { Device } from "../ledger/devices.ts";
 import { listMessages } from "../ledger/index.ts";
 import { createTools, getTransactionInput, listTransactionsInput } from "../mcp/tools.ts";
 import { parseHostname } from "../serve/cloudflare.ts";
+import {
+  addDevice,
+  allDevices,
+  deviceName,
+  removeDevice,
+  setMayChange,
+  startPairing,
+} from "../serve/devices.ts";
 import { expose, exposeOff } from "../serve/expose.ts";
 import { installServer } from "../serve/install.ts";
 import { newToken, readToken } from "../serve/token.ts";
@@ -18,7 +27,7 @@ import { CollectorRunError, setup, uninstall } from "../setup/index.ts";
 import { readLedger, readLedgerAsync } from "../setup/read-ledger.ts";
 import { unmatchedBySender } from "../setup/unmatched.ts";
 import { undoImport } from "../statements/import.ts";
-import { isIsoDate, localDate } from "../time.ts";
+import { isIsoDate, localDate, localTime, localTimeOrNull } from "../time.ts";
 import {
   categoriseTransaction,
   categoryList,
@@ -52,6 +61,7 @@ const naming = z.strictObject({
   name: label.max(100).nullable(),
   date: z.string().refine(isIsoDate).nullable(),
 });
+const newDevice = z.strictObject({ name: deviceName, may_change: z.boolean() });
 
 /** The settings the app can change, and no others. */
 const setting = z.discriminatedUnion("name", [
@@ -94,6 +104,17 @@ export function createApp(deps: AppDeps): Handler {
   const withTools = <T>(use: (tools: ReturnType<typeof createTools>, db: Database) => T): T => {
     const config = { ...loadConfig(paths.configDir), includeMessageText: true };
     return readLedger(paths.ledgerDb, (db) => use(createTools({ db, config }), db));
+  };
+
+  const presentDevice = ({ id, name, mayChange, createdAt, lastSeenAt }: Device) => {
+    const { timezone } = loadConfig(paths.configDir);
+    return {
+      id,
+      name,
+      may_change: mayChange,
+      created_at: localTimeOrNull(createdAt, timezone),
+      last_seen_at: localTimeOrNull(lastSeenAt, timezone),
+    };
   };
 
   // Changes wait for each other. Questions do not.
@@ -317,6 +338,37 @@ export function createApp(deps: AppDeps): Handler {
         return { reachable: await expose(wanted, options) };
       });
     },
+    async devices(params) {
+      none.parse(params);
+      return { devices: (await allDevices(paths, system)).map(presentDevice) };
+    },
+    "device.add"(params) {
+      const { name, may_change } = newDevice.parse(params);
+      return inTurn(async () => {
+        const { token, device } = await addDevice({ name, mayChange: may_change }, paths, now());
+        return { token, device: presentDevice(device) };
+      });
+    },
+    "device.pair"(params) {
+      const { name, may_change } = newDevice.parse(params);
+      return inTurn(async () => {
+        const wanted = { name, mayChange: may_change };
+        const { address, expiresAt } = await startPairing(wanted, paths, now());
+        const { timezone } = loadConfig(paths.configDir);
+        return { address, expires_at: localTime(expiresAt, timezone) };
+      });
+    },
+    "device.allow"(params) {
+      const { id, may_change } = one.extend({ may_change: z.boolean() }).parse(params);
+      return inTurn(async () => ({
+        device: presentDevice(await setMayChange(id, may_change, paths, now())),
+      }));
+    },
+    "device.remove"(params) {
+      const { id } = one.parse(params);
+      return inTurn(() => removeDevice(id, options, now()));
+    },
+
     async token(params) {
       none.parse(params);
       return { token: await readToken(system) };

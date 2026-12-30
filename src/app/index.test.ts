@@ -14,6 +14,7 @@ import { addMessages, createMessagesDb } from "../../test/helpers/messages-db.ts
 import { type FakeLine, statementPages, toPdf } from "../../test/helpers/statement-pdf.ts";
 import { collect } from "../collect/index.ts";
 import type { Paths } from "../paths.ts";
+import { writeExposure } from "../serve/state.ts";
 import { agentPlist, writePlist } from "../setup/agent.ts";
 import { type FakeOptions, fakeSystem, setupHome } from "../setup/testing.ts";
 import { createApp, periods } from "./index.ts";
@@ -307,6 +308,44 @@ describe("what is installed", () => {
     );
     expect((await call("state")).claude_code).toMatchObject({ connected: true, ours: true });
   });
+});
+
+test("devices are added, changed and removed, and pairing needs sharing", async () => {
+  const { call } = app({ run: async () => ({ code: 44, problem: "not found", stdout: "" }) });
+  expect(await call("devices")).toEqual({ devices: [] });
+  const { token, device } = await call("device.add", { name: " Laptop ", may_change: false });
+  expect(token).toMatch(/^pb_[\w-]{43}$/);
+  expect(device).toEqual({
+    id: device.id,
+    name: "Laptop",
+    may_change: false,
+    created_at: "2026-03-31T13:00:00+03:00",
+    last_seen_at: null,
+  });
+  expect(await call("device.allow", { id: device.id, may_change: true })).toEqual({
+    device: { ...device, may_change: true },
+  });
+
+  const phone = { name: "Phone", may_change: true };
+  await expect(call("device.pair", phone)).rejects.toThrow("Turn on sharing");
+  writeExposure(paths.exposeFile, {
+    ...{ mode: "funnel", host: "mac.example.ts.net" },
+    ...{ httpsPort: 8443, targetPort: 7278 },
+  });
+  const { address, expires_at } = await call("device.pair", phone);
+  const query = new URL(address).searchParams;
+  expect(address).toStartWith("passbook://pair?");
+  expect(query.get("address")).toBe("https://mac.example.ts.net:8443");
+  expect(query.get("code")).toMatch(/^[\w-]{43}$/);
+  expect(expires_at).toBe("2026-03-31T13:05:00+03:00");
+
+  expect(await call("device.remove", { id: device.id })).toBeUndefined();
+  await expect(call("device.remove", { id: device.id })).rejects.toThrow("no device");
+  await expect(call("device.allow", { id: "first", may_change: true })).rejects.toThrow(
+    "only read",
+  );
+  await expect(call("device.add", { name: "a\nb", may_change: true })).rejects.toThrow("name");
+  await expect(call("device.add", { name: "Tablet" })).rejects.toThrow("may_change");
 });
 
 test("the command answers over its standard input and output", async () => {

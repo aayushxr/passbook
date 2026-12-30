@@ -92,8 +92,6 @@ export async function expose(request: Request, options: ExposeOptions): Promise<
   // One of ours can be left from a run that was cut short.
   await turnOff(exposure, options);
 
-  const isNewToken = needsToken(exposure) && (await readToken(system)) === null;
-  if (isNewToken) await newToken(system);
   try {
     writeExposure(paths.exposeFile, exposure);
     await installServer(options);
@@ -109,12 +107,14 @@ export async function expose(request: Request, options: ExposeOptions): Promise<
   print(
     exposure.mode === "tailscale"
       ? `Your Tailscale devices can now reach passbook, signed in as ${exposure.login}`
-      : "Anyone on the internet who has your token can now reach passbook",
+      : "Anyone on the internet who has a token can now reach passbook",
   );
   printAddresses(url, print);
   if (needsToken(exposure)) {
-    print("To see the token, run `passbook expose token`");
-    if (!isNewToken) print("It is the same token as before");
+    print("`passbook device add <name>` makes a token for a device");
+    if ((await readToken(system)) !== null) {
+      print("The token from before still works. To see it, run `passbook expose token`");
+    }
   }
   print("Message texts are never sent there. To stop, run `passbook expose off`");
   if (exposure.mode === "cloudflare" && hasAccountCertificate()) {
@@ -211,7 +211,7 @@ export async function exposeStatus({ paths, system, print }: ExposeOptions): Pro
   print(
     exposure.mode === "tailscale"
       ? `Exposed to the Tailscale devices of ${exposure.login}`
-      : "Exposed to anyone on the internet who has the token",
+      : "Exposed to anyone on the internet who has a token",
   );
   printAddresses(publicUrl(exposure), print);
   if (isRunning && health.exposed !== exposure.mode) {
@@ -230,7 +230,7 @@ export async function showToken(isNew: boolean, options: ExposeOptions): Promise
   const token = await readToken(system);
   if (token === null) {
     throw new Error(
-      "there is no token yet. `passbook expose funnel` and `passbook expose cloudflare` make one",
+      "there is no first token. `passbook device add <name>` makes a token for a device",
     );
   }
   print(token);

@@ -13,19 +13,20 @@ import { ledgerProblem } from "../ledger/index.ts";
 import { createServer, openForServing } from "../mcp/index.ts";
 import { createTools, type ServerDeps } from "../mcp/tools.ts";
 import type { Paths } from "../paths.ts";
-import { checkAddress, checkCaller, type Policy } from "./access.ts";
+import { type Caller, checkAddress, checkCaller, checkOrigin, type Policy } from "./access.ts";
 import { apiCall, callerError } from "./api.ts";
-import { type Exposure, needsToken } from "./state.ts";
+import { answerPair, PAIR_ROUTE } from "./pair.ts";
+import type { Exposure } from "./state.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const OWN_ROUTES = ["/mcp", "/healthz", "/favicon.ico"];
+const OWN_ROUTES = ["/mcp", "/healthz", "/favicon.ico", PAIR_ROUTE];
 
 export interface ServeOptions {
   paths: Paths;
   port: number;
   /** What is exposed, or null. */
   exposure: Exposure | null;
-  /** The token public callers must send. */
+  /** The first token, from the Keychain, or null. Devices have others, in the ledger. */
   token: string | null;
   /** Receives log lines, which never hold what a request asked for or was told. */
   log: (line: string) => void;
@@ -41,19 +42,15 @@ export const remotePort = (port: number): number => port + 1;
 export function startServer(options: ServeOptions): Running {
   const { port, exposure, token, log } = options;
   const listeners = [listen(port, { kind: "local", port }, options)];
-  let remote: Exposure["mode"] | null = null;
-  if (exposure !== null && needsToken(exposure) && token === null) {
-    log("the token is missing from the Keychain, so nothing is exposed. Run `passbook expose`");
-  } else if (exposure !== null) {
+  if (exposure !== null) {
     try {
       listeners.push(listen(exposure.targetPort, { kind: "remote", exposure, token }, options));
     } catch (error) {
       void listeners[0]?.stop(true);
       throw error;
     }
-    remote = exposure.mode;
   }
-  log(`serving on 127.0.0.1:${port}, exposed: ${remote ?? "no"}`);
+  log(`serving on 127.0.0.1:${port}, exposed: ${exposure?.mode ?? "no"}`);
   return {
     async stop() {
       await Promise.all(listeners.map((listener) => listener.stop(true)));
@@ -130,10 +127,33 @@ async function answer(
       response: new Response(ICON_PNG, { headers: { "content-type": "image/png" } }),
     };
   }
-  const refusal = checkCaller(request, policy);
-  if (refusal) {
-    const challenge = refusal.status === 401 ? { "www-authenticate": "Bearer" } : undefined;
-    return reply(refusal.status, { error: refusal.error }, challenge);
+  const unreadable = (error: unknown): Answer => {
+    log(
+      ledgerProblem(error, "try again") ??
+        (error instanceof ConfigError && error.key !== null ? error.message : errorName(error)),
+    );
+    return reply(503, { error: "passbook cannot read its ledger. See the log on the Mac" });
+  };
+  const wrongOrigin = checkOrigin(request, policy);
+  if (wrongOrigin) return reply(wrongOrigin.status, { error: wrongOrigin.error });
+  // A device that pairs has no token yet. The code it sends is what lets it in.
+  if (route === PAIR_ROUTE && policy.kind === "remote") {
+    try {
+      const { status, body, headers } = await answerPair(request, paths.ledgerDb);
+      return reply(status, body, headers);
+    } catch (error) {
+      return unreadable(error);
+    }
+  }
+  let caller: Caller;
+  try {
+    const checked = checkCaller(request, policy, paths.ledgerDb);
+    if ("error" in checked) {
+      return reply(checked.status, { error: checked.error }, { "www-authenticate": "Bearer" });
+    }
+    caller = checked;
+  } catch (error) {
+    return unreadable(error);
   }
 
   if (route === "/mcp") {
@@ -151,13 +171,9 @@ async function answer(
   try {
     const config = loadConfig(paths.configDir);
     if (policy.kind === "remote") config.includeMessageText = false;
-    deps = { config, db: openForServing(paths.ledgerDb) };
+    deps = { config, db: openForServing(paths.ledgerDb), mayChange: caller.mayChange };
   } catch (error) {
-    log(
-      ledgerProblem(error, "try again") ??
-        (error instanceof ConfigError && error.key !== null ? error.message : errorName(error)),
-    );
-    return reply(503, { error: "passbook cannot read its ledger. See the log on the Mac" });
+    return unreadable(error);
   }
   try {
     if (call) return reply(200, call.run(createTools(deps)));

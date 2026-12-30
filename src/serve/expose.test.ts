@@ -136,10 +136,22 @@ describe("expose tailscale", () => {
 });
 
 describe("expose funnel", () => {
-  test("makes a token, and keeps it off the command line and the screen", async () => {
+  test("needs no token, and makes none", async () => {
     await expose({ mode: "funnel", httpsPort: 443 }, options());
-    expect(token).toMatch(/^pb_[\w-]{43}$/);
+    expect(token).toBeNull();
     expect(ports["443"]?.isPublic).toBe(true);
+    expect(lines.join("\n")).toContain("passbook device add");
+    expect(lines.join("\n")).not.toContain("expose token");
+  });
+
+  test("keeps the token from before, and off the command line and the screen", async () => {
+    await showToken(true, options());
+    const before = token;
+    expect(before).toMatch(/^pb_[\w-]{43}$/);
+    lines = [];
+    await expose({ mode: "funnel", httpsPort: 443 }, options());
+    expect(token).toBe(before);
+    expect(lines.join("\n")).toContain("expose token");
     expect(changes.join("\n")).not.toContain(token ?? "?");
     expect(lines.join("\n")).not.toContain(token ?? "?");
     expect(readFileSync(paths.exposeFile, "utf8")).not.toContain(token ?? "?");
@@ -207,8 +219,8 @@ test("removing the server ends the exposure too", async () => {
 });
 
 test("the token can be shown and replaced", async () => {
-  expect(showToken(false, options())).rejects.toThrow("no token yet");
-  await expose({ mode: "funnel", httpsPort: 443 }, options());
+  expect(showToken(false, options())).rejects.toThrow("no first token");
+  await showToken(true, options());
   const first = token;
   await showToken(false, options());
   expect(lines.at(-1)).toBe(first ?? "?");

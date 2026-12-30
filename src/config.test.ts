@@ -39,6 +39,7 @@ account = "qnb:SAVPLUS1"
 const SPEC_CONFIG = {
   timezone: "Asia/Qatar",
   includeMessageText: true,
+  allowChanges: false,
   packsDir: join(homedir(), ".config", "passbook", "packs"),
   serverPort: 7277,
   banks: { qnb: { since: "2025-01-01", defaultAccount: "SAVPLUS1" } },
@@ -75,6 +76,7 @@ describe("parseConfig", () => {
     expect(parseConfig(null, DIR)).toEqual({
       timezone: "Asia/Qatar",
       includeMessageText: true,
+      allowChanges: false,
       packsDir: join(DIR, "packs"),
       serverPort: 7277,
       banks: {},
@@ -114,6 +116,12 @@ describe("parseConfig", () => {
   test("can leave message text out of get_transaction", () => {
     expect(parseConfig("include_message_text = false\n", DIR).includeMessageText).toBe(false);
     expect(rejectedKey('include_message_text = "no"\n')).toBe("include_message_text");
+  });
+
+  test("lets an assistant change things only when it says so", () => {
+    expect(parseConfig(null, DIR).allowChanges).toBe(false);
+    expect(parseConfig("allow_changes = true\n", DIR).allowChanges).toBe(true);
+    expect(rejectedKey('allow_changes = "yes"\n')).toBe("allow_changes");
   });
 
   test("accepts an unquoted date for since", () => {

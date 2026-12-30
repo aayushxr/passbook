@@ -156,14 +156,21 @@ async function answer(
     return unreadable(error);
   }
 
+  const { mayChange } = caller;
+  const { method } = request;
+  const change =
+    call?.changes && Object.hasOwn(call.changes, method) ? call.changes[method] : undefined;
   if (route === "/mcp") {
     if (request.method !== "POST") {
       return reply(405, { error: "MCP requests are POST" }, { allow: "POST" });
     }
   } else if (call === null) {
     return reply(404, { error: "there is nothing at this address" });
-  } else if (request.method !== "GET") {
-    return reply(405, { error: "this API is read-only, so use GET" }, { allow: "GET" });
+  } else if (change) {
+    if (!mayChange) return reply(403, { error: "you may read the ledger and not change it" });
+  } else if (method !== "GET" || !call.run) {
+    const allow = [...(call.run ? ["GET"] : []), ...Object.keys(call.changes ?? {})].join(", ");
+    return reply(405, { error: `this address takes ${allow}` }, { allow });
   }
 
   // Opened for each request, so a new config or a migrated ledger needs no restart.
@@ -171,12 +178,13 @@ async function answer(
   try {
     const config = loadConfig(paths.configDir);
     if (policy.kind === "remote") config.includeMessageText = false;
-    deps = { config, db: openForServing(paths.ledgerDb), mayChange: caller.mayChange };
+    deps = { config, db: openForServing(paths.ledgerDb), mayChange, paths };
   } catch (error) {
     return unreadable(error);
   }
   try {
-    if (call) return reply(200, call.run(createTools(deps)));
+    if (change) return reply(200, await change(createTools(deps), await request.text()));
+    if (call?.run) return reply(200, await call.run(createTools(deps)));
     return { route, response: await answerMcp(request, deps) };
   } catch (error) {
     const mistake = callerError(error);

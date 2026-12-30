@@ -4,7 +4,19 @@
 
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
-import { listCategories } from "../categories/index.ts";
+import packageJson from "../../package.json" with { type: "json" };
+import { listCategories, listRules } from "../categories/index.ts";
+import {
+  createCategory,
+  removeCategory,
+  removeRule,
+  setRule,
+  updateCategory,
+  updateTransaction,
+} from "../edits/categories.ts";
+import type { EditContext } from "../edits/change.ts";
+import { explainGap, forgetGap } from "../edits/gaps.ts";
+import { GAP_KINDS, purchasesFor } from "../gaps/index.ts";
 import { recordedPacks } from "../ledger/index.ts";
 import {
   balanceHistory,
@@ -14,9 +26,12 @@ import {
   listChanges,
   listTransactions,
   MAX_CHANGES,
+  NotFoundError,
   QueryError,
   spendingSummary,
 } from "../ledger/queries.ts";
+import type { Paths } from "../paths.ts";
+import { isIsoDate } from "../time.ts";
 import type { Config } from "../types.ts";
 import {
   presentAccount,
@@ -26,6 +41,7 @@ import {
   presentPage,
   presentSpending,
   presentStatus,
+  presentTransaction,
 } from "./present.ts";
 
 export interface ServerDeps {
@@ -34,12 +50,17 @@ export interface ServerDeps {
   config: Config;
   /** Whether this caller may change what the user says (SPEC 21.5). Not unless it says so. */
   mayChange?: boolean;
+  /** Where a change is made. It opens the ledger for itself, so `db` stays read-only. */
+  paths?: Paths;
 }
 
-/** The caller named a transaction or an account that is not in the ledger. */
-export class NotFoundError extends QueryError {
-  override name = "NotFoundError";
+/** The caller may only read. */
+export class NotAllowedError extends QueryError {
+  override name = "NotAllowedError";
 }
+
+/** How long a change waits for a collector run before it is refused. */
+const LOCK_WAIT_MS = 3000;
 
 const KINDS = [
   "purchase",
@@ -171,12 +192,89 @@ export const listChangesInput = z.strictObject({
   limit: z.number().int().min(1).max(MAX_CHANGES).optional(),
 });
 
+const text = (max: number) => z.string().trim().min(1).max(max);
+
+const categoryInput = z
+  .string()
+  .min(1)
+  .nullable()
+  .optional()
+  .describe("A category id from list_categories, like `groceries`, or null for no category");
+
+export const updateTransactionInput = z.strictObject({
+  id: z.string().min(1).describe("The transaction, by its id from list_transactions"),
+  category: categoryInput,
+  reset_category: z
+    .boolean()
+    .optional()
+    .describe(
+      "True forgets the category the user gave this one, so that passbook decides it again. " +
+        "Not together with `category`",
+    ),
+  note: text(500).nullable().optional().describe("The user's note about it, or null for none"),
+});
+
+export const setCategoryRuleInput = z.strictObject({
+  match: text(100).describe(
+    "The name of the shop or person, or its first whole words, like `corner shop`",
+  ),
+  category: categoryInput,
+  remove: z.boolean().optional().describe("True removes the rule. Not together with `category`"),
+});
+
+export const explainGapInput = z.strictObject({
+  id: z
+    .string()
+    .min(1)
+    .describe("The gap, by its id. With `forget` also the purchase it was added to"),
+  kind: z
+    .enum([...new Set([...GAP_KINDS.debit, ...GAP_KINDS.credit])])
+    .optional()
+    .describe(
+      `What it was. Money out: ${GAP_KINDS.debit.join(", ")}. Money in: ` +
+        GAP_KINDS.credit.join(", "),
+    ),
+  name: text(100).nullable().optional().describe("The shop or person, with `kind`"),
+  date: z
+    .string()
+    .refine(isIsoDate, "must be a date written YYYY-MM-DD")
+    .nullable()
+    .optional()
+    .describe("The day it happened, YYYY-MM-DD, with `kind`. It has to be within the gap"),
+  purchase_id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("The purchase it was part of, such as a tip. Instead of `kind`"),
+  forget: z.boolean().optional().describe("True takes back what was said. Only with `id`"),
+});
+
+export const createCategoryInput = z.strictObject({ name: text(40) });
+
+export const updateCategoryInput = z.strictObject({
+  id: z.string().min(1),
+  name: text(40).optional(),
+  hidden: z.boolean().optional(),
+});
+
 // ---------------------------------------------------------------- tools
 
 /** The tools over the ledger in `deps.db`. Bad input throws a `QueryError`. */
-export function createTools({ db, config }: ServerDeps) {
+export function createTools({ db, config, mayChange = false, paths }: ServerDeps) {
   // Only `getTransaction` ever returns message text.
   const { timezone, includeMessageText } = config;
+
+  const context = (): EditContext => {
+    if (!mayChange || !paths)
+      throw new NotAllowedError("you may read the ledger and not change it");
+    return { paths, now: new Date(), lockWaitMs: LOCK_WAIT_MS };
+  };
+  /** The row as it is after a change. Null when only what was said about it was left. */
+  const changedRow = (id: string) => {
+    const row = getTransaction(db, id, { includeText: false });
+    return { transaction: row && presentTransaction(row, timezone) };
+  };
+
   return {
     listAccounts: () => ({
       accounts: listAccounts(db).map((account) => presentAccount(account, timezone)),
@@ -246,8 +344,90 @@ export function createTools({ db, config }: ServerDeps) {
     listChanges: (input: z.infer<typeof listChangesInput>) =>
       presentChanges(listChanges(db, input), timezone),
 
-    listCategories: () => ({ categories: listCategories(db) }),
+    listCategories: () => ({
+      categories: listCategories(db),
+      rules: listRules(db).map(({ match, categoryId }) => ({ match, category: categoryId })),
+    }),
 
-    getStatus: () => presentStatus(ledgerStatus(db), recordedPacks(db), timezone),
+    getStatus: () => ({
+      version: packageJson.version,
+      may_change: mayChange,
+      ...presentStatus(ledgerStatus(db), recordedPacks(db), timezone),
+    }),
+
+    /** The purchases a gap could be part of. */
+    gapPurchases({ id }: { id: string }) {
+      const gap = getTransaction(db, id, { includeText: false });
+      if (!gap) throw new NotFoundError(`no transaction has the id "${id}"`);
+      const found =
+        gap.status === "inferred" ? purchasesFor(db, gap, listAccounts(db), timezone) : [];
+      return { purchases: found.map((tx) => presentTransaction(tx, timezone)) };
+    },
+
+    // Changes (SPEC 21.5). Each answer is read once the change is saved.
+
+    async updateTransaction(input: z.infer<typeof updateTransactionInput>) {
+      const by = context();
+      const { id, category, reset_category: reset, note } = input;
+      if (reset && category !== undefined) {
+        throw new QueryError("reset_category cannot be combined with category");
+      }
+      if (!reset && category === undefined && note === undefined) {
+        throw new QueryError("nothing to change. Give category, reset_category or note");
+      }
+      const said = category === undefined ? undefined : { id: category };
+      await updateTransaction(id, { category: reset ? "forget" : said, note }, by);
+      return changedRow(id);
+    },
+
+    async setCategoryRule(input: z.infer<typeof setCategoryRuleInput>) {
+      const by = context();
+      const { match, category, remove } = input;
+      if (remove) {
+        if (category !== undefined) {
+          throw new QueryError("remove cannot be combined with category");
+        }
+        return { ...(await removeRule(match, by)) };
+      }
+      if (category === undefined) throw new QueryError("category is missing. It can be null");
+      return { ...(await setRule({ match, category }, by)) };
+    },
+
+    async explainGap(input: z.infer<typeof explainGapInput>) {
+      const by = context();
+      const { id, kind, name, date, purchase_id: purchaseId, forget } = input;
+      const named = kind !== undefined || name !== undefined || date !== undefined;
+      if (forget) {
+        if (named || purchaseId !== undefined) {
+          throw new QueryError("forget cannot be combined with what the gap was");
+        }
+        await forgetGap(id, by);
+        return changedRow(id);
+      }
+      if (purchaseId !== undefined) {
+        if (named) throw new QueryError("purchase_id cannot be combined with kind, name or date");
+        await explainGap(id, { purchaseId }, by);
+        return changedRow(purchaseId);
+      }
+      if (kind === undefined) throw new QueryError("give kind or purchase_id");
+      await explainGap(id, { kind, name: name ?? null, happenedOn: date ?? null }, by);
+      return changedRow(id);
+    },
+
+    async createCategory({ name }: z.infer<typeof createCategoryInput>) {
+      return { category: await createCategory(name, context()) };
+    },
+
+    async updateCategory({ id, ...change }: z.infer<typeof updateCategoryInput>) {
+      const by = context();
+      if (change.name === undefined && change.hidden === undefined) {
+        throw new QueryError("nothing to change. Give name or hidden");
+      }
+      return { category: await updateCategory(id, change, by) };
+    },
+
+    async removeCategory({ id }: { id: string }) {
+      return { category: await removeCategory(id, context()) };
+    },
   };
 }

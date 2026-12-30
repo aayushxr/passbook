@@ -184,6 +184,30 @@ describe("passbook mcp serves", () => {
     }
   });
 
+  test("the tools that change things only when the config allows them", async () => {
+    const h = home();
+    writeLedger(h, seedLedger);
+    writeFileSync(join(h.configDir, "config.toml"), "allow_changes = true\n");
+    const client = new Client({ name: "passbook-test", version: "0.0.0" });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [CLI, "mcp"],
+        env: h.env,
+        stderr: "pipe",
+      }),
+    );
+    try {
+      expect((await client.listTools()).tools).toHaveLength(10);
+      const args = { id: "tx_none", note: "Lunch" };
+      const refused = await client.callTool({ name: "update_transaction", arguments: args });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain("no longer there");
+    } finally {
+      await client.close();
+    }
+  });
+
   test("no message text when the config turns it off", async () => {
     const h = home();
     writeLedger(h, seedLedger);

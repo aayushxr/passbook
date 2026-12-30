@@ -358,7 +358,7 @@ transactions(id, message_guid, bank, account_id, card_id,
   hash over the account id and the line's date, amount and balance. Ids therefore survive a
   rebuild.
 - `status` is `posted`, `pending`, `declined`, `inferred` or `not_on_statement`. Only gap
-  rows are `inferred`. Section 18.4 explains the last one.
+  rows are `inferred`, including those section 10.3 names as card payments. Section 18.4 explains the last one.
 - `shape_hash` is the first 16 hex characters of the SHA-256 of the normalised text with
   every digit, of any script, replaced by `#`. It lets `passbook status` say how many
   distinct unknown messages arrived without keeping any of them.
@@ -528,11 +528,21 @@ someone else, whatever another account shows.
 A gap row can be one side, so a card payment whose credit side sent no text is still
 paired. Its money moved at an unknown time between `window_start` and `occurred_at`, so it
 is measured from the nearest end of that window, and a time inside the window is no
-distance at all. Two gap rows never pair: neither is something the bank reported, and equal
+distance at all.
+
+Two gap rows pair in one case only, a card payment that sent no text on either side: one is
+money out of a deposit account, the other the same amount into a credit card account at the
+same bank, their windows overlap, and neither has another gap it could pair with. Any other
+two gap rows never pair: neither is something the bank reported, and equal
 amounts are not enough to say that one paid the other.
 
 Each row pairs at most once, with the nearest candidate in time. A row the bank reported is
 preferred to a gap row.
+
+A gap row paired as money from a deposit account to a credit card gets the kind
+`card_payment`. Its status stays `inferred`, and its id and window stay as they were. It no
+longer counts as a gap. When a statement is laid over the rows (section 18.4) it starts as a
+gap again before the pairing.
 
 ### 10.4 Spending
 

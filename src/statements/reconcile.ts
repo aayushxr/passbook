@@ -411,7 +411,8 @@ export function reconcile(
     const covered = coverage(own);
     const texts: Text[] = [];
     for (const tx of transactions) {
-      if (tx.accountId !== accountId || tx.kind === "gap" || tx.status === "declined") continue;
+      if (tx.accountId !== accountId || tx.status === "inferred" || tx.status === "declined")
+        continue;
       if (tx.amountMinor === null) continue;
       const day = localDate(tx.occurredAt, timezone);
       texts.push({
@@ -457,7 +458,7 @@ export function reconcile(
     }
     transactions = transactions.filter(
       (tx) =>
-        tx.kind !== "gap" ||
+        tx.status !== "inferred" ||
         tx.accountId !== accountId ||
         !covers(
           covered,
@@ -489,7 +490,7 @@ export function reconcile(
     merged.push(tx);
   }
   merged.push(...added.slice(next));
-  markInternal(merged, spans);
+  markInternal(merged, (id) => accounts.get(id)?.kind === "credit_card", spans);
 
   return {
     output: {

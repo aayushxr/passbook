@@ -113,3 +113,8 @@ export function txOf(output: DeriveOutput, guid: string): Transaction {
 export function gapsOf(output: DeriveOutput): Transaction[] {
   return output.transactions.filter((tx) => tx.kind === "gap");
 }
+
+/** Gap rows, and the ones that were found to be a card payment. */
+export function inferredOf(output: DeriveOutput): Transaction[] {
+  return output.transactions.filter((tx) => tx.status === "inferred");
+}

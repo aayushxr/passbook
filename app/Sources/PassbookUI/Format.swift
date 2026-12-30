@@ -116,6 +116,7 @@ extension Transaction {
         case "pending": "Pending"
         case "declined": "Declined"
         case "not_on_statement": "Never charged"
+        case "inferred" where kind != "gap": "No text"
         default: nil
         }
     }
@@ -123,7 +124,7 @@ extension Transaction {
     /// Money that did not move after all.
     var isVoid: Bool { status == "declined" || status == "not_on_statement" }
     /// A statement line with no time is kept at the start of its day.
-    var hasTime: Bool { source != "statement" && kind != "gap" }
+    var hasTime: Bool { source != "statement" && status != "inferred" }
 }
 
 extension AccountGroup {

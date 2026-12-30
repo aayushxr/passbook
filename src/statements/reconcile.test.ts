@@ -267,6 +267,25 @@ test("a transfer only the statement tells of still pairs with the other account"
   expect(rowsOf(output).filter((tx) => tx.internal)).toHaveLength(2);
 });
 
+test("a card payment worked out from two gaps is a gap again when the statement rules it out", () => {
+  const entries: Entry[] = [
+    paid("8 10:00", 100, "Zebra", { balanceMinor: 90_000 }),
+    paid("8 11:00", 100, "Zebra", { account: undefined, card: "CC1", balanceMinor: 10_000 }),
+    paid("8 13:00", 100, "Zebra", { account: undefined, card: "CC1", balanceMinor: 59_900 }),
+    paid("8 15:00", 100, "Zebra", { balanceMinor: 39_900 }),
+  ];
+  const inferred = (rows: Transaction[]) =>
+    rows.filter((tx) => tx.status === "inferred").map((tx) => `${tx.accountId} ${tx.kind}`);
+  expect(inferred(run(entries).transactions)).toEqual([
+    "alpha:CC1 card_payment",
+    "alpha:SAV1 card_payment",
+  ]);
+  const without = lay(entries, statement(month())).output;
+  expect(inferred(rowsOf(without))).toEqual(["alpha:CC1 gap"]);
+  const paidOnIt = statement([...month(), { day: 8, amount: -50_000, kind: "transfer_out" }]);
+  expect(inferred(rowsOf(lay(entries, paidOnIt).output))).toEqual(["alpha:CC1 card_payment"]);
+});
+
 describe("several statements", () => {
   test("a line two of them have is one row", () => {
     const first = statement([

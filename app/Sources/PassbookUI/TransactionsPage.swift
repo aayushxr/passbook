@@ -278,7 +278,7 @@ struct TransactionDetail: View {
                     }
                     .textSelection(.enabled)
                 }
-                if row.kind == "gap" { gap(row) } else { facts(row) }
+                if row.status == "inferred" { gap(row) } else { facts(row) }
                 if let text = row.messageText, !model.hideAmounts {
                     Section {
                         DisclosureGroup("Original text") {
@@ -305,7 +305,9 @@ struct TransactionDetail: View {
         Section {
             if let start = row.windowStart { LabeledContent("After", value: time(start)) }
             LabeledContent("Before", value: time(row.occurredAt))
-            Text("Money moved between these two texts and no text said why. A statement would.")
+            Text(row.kind == "card_payment"
+                ? "No text said so, but the same amount left your account and reached your credit card."
+                : "Money moved between these two texts and no text said why. A statement would.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

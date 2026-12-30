@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { at, type Entry, gapsOf, run, txOf } from "./testing.ts";
+import { at, type Entry, gapsOf, inferredOf, run, txOf } from "./testing.ts";
 
 const out500: Entry = { at: "10:00", kind: "transfer_out", account: "SAV1", amountMinor: 500_00 };
 const in500: Entry = { at: "10:03", kind: "transfer_in", account: "CUR1", amountMinor: 500_00 };
@@ -114,8 +114,9 @@ describe("gap rows in internal transfers", () => {
 
   test("a gap row is the other side of a move inside its window", () => {
     const out = run(payment);
-    expect(gapsOf(out)).toMatchObject([
+    expect(inferredOf(out)).toMatchObject([
       {
+        kind: "card_payment",
         accountId: "alpha:CC1",
         direction: "credit",
         amountMinor: 500_00,
@@ -159,7 +160,7 @@ describe("gap rows in internal transfers", () => {
     expect(gapsOf(out)).toMatchObject([{ internal: false }]);
   });
 
-  test("two gap rows never pair with each other", () => {
+  test("two gap rows on deposit accounts never pair", () => {
     const out = run([
       { at: "09:00", kind: "credit", account: "SAV1", amountMinor: 1_00, balanceMinor: 900_00 },
       { at: "09:01", kind: "credit", account: "CUR1", amountMinor: 1_00, balanceMinor: 100_00 },
@@ -170,5 +171,76 @@ describe("gap rows in internal transfers", () => {
       { accountId: "alpha:SAV1", direction: "debit", amountMinor: 500_00, internal: false },
       { accountId: "alpha:CUR1", direction: "credit", amountMinor: 500_00, internal: false },
     ]);
+  });
+});
+
+describe("a card payment that sent no text on either side", () => {
+  const savings = (time: string, balance: number, account = "SAV1"): Entry => ({
+    at: time,
+    kind: "debit",
+    account,
+    amountMinor: 1_00,
+    balanceMinor: balance,
+  });
+  const card = (time: string, balance: number, label = "CC1"): Entry => ({
+    at: time,
+    kind: "purchase",
+    card: label,
+    amountMinor: 1_00,
+    balanceMinor: balance,
+  });
+  // 500.00 leaves the account between 09:00 and 15:00, and reaches the card between 11:00
+  // and 13:00.
+  const account = [savings("09:00", 900_00), savings("15:00", 399_00)];
+  const visa = [card("11:00", 100_00), card("13:00", 599_00)];
+  const kinds = (entries: Entry[]) =>
+    inferredOf(run(entries)).map(({ kind, internal }) => `${kind} ${internal}`);
+  const gap = "gap false";
+
+  test("both gaps become the payment", () => {
+    expect(inferredOf(run([...account, ...visa]))).toMatchObject([
+      { accountId: "alpha:CC1", direction: "credit", kind: "card_payment", internal: true },
+      { accountId: "alpha:SAV1", direction: "debit", kind: "card_payment", internal: true },
+    ]);
+  });
+
+  test("not when the windows do not overlap", () => {
+    expect(kinds([...account, card("15:01", 100_00), card("16:00", 599_00)])).toEqual([gap, gap]);
+  });
+
+  test("not in another amount", () => {
+    expect(kinds([...account, card("11:00", 100_00), card("13:00", 598_00)])).toEqual([gap, gap]);
+  });
+
+  test("not when the money went from the card to the account", () => {
+    expect(
+      kinds([
+        savings("09:00", 100_00),
+        savings("15:00", 599_00),
+        card("11:00", 900_00),
+        card("13:00", 399_00),
+      ]),
+    ).toEqual([gap, gap]);
+  });
+
+  test("not at another bank", () => {
+    expect(kinds([...account, ...visa.map((entry) => ({ ...entry, pack: "beta" }))])).toEqual([
+      gap,
+      gap,
+    ]);
+  });
+
+  test("not when two cards or two accounts could be the other side", () => {
+    expect(
+      kinds([...account, ...visa, card("11:05", 100_00, "CC2"), card("13:05", 599_00, "CC2")]),
+    ).toEqual([gap, gap, gap]);
+    expect(
+      kinds([
+        ...account,
+        ...visa,
+        savings("09:05", 900_00, "CUR1"),
+        savings("15:05", 399_00, "CUR1"),
+      ]),
+    ).toEqual([gap, gap, gap]);
   });
 });

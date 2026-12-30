@@ -199,6 +199,34 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE transactions ADD COLUMN shop TEXT;
   ALTER TABLE transactions ADD COLUMN note TEXT;
   `,
+  // 6: devices, pairing and sync (SPEC 21.6, 21.7)
+  `
+  CREATE TABLE devices (
+    id           TEXT PRIMARY KEY NOT NULL,
+    name         TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    may_change   INTEGER NOT NULL,
+    created_at   TEXT NOT NULL,
+    last_seen_at TEXT
+  ) WITHOUT ROWID;
+
+  -- Codes that were shown and not used yet.
+  CREATE TABLE pairings (
+    code_hash  TEXT PRIMARY KEY NOT NULL,
+    name       TEXT NOT NULL,
+    may_change INTEGER NOT NULL,
+    expires_at TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  -- Each transaction once, at its newest change. A number is never used again.
+  CREATE TABLE changes (
+    seq            INTEGER PRIMARY KEY AUTOINCREMENT,
+    transaction_id TEXT NOT NULL UNIQUE,
+    gone           INTEGER NOT NULL
+  );
+  INSERT INTO changes (transaction_id, gone) SELECT id, 0 FROM transactions ORDER BY position;
+  INSERT INTO meta (key, value) VALUES ('ledger_id', lower(hex(randomblob(16))));
+  `,
 ];
 
 /** The schema this build reads and writes. */

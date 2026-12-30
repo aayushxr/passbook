@@ -327,6 +327,8 @@ gap_notes(gap_id PK, amount_minor, kind, name, happened_on, purchase_id, created
                   -- what the user said about gaps, section 20
 
 categories, category_rules, transaction_notes   -- section 21.4
+devices, pairings                               -- section 21.6
+changes                                         -- section 21.7
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -1151,42 +1153,84 @@ The API and MCP can change what the user says about the ledger, and nothing else
 a note, and what a gap was (section 20). No request can change an amount the bank gave, a text, a
 statement, the config or who has access.
 
-| Address | Tool | Does |
+| Address | Tool | Body |
 |---|---|---|
-| `PATCH /api/v1/transactions/{id}` | `update_transaction` | category for this one alone, and note |
-| `PUT`, `DELETE /api/v1/rules/{match}` | `set_category_rule` | the rule for a shop or person |
-| `POST`, `PATCH`, `DELETE /api/v1/categories` | none | the list itself |
-| `PUT`, `DELETE /api/v1/transactions/{id}/gap` | `explain_gap` | names a gap, adds it to a purchase, or forgets it |
+| `PATCH /api/v1/transactions/{id}` | `update_transaction` | `category` (an id, or null for "no category") for this one alone, or `reset_category: true` to forget what was said about this one; `note` (text or null) |
+| `PUT /api/v1/rules/{match}` | `set_category_rule` | `category` (an id or null) |
+| `DELETE /api/v1/rules/{match}` | `set_category_rule` with `remove: true` | none |
+| `POST /api/v1/categories` | none | `name` |
+| `PATCH`, `DELETE /api/v1/categories/{id}` | none | `name`, `hidden`; none |
+| `PUT /api/v1/transactions/{id}/gap` | `explain_gap` | `kind`, `name`, `date`, or `purchase_id` |
+| `DELETE /api/v1/transactions/{id}/gap` | `explain_gap` with `forget: true` | none |
+| `GET /api/v1/transactions/{id}/gap` | none | the purchases it could be part of. Only reads |
 
 - Every change goes through the code the Mac app uses, under the collector's lock, with a rebuild in
-  the same transaction. The answer holds the changed row, or for a rule how many rows it changed.
+  the same transaction. The answer holds the changed row as `transaction` (the purchase, when a gap
+  was added to one), the changed `category`, or for a rule its folded `match` and how many rows
+  `changed`.
+- A field that is left out stays as it was. An unknown field, or a body that changes nothing, is 400.
+- `match` is folded by 21.3 before it is used. A rule that fits no transaction is refused, since it is
+  most likely a typing error.
+- `list_categories` and `GET /api/v1/categories` also return the user's `rules`.
 - Changes are off until the user turns them on for a device (21.6). MCP over stdio has a switch of its
   own, `allow_changes` in config, false unless set. A client without permission is not offered the
   tools and gets 403 from the API.
 - The local listener has no token, and any program on the Mac can reach it. It stays read-only.
 - Each change is logged as its route and status, by rule 3 of section 2.
+- When the collector holds the lock for longer than a moment the answer is 503, and nothing changed.
 
 ### 21.6 Devices
 
-One token for everything becomes one for each device: `devices(id, name, token_hash, may_change,
-created_at, last_seen_at)`. The token is shown once and only its hash is kept. Removing a device
-closes it out at the next request. The token from before goes on working, as a read-only device
-called "First token".
+One token for everything becomes one for each device. Two tables in the ledger hold them:
 
-The Mac app adds a device and shows a QR code with the address and a code that works once, within five
-minutes. The app on the phone exchanges it for its token, so a photo of the screen is worth nothing
-afterwards. The code never appears in a log. Pairing needs the server to be exposed, and the Mac app
-says so when it is not.
+```
+devices(id PK, name, token_hash UNIQUE, may_change, created_at, last_seen_at)
+pairings(code_hash PK, name, may_change, expires_at)
+```
+
+- A token is `pb_` and 32 random bytes. It is shown once and only its SHA-256 is kept. Removing a
+  device closes it out at its next request. `last_seen_at` is written at most once an hour, and a
+  request never fails because it could not be.
+- The token from before, in the Keychain, goes on working as a read-only device with the id `first`
+  and the name "First token". Removing it deletes it from the Keychain. `passbook expose token --new`
+  still replaces it.
+- With `funnel` and `cloudflare` every request needs the token of a device. With `tailscale` the login
+  still decides who may read. A request there may carry a device's token too, and only that lets it
+  change something. A token that is sent and not known is 401 in every mode.
+- The remote listener opens whenever something is exposed. With no token at all it answers only
+  `/healthz`, the icon and pairing.
+- `may_change` is chosen when a device is added, and the user can change it later.
+
+A device is added in one of two ways, in the Mac app or with `passbook device add <name>
+[--allow-changes]`. `passbook device list` and `passbook device remove <id>` are the rest.
+
+- **A token to paste**, for a client such as claude.ai.
+- **A code to scan.** The QR code holds `passbook://pair?address=<https address>&code=<code>`. The
+  code is 32 random bytes, works once, within five minutes, and only its hash is kept. `POST
+  /api/v1/pair` with `{"code": …}` answers `{"token": …, "device": {"id", "name", "may_change"}}`. A
+  wrong, used or expired code gets the same 401. A photo of the screen is worth nothing afterwards.
+  The code never appears in a log. Pairing needs the server to be exposed, and the Mac app says so
+  when it is not.
+
+`passbook app` gets the methods `devices`, `device.add` (answers with the token), `device.pair`
+(answers with the address to show as a QR code and when it ends), `device.allow` and `device.remove`.
 
 ### 21.7 Sync
 
-`GET /api/v1/changes?since=<cursor>` returns the transactions that are new or different, the ids of
-those that are gone, and the next cursor. No cursor means everything. It is needed because a row can
-change or go: a statement settles an amount, a late text fills a gap, a rule moves a category.
+`GET /api/v1/changes?since=<cursor>&limit=<1 to 1000, default 500>` returns `transactions` that are
+new or different, the ids that are `gone`, the next `cursor`, and whether there is `more`. No cursor
+means everything. It is needed because a row can change or go: a statement settles an amount, a late
+text fills a gap, a rule moves a category. It has every status, declined too, and never the text of a
+message. There is no tool for it.
 
 A rebuild replaces every row, so it compares old with new and writes the differences to
-`changes(seq, transaction_id, gone)`. A ledger made anew has another `ledger_id`, which is part of the
-cursor. A cursor from another ledger is answered with 410, and the client starts over.
+`changes(seq PK AUTOINCREMENT, transaction_id UNIQUE, gone)`. A transaction is there once, with its
+newest `seq`, so the table does not grow with each change. A rebuild that changes nothing writes
+nothing. The order rows were derived in is no difference.
+
+A ledger made anew has another `ledger_id`, kept in `meta`, which is part of the cursor. The cursor is
+opaque. One from another ledger is answered with 410, and the client starts over. One that cannot be
+read is 400.
 
 ### 21.8 The contract
 
@@ -1195,5 +1239,5 @@ ledger only through `/api/v1`, and decides no category, total or account itself.
 
 `openapi.yaml` in the repository describes the API, and a test checks the server's answers against
 it. Within `v1` a field is never removed, renamed or given another meaning. New ones may appear, and
-a client ignores what it does not know. `GET /api/v1/status` gives the version of passbook and what
-this device may do, so an app can say that passbook needs an update.
+a client ignores what it does not know. `GET /api/v1/status` gives the `version` of passbook and
+whether this device `may_change`, so an app can say that passbook needs an update.

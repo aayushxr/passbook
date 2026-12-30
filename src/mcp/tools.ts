@@ -29,6 +29,8 @@ export interface ServerDeps {
   /** An open ledger. The server only reads it. */
   db: Database;
   config: Config;
+  /** Whether this caller may change what the user says (SPEC 21.5). Not unless it says so. */
+  mayChange?: boolean;
 }
 
 /** The caller named a transaction or an account that is not in the ledger. */

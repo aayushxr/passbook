@@ -916,7 +916,7 @@ export function netWorth(db: Database, timezone: string): NetWorth[] {
         cardDebtMinor,
         netWorthMinor,
         asOf,
-        history: netWorthMinor === null ? [] : worthHistory(db, timezone, currency, sources.size),
+        history: netWorthMinor === null ? [] : worthHistory(db, timezone, currency, accounts),
       });
     }
     return reports.sort(
@@ -925,7 +925,12 @@ export function netWorth(db: Database, timezone: string): NetWorth[] {
   });
 }
 
-function worthHistory(db: Database, timezone: string, currency: string, sourceCount: number) {
+function worthHistory(
+  db: Database,
+  timezone: string,
+  currency: string,
+  accounts: readonly Account[],
+) {
   // Use the account itself for the final report. The card that supplied that
   // balance might no longer have its transactions in the ledger (SPEC 22).
   // Only the current credit limit is known, so apply it throughout.
@@ -944,13 +949,16 @@ function worthHistory(db: Database, timezone: string, currency: string, sourceCo
      FROM sources WHERE balance_at IS NOT NULL
      ORDER BY at, position`,
   );
+  // Each credit limit joins on its first report. Only deposits gate the start of history.
+  const pendingDeposits = new Set(accounts.filter((a) => a.kind === "deposit").map((a) => a.id));
   const latest = new Map<string, number>();
   const days = new Map<string, { at: string; netWorthMinor: number }>();
   let netWorthMinor = 0;
   for (const { source, at, value } of rows.iterate(currency)) {
     netWorthMinor += value - (latest.get(source) ?? 0);
     latest.set(source, value);
-    if (latest.size === sourceCount) days.set(localDay(at, timezone), { at, netWorthMinor });
+    pendingDeposits.delete(source);
+    if (pendingDeposits.size === 0) days.set(localDay(at, timezone), { at, netWorthMinor });
   }
   return [...days.values()];
 }

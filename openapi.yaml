@@ -663,8 +663,10 @@ paths:
                           type: array
                           description: |
                             Last value per day with a report, oldest first, in the ledger time zone.
-                            Starts once all current accounts and limits have reported. Carries each
-                            balance forward and uses the current credit limits for the whole series.
+                            Starts once all current deposit accounts have reported, or at the first
+                            card balance if there are no deposits. Each credit limit counts from
+                            its first reported balance. Earlier bank balances stand on their own.
+                            Carries balances forward and uses the current credit limits.
                           items:
                             type: object
                             required: [at, net_worth, net_worth_minor]

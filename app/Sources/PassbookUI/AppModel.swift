@@ -51,6 +51,7 @@ public final class AppModel {
     @ObservationIgnored let client: PassbookClient
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var watcher: Task<Void, Never>?
+    @ObservationIgnored private var ledgerWatcher: Task<Void, Never>?
     @ObservationIgnored private var lastWake = Date.now
     @ObservationIgnored private var toldAbout: Problem?
     @ObservationIgnored var notify: (Problem) -> Void = { _ in }
@@ -105,7 +106,7 @@ public final class AppModel {
 
     // MARK: Loading
 
-    /// Loads everything now, and then again each minute for as long as the app runs.
+    /// Loads everything now, when the ledger changes, and each minute for as long as the app runs.
     func start() {
         guard watcher == nil else { return }
         let center = NSWorkspace.shared.notificationCenter
@@ -132,9 +133,19 @@ public final class AppModel {
         watcher = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                self?.watchLedger()
                 await self?.checkForUpdateIfDue()
                 try? await Task.sleep(for: .seconds(60))
             }
+        }
+    }
+
+    /// Shows what the collector, an assistant or a device wrote as soon as it is in the ledger.
+    func watchLedger() {
+        guard ledgerWatcher == nil, let installed, installed.ledger else { return }
+        let changes = LedgerWatch.changes(of: URL(filePath: installed.ledgerFile))
+        ledgerWatcher = Task { [weak self] in
+            for await _ in changes { await self?.refreshRows() }
         }
     }
 

@@ -978,7 +978,7 @@ Methods that change something run one after the other. The rest do not wait.
 
 | Method | Does |
 |---|---|
-| `state` | whether there is a ledger, whether Messages can be read, which program the collector, the server, the `passbook` command and Claude Code run and whether it is the app's own, and what is shared |
+| `state` | whether there is a ledger and where, whether Messages can be read, which program the collector, the server, the `passbook` command and Claude Code run and whether it is the app's own, and what is shared |
 | `overview` | the facts of `get_status`, the accounts, this month's spending by merchant, that of the same days of the month before, the five newest rows, and the months with gaps that a statement would close |
 | `transactions`, `transaction` | as `list_transactions` and `get_transaction`. The text of the message is always there, because `include_message_text` is about assistants |
 | `gap.purchases`, `gap.name`, `gap.add`, `gap.forget` | section 20 |
@@ -1023,7 +1023,8 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
 
 - The app holds no rules about money. A figure on screen comes from an answer. The app only
   formats it, and subtracts last month's spending from this month's.
-- It loads `state`, `overview`, `settings` and `categories` when it opens, after each change and once a minute.
+- It loads `state`, `overview`, `settings` and `categories` when it opens, after each change, when
+  something else writes to the ledger, and once a minute.
   The Sharing page loads `devices` as often, and every two seconds while a QR code is on screen, to say
   when the device has paired.
 - With no ledger it shows the setup, which waits for permission, runs `setup` and offers

@@ -12,13 +12,13 @@ leave the machine.
 ## 1. Scope
 
 Section 17 holds milestone 2 and section 18 what is built of milestone 3: savings account
-statements from QNB. Credit card statements are next. Section 19 holds milestone 4. Section 21 holds
-milestone 5, of which the categories are built (21.1 to 21.4).
+statements from QNB. Credit card statements are next. Section 19 holds milestone 4, and section 21
+milestone 5. Both are built.
 
 | Milestone | Contents |
 |---|---|
 | 1 | Collector, bank packs for QNB and Commercial Bank, the ledger, the stdio MCP server, the CLI, setup under launchd |
-| 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
+| 2 | A local HTTP server with MCP over HTTP and a JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
 | 3 | A statement importer that replaces gap rows with real ones and settles pending amounts |
 | 4 | A Mac app to set passbook up, look at the ledger, import statements and choose what is shared |
 | 5 | Categories and notes, changes through the API and MCP, a token for each device, and a way for an app to stay in sync |
@@ -39,8 +39,10 @@ These hold everywhere in the code. A change that breaks one is a bug.
    template. `passbook pack test` checks this on the fixtures.
 3. Log lines never contain message text, amounts, merchants or balances. They contain
    counts, ids, template ids and error names.
-4. The collector makes no network connection. The MCP server reads the ledger and
-   nothing else. It never opens the Messages database.
+4. The collector makes no network connection. The MCP server and `passbook serve`
+   read the ledger and config, and never open the Messages database. They write to the ledger
+   only what section 21.5 lets a caller with permission change, and the server also what section
+   21.6 keeps about devices.
    `passbook serve` listens on 127.0.0.1 only and connects to nothing. Only `passbook
    expose`, which the user runs, lets another device in.
 5. Only `passbook unmatched --show` and `passbook mask` print text from unmatched
@@ -61,12 +63,13 @@ Four processes share one SQLite file.
 | Process | Started by | Reads | Writes | Needs Full Disk Access |
 |---|---|---|---|---|
 | `passbook collect` | launchd, when Messages writes | Messages database, config, packs | ledger | yes |
-| `passbook mcp` | the MCP client, over stdio | ledger, config | nothing | no |
+| `passbook mcp` | the MCP client, over stdio | ledger, config | ledger, when `allow_changes` is on (section 21.5) | no |
 | `passbook app` | the Mac app, over stdio (section 19) | everything the others do | ledger, config, what `setup`, `import` and `expose` write | for unmatched messages |
-| `passbook serve` | launchd, once installed | ledger, config, `expose.json`, its Keychain item | nothing | no |
+| `passbook serve` | launchd, once installed | ledger, config, `expose.json`, its Keychain item | ledger: devices, and changes from those with permission (sections 21.5 and 21.6) | no |
 
 `passbook import`, which the user runs, reads one statement file and writes the ledger too.
-It holds the collector's lock while it does.
+It holds the collector's lock while it does, and so does a change through `mcp`, `app` or `serve`.
+Only writes about devices do without it, because no rebuild touches them.
 
 | Path | Purpose | Override |
 |---|---|---|
@@ -82,7 +85,8 @@ It holds the collector's lock while it does.
 | `~/Library/Application Support/passbook/expose.json` | what is exposed (section 17.4) | `PASSBOOK_DATA_DIR` (directory) |
 
 The data directory has mode 0700 and the ledger file 0600. The ledger uses WAL mode so
-the MCP server can read while the collector writes. The MCP server opens it read-only.
+the MCP server can read while the collector writes. The MCP server and `serve` open it
+read-only. A change opens it once more, to write, for as long as the change takes.
 
 Tests set the three environment overrides and never touch the real paths.
 
@@ -94,6 +98,7 @@ One package, one binary. Runtime is Bun, language is TypeScript with `strict` on
 packs/<id>/pack.yaml        bank pack
 packs/<id>/fixtures.json    masked messages with expected results
 categories/qa.yaml          the shared list of shops (section 21.3)
+openapi.yaml                the JSON API, for people who build an app (section 21.8)
 src/cli.ts                  argument parsing, one function call per subcommand
 src/types.ts                types shared across modules (section 5)
 src/paths.ts                resolves the paths in section 3
@@ -109,6 +114,7 @@ src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
 src/derive/                 account resolution, balance chain, gaps, internal transfers
 src/categories/             the shared list of shops, matching names, categories and notes
+src/edits/                  changes to what the user said, for the app, the API and MCP
 src/collect/                one collector run, end to end, and the rebuild it ends in
 src/statements/             PDF reader, statement layout, matching, import and its preview
 src/mcp/                    the tools, the MCP server and stdio
@@ -327,6 +333,8 @@ gap_notes(gap_id PK, amount_minor, kind, name, happened_on, purchase_id, created
                   -- what the user said about gaps, section 20
 
 categories, category_rules, transaction_notes   -- section 21.4
+devices, pairings                               -- section 21.6
+changes, change_marks                           -- section 21.7
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -407,6 +415,8 @@ the HTTP server, so no query logic lives in `src/mcp`.
    (section 10), with the imported statements laid over them (section 18), then what the user said
    about gaps (section 20), then the categories and notes (section 21), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
+8. If step 1 brought an older ledger up to date, restart the server of section 17 when it is
+   running. It is still the build from before the upgrade, and cannot read the ledger any more.
 
 While a local pack is skipped, step 5 leaves its stored rows as they are, whatever their
 outcome. The pack is recognised by the id its directory had when it last loaded, by the
@@ -570,6 +580,7 @@ statement's counts.
 ```toml
 timezone = "Asia/Qatar"
 include_message_text = true
+allow_changes = false
 
 [packs]
 dir = "~/.config/passbook/packs"
@@ -598,6 +609,9 @@ account = "qnb:SAVPLUS1"
 
 Every key is optional and a missing file is an empty config. `include_message_text` is
 true unless set. When it is false, `get_transaction` leaves out the text of the message.
+`allow_changes` is false unless set. When it is true, an assistant over stdio gets the tools that
+change something (section 21.5). It says nothing about the HTTP server, where each device has a
+permission of its own (section 21.6).
 `currency` is the currency of the account's balance, for a bank that does not print it.
 `server.port` is where `passbook serve` listens. It also uses the next port up.
 `credit_limit` is in major units of the account's currency. `shares_limit_with` names the
@@ -608,7 +622,8 @@ mentioned is not an error.
 
 ## 12. MCP tools
 
-`passbook mcp` serves seven read-only tools over stdio. Names and filters follow the Fold
+`passbook mcp` serves seven tools that read over stdio, and three that change something when the
+caller may (section 21.5). Names and filters follow the Fold
 MCP server where the meaning matches, so an assistant can use both the same way.
 
 Amounts appear twice: `amount` as a decimal number in major units and `amount_minor` as
@@ -622,8 +637,16 @@ and end exclusive.
 | `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `shop`, `category`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
 | `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
-| `list_categories` | none | Per category: id, name, whether it is hidden, whether it is built in |
-| `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, the period of each statement, packs loaded with template counts, local packs skipped with their directory and error |
+| `list_categories` | none | Per category: id, name, whether it is hidden, whether it is built in. Also the user's rules, each with its `match` and category |
+| `get_status` | none | The version of passbook, whether the caller may change things, last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, the period of each statement, packs loaded with template counts, local packs skipped with their directory and error |
+
+The three below are left out for a caller that may not change anything.
+
+| Tool | Input | Output |
+|---|---|---|
+| `update_transaction` | `id`, `category` or `reset_category`, `note` | The changed `transaction` |
+| `set_category_rule` | `match`, and `category` or `remove` | The folded `match` and how many rows `changed` |
+| `explain_gap` | `id`, and `kind` with `name` and `date`, or `purchase_id`, or `forget` | The changed `transaction` |
 
 `list_transactions` returns rows of every status but `declined` by default. Declined rows
 appear only when `statuses` asks for them. `amount` cannot be combined with
@@ -646,10 +669,13 @@ without a text, not a transaction the bank reported.
 | `passbook serve [install \| uninstall]` | the HTTP server, or its launchd agent (section 17) |
 | `passbook expose [status]` | whether the server is running and who can reach it |
 | `passbook expose tailscale [--port <n>]` | lets the owner's own Tailscale devices reach it |
-| `passbook expose funnel [--port <n>]` | lets anyone with the token reach it |
+| `passbook expose funnel [--port <n>]` | lets anyone with a token reach it |
 | `passbook expose cloudflare <host name>` | the same, at a name on the owner's own domain |
 | `passbook expose off` | ends any of them |
-| `passbook expose token [--new]` | prints the token, or replaces it |
+| `passbook expose token [--new]` | prints the first token, or replaces it (section 21.6) |
+| `passbook device add <name> [--allow-changes]` | makes a token for a device and prints it once (section 21.6) |
+| `passbook device list` | the devices that have a token |
+| `passbook device remove <id>` | ends the access of one |
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
 | `passbook pack test <dir>` | runs a pack's fixtures |
@@ -765,21 +791,26 @@ Every request is checked in this order, and the first failure ends it.
 | Listener | Rule |
 |---|---|
 | local | No `Origin` header, or the server's own |
-| remote, `tailscale` | The same, and `Tailscale-User-Login` must be the login that owns this Mac. Tailscale Serve sets that header and drops one the caller sent. Funnel never sets it |
-| remote, `funnel` or `cloudflare` | `Authorization: Bearer <token>` |
+| remote, `tailscale` | The same, and `Tailscale-User-Login` must be the login that owns this Mac. Tailscale Serve sets that header and drops one the caller sent. Funnel never sets it. A token may be sent too, and must then be a known one |
+| remote, `funnel` or `cloudflare` | `Authorization: Bearer <token>`, with the token of a device |
 
 The remote listener always leaves out message text. `GET /healthz` skips the second check
 and tells a remote caller only that something is there. `GET /favicon.ico` skips it too and
-returns the logo, because clients fetch a server's icon without the token.
+returns the logo, because clients fetch a server's icon without the token. `POST /api/v1/pair`
+(section 21.6) needs no token either, only on the remote listener, and with `tailscale` it still needs
+the login. Its body is at most 1 KB.
 
-The token is 32 random bytes. It is kept in the login Keychain, compared by hash in constant
-time, and never logged. When it is missing the remote listener stays closed.
+Each device has its own token of 32 random bytes. The ledger keeps only its hash, which is compared
+in constant time. The first token, from before there were devices, is in the login Keychain. The
+server reads it when it starts, so replacing or removing it restarts the installed server. No token
+is ever logged. `passbook expose` makes none, and the remote listener opens without any.
 
 ### 17.3 Addresses
 
-`POST /mcp` is MCP over Streamable HTTP without sessions. The JSON API is GET only and takes
-the inputs of the matching tool as query parameters. A list is separated by commas or
-repeated. An unknown parameter is an error.
+`POST /mcp` is MCP over Streamable HTTP without sessions. In the JSON API a GET takes the inputs of
+the matching tool as query parameters. A list is separated by commas or repeated. An unknown
+parameter is an error. The other methods change something, for a caller with permission.
+`openapi.yaml` describes every address in full.
 
 | Address | Tool |
 |---|---|
@@ -789,10 +820,16 @@ repeated. An unknown parameter is an error.
 | `/api/v1/transactions/{id}` | `get_transaction` |
 | `/api/v1/spending` | `get_spending_summary` |
 | `/api/v1/categories` | `list_categories` |
+| `/api/v1/changes` | none, see section 21.7 |
 | `/api/v1/status` | `get_status` |
+| `/api/v1/transactions/{id}/gap` | none, see section 21.5 |
 
-An error is `{"error": "<one line>"}` with status 400, 401, 403, 404, 405, 500 or 503. No
-response may be cached. For the remote listener the log has one line per request: method,
+The changes are in section 21.5, and `POST /api/v1/pair` is in section 21.6.
+
+An error is `{"error": "<one line>"}` with status 400, 401, 403, 404, 405, 410, 500 or 503.
+A 405 names the methods the address takes in `Allow`. A body over 1 MB is answered with 413 and no
+body.
+No response may be cached. For the remote listener the log has one line per request: method,
 route with its ids left out, and status.
 
 ### 17.4 Exposing it
@@ -807,7 +844,7 @@ does not validate exposes nothing. Ending an exposure closes the remote listener
 it takes effect even when Tailscale cannot be reached.
 
 claude.ai connects from Anthropic's servers and only to port 443, so it needs `cloudflare`, or
-`funnel` on the default port, with the token as an `Authorization` header.
+`funnel` on the default port, with the token of a device as an `Authorization` header.
 
 ### 17.5 Cloudflare Tunnel
 
@@ -956,7 +993,11 @@ Methods that change something run one after the other. The rest do not wait.
 | `statements`, `import.*` | section 19.4 |
 | `settings`, `settings.set` | section 19.3 |
 | `sharing.set` | as `passbook expose` with `tailscale`, `funnel`, `cloudflare` or `off` |
-| `token`, `token.new` | reads or replaces the token |
+| `token`, `token.new` | reads or replaces the first token |
+| `devices` | the devices, the first token among them, with when each was last here |
+| `device.add` | adds one, and answers with its token, once |
+| `device.pair` | answers with the address to show as a QR code and when it ends |
+| `device.allow`, `device.remove` | changes whether one may change things, or ends its access |
 
 ### 19.3 Settings
 
@@ -983,6 +1024,8 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
 - The app holds no rules about money. A figure on screen comes from an answer. The app only
   formats it, and subtracts last month's spending from this month's.
 - It loads `state`, `overview`, `settings` and `categories` when it opens, after each change and once a minute.
+  The Sharing page loads `devices` as often, and every two seconds while a QR code is on screen, to say
+  when the device has paired.
 - With no ledger it shows the setup, which waits for permission, runs `setup` and offers
   `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
   offers to take over.
@@ -1001,7 +1044,8 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
   or no run for an hour while the Mac was awake. A notification holds no amount.
 - Hiding amounts also hides the text of a message. The lock is a cover for the windows and does
   not encrypt anything.
-- A password is dropped from the interface as soon as it is sent.
+- A password is dropped from the interface as soon as it is sent. A token or a pairing address is held
+  by the sheet that shows it, and is gone when the sheet closes or the lock comes on.
 - The only request it makes itself is to GitHub for the newest release, on a click or once a day
   if the user turned that on.
 - Text on screen goes through Swift's localisation, in English for now.
@@ -1022,11 +1066,12 @@ with the hardened runtime and none.
 `scripts/release.sh` makes the download from it: signed with a Developer ID, notarised, with the
 ticket stapled, as `passbook-<version>.zip`, and the Homebrew cask from `scripts/cask.rb`. It is for
 Apple silicon only. The cask is called `passbook`, which is how the app knows that Homebrew
-installed it. Upgrading never touches the background jobs, and removing keeps the ledger.
+installed it. Upgrading leaves the background jobs in place, and removing keeps the ledger.
 
 ## 20. Saying what a gap was
 
-A statement fills a gap in. Until there is one, the user can say what it was, in the Mac app.
+A statement fills a gap in. Until there is one, the user can say what it was: in the Mac app, or
+through the API or MCP with permission (section 21.5).
 There are two answers, kept in `gap_notes` and laid over the rows at the end of every rebuild:
 
 - **It was something of its own.** The gap row gets the kind, the name and the day the user gives.
@@ -1037,8 +1082,8 @@ There are two answers, kept in `gap_notes` and laid over the rows at the end of 
 - **It was part of a purchase**, such as a tip or a final price. The purchase's amount grows by the
   gap, or shrinks when money came back, `added_minor` says by how much, and the gap row goes. The
   purchase has to count as spending, be on the same account or one that shares its limit, be in the
-  same currency, keep an amount above zero, and have its amount from a text only. The app offers
-  those from 14 days before the gap to the day it ends.
+  same currency, keep an amount above zero, and have its amount from a text only. The app and
+  the API offer those from 14 days before the gap to the day it ends.
 
 A gap the user explained is not paired by section 10.3, so a card payment passbook worked out can
 be corrected in the same way.
@@ -1050,14 +1095,13 @@ import brings the answer back.
 
 `gap.name` and `gap.add` save a note and rebuild in one transaction, and refuse one that would
 change nothing. `gap.forget` takes the id of a named row or of a purchase and removes what was said.
-The MCP server and the API only read, as with everything else.
+`explain_gap` and `/api/v1/transactions/{id}/gap` do the same (section 21.5).
 
 ## 21. Categories, changes and sync
 
-Milestone 5 makes passbook something other programs can be built on. It is planned in four steps,
-each of use without the next: categories (21.1 to 21.4), changes from outside (21.5), devices (21.6)
-and sync (21.7). The categories are built. The other three are not, and the sections above describe
-what passbook does.
+Milestone 5 makes passbook something other programs can be built on: categories (21.1 to 21.4),
+changes from outside (21.5), devices (21.6), sync (21.7), and a contract that describes the API for
+people who build an app (21.8).
 
 ### 21.1 The categories
 
@@ -1151,49 +1195,101 @@ The API and MCP can change what the user says about the ledger, and nothing else
 a note, and what a gap was (section 20). No request can change an amount the bank gave, a text, a
 statement, the config or who has access.
 
-| Address | Tool | Does |
+| Address | Tool | Body |
 |---|---|---|
-| `PATCH /api/v1/transactions/{id}` | `update_transaction` | category for this one alone, and note |
-| `PUT`, `DELETE /api/v1/rules/{match}` | `set_category_rule` | the rule for a shop or person |
-| `POST`, `PATCH`, `DELETE /api/v1/categories` | none | the list itself |
-| `PUT`, `DELETE /api/v1/transactions/{id}/gap` | `explain_gap` | names a gap, adds it to a purchase, or forgets it |
+| `PATCH /api/v1/transactions/{id}` | `update_transaction` | `category` (an id, or null for "no category") for this one alone, or `reset_category: true` to forget what was said about this one; `note` (text or null) |
+| `PUT /api/v1/rules/{match}` | `set_category_rule` | `category` (an id or null) |
+| `DELETE /api/v1/rules/{match}` | `set_category_rule` with `remove: true` | none |
+| `POST /api/v1/categories` | none | `name` |
+| `PATCH`, `DELETE /api/v1/categories/{id}` | none | `name`, `hidden`; none |
+| `PUT /api/v1/transactions/{id}/gap` | `explain_gap` | `kind`, `name`, `date`, or `purchase_id` |
+| `DELETE /api/v1/transactions/{id}/gap` | `explain_gap` with `forget: true` | none |
+| `GET /api/v1/transactions/{id}/gap` | none | the purchases it could be part of. Only reads |
 
 - Every change goes through the code the Mac app uses, under the collector's lock, with a rebuild in
-  the same transaction. The answer holds the changed row, or for a rule how many rows it changed.
+  the same transaction. The answer holds the changed row as `transaction` (the purchase, when a gap
+  was added to one), the changed `category`, or for a rule its folded `match` and how many rows
+  `changed`. `transaction` is null when a note about a gap was forgotten and its row is gone.
+- A field that is left out stays as it was. An unknown field, or a body that asks for
+  no change, is 400. Saying the same thing again is fine, so a client can repeat a request.
+- `match` is folded by 21.3 before it is used. A rule that fits no transaction is refused, since it is
+  most likely a typing error.
+- `list_categories` and `GET /api/v1/categories` also return the user's `rules`.
 - Changes are off until the user turns them on for a device (21.6). MCP over stdio has a switch of its
   own, `allow_changes` in config, false unless set. A client without permission is not offered the
   tools and gets 403 from the API.
 - The local listener has no token, and any program on the Mac can reach it. It stays read-only.
-- Each change is logged as its route and status, by rule 3 of section 2.
+- Each change through the remote listener is logged as its method, route and status, by rule 3 of
+  section 2.
+- When the collector holds the lock for longer than three seconds the answer is 503, and nothing
+  changed.
 
 ### 21.6 Devices
 
-One token for everything becomes one for each device: `devices(id, name, token_hash, may_change,
-created_at, last_seen_at)`. The token is shown once and only its hash is kept. Removing a device
-closes it out at the next request. The token from before goes on working, as a read-only device
-called "First token".
+One token for everything becomes one for each device. Two tables in the ledger hold them:
 
-The Mac app adds a device and shows a QR code with the address and a code that works once, within five
-minutes. The app on the phone exchanges it for its token, so a photo of the screen is worth nothing
-afterwards. The code never appears in a log. Pairing needs the server to be exposed, and the Mac app
-says so when it is not.
+```
+devices(id PK, name, token_hash UNIQUE, may_change, created_at, last_seen_at)
+pairings(code_hash PK, name, may_change, expires_at)
+```
+
+- A token is `pb_` and 32 random bytes. It is shown once and only its SHA-256 is kept. Removing a
+  device closes it out at its next request. `last_seen_at` is written at most once an hour, and a
+  request never fails because it could not be.
+- The token from before, in the Keychain, goes on working as a read-only device with the id `first`
+  and the name "First token". Removing it deletes it from the Keychain. `passbook expose token --new`
+  still replaces it.
+- With `funnel` and `cloudflare` every request needs the token of a device. With `tailscale` the login
+  still decides who may read. A request there may carry a device's token too, and only that lets it
+  change something. A token that is sent and not known is 401 in every mode.
+- The remote listener opens whenever something is exposed. With no token at all it answers only
+  `/healthz`, the icon and pairing.
+- `may_change` is chosen when a device is added, and the user can change it later in the Mac app.
+
+A device is added in one of two ways. `passbook device list` and `passbook device remove <id>` are the
+rest of the command.
+
+- **A token to paste**, for a client such as claude.ai, from the Mac app or `passbook device add
+  <name> [--allow-changes]`.
+- **A code to scan**, from the Mac app only. The QR code holds
+  `passbook://pair?address=<https address>&code=<code>`. The code is 32 random bytes, works
+  once, within five minutes, and only its hash is kept. `POST /api/v1/pair` with `{"code": …}` answers `{"token": …, "device": {"id", "name", "may_change"}}`. A
+  wrong, used or expired code gets the same 401. A photo of the screen is worth nothing afterwards.
+  The code never appears in a log. Pairing needs the server to be exposed, and the Mac app says so
+  when it is not.
+
+`passbook app` gets the methods `devices`, `device.add` (answers with the token), `device.pair`
+(answers with the address to show as a QR code and when it ends), `device.allow` and `device.remove`.
 
 ### 21.7 Sync
 
-`GET /api/v1/changes?since=<cursor>` returns the transactions that are new or different, the ids of
-those that are gone, and the next cursor. No cursor means everything. It is needed because a row can
-change or go: a statement settles an amount, a late text fills a gap, a rule moves a category.
+`GET /api/v1/changes?since=<cursor>&limit=<1 to 1000, default 500>` returns `transactions` that are
+new or different, the ids that are `gone`, the next `cursor`, and whether there is `more`. No cursor
+means everything. It is needed because a row can change or go: a statement settles an amount, a late
+text fills a gap, a rule moves a category. It has every status, declined too, and never the text of a
+message. There is no tool for it.
 
 A rebuild replaces every row, so it compares old with new and writes the differences to
-`changes(seq, transaction_id, gone)`. A ledger made anew has another `ledger_id`, which is part of the
-cursor. A cursor from another ledger is answered with 410, and the client starts over.
+`changes(seq PK AUTOINCREMENT, transaction_id UNIQUE, gone)`. A transaction is there once, with its
+newest `seq`, so the table does not grow with each change. A rebuild that changes nothing writes
+nothing. The order rows were derived in is no difference.
+
+The cursor is opaque. It holds the last `seq`, the `ledger_id` of `meta`, the time zone the times were
+written in, and the newest of `change_marks`: a random value that each rebuild with a change adds. A
+ledger made anew, one put back from an older copy, or another time zone is therefore answered with
+410, and the client starts over. A cursor that cannot be read is 400.
 
 ### 21.8 The contract
 
 passbook works alone, and knows of no app. An app is an interface to it: it reads and changes the
 ledger only through `/api/v1`, and decides no category, total or account itself.
 
-`openapi.yaml` in the repository describes the API, and a test checks the server's answers against
-it. Within `v1` a field is never removed, renamed or given another meaning. New ones may appear, and
-a client ignores what it does not know. `GET /api/v1/status` gives the version of passbook and what
-this device may do, so an app can say that passbook needs an update.
+`openapi.yaml` in the repository describes the API, with pairing, sync and how money and times are
+written, so that someone who writes a client needs nothing else. A test checks the server's answers
+against it. It fails when an answer has a field the file does not name or lacks one it requires, and
+when the file and the code do not have the same addresses, methods and inputs.
+
+Within `v1` a field is never removed, renamed or given another meaning. New fields may appear, and new
+values where the file lists those of an answer, and a client accepts what it does not know.
+`GET /api/v1/status` gives the `version` of passbook and whether this device `may_change`, so an
+app can say that passbook needs an update.

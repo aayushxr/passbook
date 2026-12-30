@@ -14,13 +14,28 @@ What happens to the data at the provider depends on that provider's terms and yo
 
 ## The web server
 
-`passbook serve` is off until you install it. It answers only programs on this Mac, and any program or user account on the Mac can use it.
+`passbook serve` is off until you install it. It answers only programs on this Mac, and any program or user account on the Mac can use it to read the ledger. None of them can change anything through it.
 
-`passbook expose tailscale` also answers your own Tailscale devices. `passbook expose funnel` and `passbook expose cloudflare` answer anyone on the internet who has your token. None of them ever sends the text of a message. With `funnel`, your Mac's Tailscale name becomes public. Tailscale carries the traffic encrypted, and your Mac decrypts it.
+`passbook expose tailscale` also answers your own Tailscale devices. `passbook expose funnel` and `passbook expose cloudflare` answer anyone on the internet who has the token of a device. None of them ever sends the text of a message. With `funnel`, your Mac's Tailscale name becomes public. Tailscale carries the traffic encrypted, and your Mac decrypts it.
 
-With `cloudflare`, Cloudflare decrypts the traffic on its way through. It can see your token and everything passbook sends, including balances and merchants.
+With `cloudflare`, Cloudflare decrypts the traffic on its way through. It can see the tokens and everything passbook sends, including balances and merchants.
 
 `passbook expose` then loads its own address once to check that it works.
+
+### What a device may do
+
+Each device you add has a token of its own. With it, a device can read your accounts, balances, transactions, categories and notes, but never the text of a message.
+
+Only a device you allowed to can change something, and only what you say yourself: categories, rules for shops, notes, and what a gap was. It cannot change what the bank reported, import a statement, change a setting, or add and remove devices. The same goes for an assistant on this Mac after you set `allow_changes = true`. Without that, it can only read.
+
+A device that you remove is turned away from its next request on. What it already copied stays on it. An app may keep a copy of all your transactions so that it works offline, so remove the app or its data there too.
+
+### What the server writes
+
+- Changes that a device made go into the ledger, together with the ones you make on this Mac. passbook does not record which device made one.
+- For each device, the ledger keeps its name, whether it may make changes, when you added it, and roughly when it was last here. Of the token it keeps only a hash, from which nobody can work out the token.
+- For a QR code that was not used yet, it keeps a hash of the code, the name for the device and when the code ends.
+- The server's log has a line for each request from another device: the time, the kind of address and the result. It never has a token, a code, an id, a name or what was asked for.
 
 ## What passbook reads
 
@@ -30,7 +45,7 @@ macOS has no permission for a single sender. Full Disk Access lets the `passbook
 
 Another program could borrow that access. passbook is built with Bun, and an executable built that way runs other code when it is started with certain environment variables, `BUN_BE_BUN` and `BUN_OPTIONS`. The build has no switch to turn this off. A program that already runs as you could therefore start `passbook` in that way and read what passbook may read. If you do not accept that, do not give passbook Full Disk Access.
 
-The MCP server does not need Full Disk Access. It reads the ledger and the config file, and never opens the Messages database.
+The MCP server does not need Full Disk Access. It reads the ledger and the config file, writes to the ledger only if you allow changes, and never opens the Messages database.
 
 ## What passbook keeps
 
@@ -47,7 +62,7 @@ For messages without text, the ledger still records the sender, the time, the ou
 
 One-time passcodes and PINs stay out of the ledger because they arrive in messages that are ignored or unmatched. This depends on the packs. A badly written pack could treat a passcode message as a transaction, and its text would then be stored. `passbook pack test` fails when a sample message that should be a transaction mentions a passcode or PIN, but it sees only the samples. Check for this in any pack you write or install.
 
-The ledger also keeps what you say yourself: what a gap was, categories and notes. The [list of shops](../categories/qa.yaml) that gives a category is part of passbook, so nothing is looked up online.
+The ledger also keeps what you say yourself, or let an assistant or app say for you: what a gap was, categories and notes. The [list of shops](../categories/qa.yaml) that gives a category is part of passbook, so nothing is looked up online.
 
 If a pack changes and a stored message is now ignored or rejected, passbook removes its text. If no template fits the message any more, passbook removes the text only while Messages still has the message. Once you have deleted it from Messages, the ledger holds the only copy, so passbook keeps the text and the transaction.
 
@@ -65,7 +80,7 @@ An assistant sees imported transactions like any others, but no tool lets it imp
 
 | Path | Contents |
 |---|---|
-| `~/Library/Application Support/passbook/ledger.db` | Transactions, accounts, balances, imported statement lines, the text of matched messages, and a history of collector runs |
+| `~/Library/Application Support/passbook/ledger.db` | Transactions, accounts, balances, imported statement lines, the text of matched messages, your categories and notes, the devices you added, and a history of collector runs |
 | `ledger.db-wal` and `ledger.db-shm`, in the same directory | SQLite working files. They can hold the same data as the ledger |
 | `collect.lock`, in the same directory | An empty file that stops two collector runs from overlapping |
 | `~/.config/passbook/config.toml` | Your settings, including account nicknames and credit limits |
@@ -73,7 +88,7 @@ An assistant sees imported transactions like any others, but no tool lets it imp
 | `~/Library/Logs/passbook/collect.log` | Times, message counts and errors. No message text, amounts, merchants or balances |
 | `~/Library/Application Support/passbook/expose.json` | Whether the server is exposed, its address, and your Tailscale login |
 | `~/Library/Application Support/passbook/cloudflared*` | The config and the secret of passbook's Cloudflare tunnel, if you made one |
-| `~/Library/Logs/passbook/serve.log` | Which addresses other devices asked for and when. No filters, ids, amounts or merchants |
+| `~/Library/Logs/passbook/serve.log` | Which kinds of address other devices asked for, when, and the result. No tokens, filters, ids, amounts or merchants |
 | `~/Library/LaunchAgents/io.github.aayushxr.passbook.serve.plist` | Keeps the web server running, once you install it |
 | `~/Library/LaunchAgents/io.github.aayushxr.passbook.collect.plist` | Tells macOS when to run the collector |
 
@@ -98,6 +113,6 @@ rm -r ~/.config/passbook
 rm -r ~/Library/Logs/passbook
 ```
 
-If you used `passbook expose funnel` or `cloudflare`, also delete the token: `security delete-generic-password -s io.github.aayushxr.passbook -a remote-token`. For `cloudflare`, delete the tunnel and its DNS record in your Cloudflare account too.
+The tokens of devices go with the ledger. The one token from before there were devices, which `passbook device list` shows as `First token`, is in your Keychain. If you have it, delete it too: `security delete-generic-password -s io.github.aayushxr.passbook -a remote-token`. For `cloudflare`, delete the tunnel and its DNS record in your Cloudflare account too.
 
 This also deletes any packs you keep in `~/.config/passbook/packs`. Afterwards, remove passbook from Full Disk Access in System Settings and from your MCP client. Copies in your backups, and anything already sent to a model provider, are not affected.

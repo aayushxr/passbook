@@ -5,13 +5,15 @@
   </picture>
 </h1>
 
-passbook is an [MCP](https://modelcontextprotocol.io) server and a read-only JSON API for your bank transactions. It reads the bank texts that arrive on your Mac and turns them into a ledger, which your AI assistant, scripts and apps can query. It is built for banks in Qatar.
+passbook is an [MCP](https://modelcontextprotocol.io) server and a JSON API for your bank transactions. It reads the bank texts that arrive on your Mac and turns them into a ledger, which your AI assistant, scripts and apps can query. It is built for banks in Qatar.
 
 Once it is connected, you can ask things like:
 
 - "How much did I spend on groceries this month?"
 - "What subscriptions am I still paying for?"
 - "Where did my money go last week?"
+
+An assistant or app only reads, unless you [let it change](#let-something-make-changes) categories and notes.
 
 You run your own copy on your own Mac. There is no hosted service and no account to create.
 
@@ -21,7 +23,7 @@ passbook is not affiliated with, endorsed by or supported by any bank.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
-  <img src="docs/images/how-it-works.svg" alt="Your bank sends a text. On your Mac, Messages receives it, passbook collect reads it in the background with the help of bank packs, and writes it to ledger.db, a SQLite file. Two programs read the ledger and cannot change it: passbook mcp, which your assistant starts, and passbook serve, which answers your apps, scripts and other devices with MCP and a JSON API over HTTP.">
+  <img src="docs/images/how-it-works.svg" alt="Your bank sends a text. On your Mac, Messages receives it, passbook collect reads it in the background with the help of bank packs, and writes it to ledger.db, a SQLite file. Two programs serve the ledger: passbook mcp, which your assistant starts, and passbook serve, which answers your apps, scripts and other devices with MCP and a JSON API over HTTP.">
 </picture>
 
 A bank pack is a YAML file that describes the wording of one bank's texts. passbook only reads messages from senders that a pack lists.
@@ -102,14 +104,16 @@ Then ask something like "What did I spend last week, and where?"
 
 ## Use the API
 
-`passbook mcp` works for assistants that run on your Mac and can start it. For scripts, apps and other devices there is a small web server, with a read-only JSON API. It is off until you turn it on:
+`passbook mcp` works for assistants that run on your Mac and can start it. For scripts, apps and other devices there is a small web server with a JSON API. It is off until you turn it on:
 
 ```sh
 passbook serve install
 curl "http://127.0.0.1:7277/api/v1/spending?start_date=2026-12-01&group_by=merchant"
 ```
 
-The same server speaks MCP at `http://127.0.0.1:7277/mcp`. The [spec](SPEC.md#173-addresses) lists every address.
+The same server speaks MCP at `http://127.0.0.1:7277/mcp`. Programs on this Mac need no token here, and can only read.
+
+To build an app on passbook, read [openapi.yaml](openapi.yaml). It describes every request and answer, pairing a phone, and how to keep a copy in sync.
 
 ### From other devices
 
@@ -118,11 +122,32 @@ Pick one:
 | Command | Who can reach it |
 |---|---|
 | `passbook expose tailscale` | Your own Tailscale devices. Other people on your tailnet are turned away |
-| `passbook expose funnel` | Anyone on the internet who has your token |
+| `passbook expose funnel` | Anyone on the internet who has the token of a device |
 | `passbook expose cloudflare passbook.example.com` | The same, at a name on your own domain |
 | `passbook expose off` | Only this Mac |
 
 The first two need [Tailscale](https://tailscale.com). Only one is active at a time. Each prints the address to use. Your Mac has to be awake. Message texts are never sent to other devices.
+
+### Devices
+
+Each device or service has its own token:
+
+```sh
+passbook device add "Laptop"
+passbook device add "Phone" --allow-changes
+passbook device list
+passbook device remove <id>
+```
+
+The laptop can only read. The phone can also change categories and notes. `list` shows when each was last here, and a device you removed is refused from its next request on.
+
+`add` prints the token once. passbook keeps only a hash of it, so if you lose the token, remove the device and add it again. Treat a token like a password: whoever has it can read your balances and transactions.
+
+With `funnel` and `cloudflare` every request needs a token. Send it as the header `Authorization: Bearer <token>`. With `tailscale` your own devices can read without one, and need one only to change something.
+
+An app that supports it can pair with a QR code instead, which the [Mac app](docs/mac-app.md#share-with-other-devices) shows. The code works once, for five minutes.
+
+If you used `passbook expose` before there were devices, the token from then keeps working, and can only read. `passbook device list` shows it as `First token`. `passbook expose token` prints it, `passbook expose token --new` replaces it and `passbook device remove first` ends it.
 
 ### Your own domain
 
@@ -143,11 +168,22 @@ If a client gets a Cloudflare page instead of an answer, a bot protection settin
 
 These connect from Anthropic's servers, so they need `passbook expose funnel` or `passbook expose cloudflare`.
 
-1. Run one of those, then `passbook expose token`.
+1. Run one of those, then `passbook device add Claude`. Add `--allow-changes` if Claude may change categories and notes.
 2. In Claude, add a custom connector named `passbook` with the address that ends in `/mcp`.
-3. Choose a request header for authentication, pick `Authorization: Bearer`, and paste the token.
+3. Choose a request header for authentication, pick `Authorization: Bearer`, and paste the token that `device add` printed.
 
-Treat the token like a password: whoever has it can read your balances and transactions. `passbook expose token --new` replaces it.
+To end its access, run `passbook device remove` with the id that `passbook device list` shows.
+
+## Let something make changes
+
+Nothing can change your ledger through MCP or the API until you allow it. Then it can change what you say about a transaction: its category, a rule for a shop, a note, and what a gap was. It can never change an amount, a text, a statement, a setting or who has access.
+
+- **An assistant on this Mac**, over `passbook mcp`: put `allow_changes = true` at the top of `~/.config/passbook/config.toml` and restart the assistant.
+- **Another device or claude.ai:** give it a token with `passbook device add <name> --allow-changes`. In the Mac app you can change this later.
+
+Programs that use the web server on this Mac without a token can only read.
+
+passbook tells an assistant to change something only when you ask for it. That is an instruction, not a guarantee, so allow changes only for a client you trust.
 
 ## Import a bank statement
 
@@ -170,7 +206,7 @@ passbook does not keep the file or the password. `passbook import list` shows wh
 
 ## Tools
 
-All seven tools are read-only.
+These seven tools only read:
 
 | Tool | Returns |
 |---|---|
@@ -179,14 +215,22 @@ All seven tools are read-only.
 | `get_transaction` | One transaction, including the original text message unless you turn that off |
 | `get_spending_summary` | Spending per currency, grouped by merchant, shop, category, account, day, month or kind |
 | `get_balance_history` | The balances that texts reported for one account over time |
-| `list_categories` | The categories, with the names you gave them |
+| `list_categories` | The categories, with the names you gave them, and your rules for shops and people |
 | `get_status` | When the collector last ran, how many texts matched, which packs are loaded and which were skipped |
+
+These three are offered only to a client that [may make changes](#let-something-make-changes):
+
+| Tool | Changes |
+|---|---|
+| `update_transaction` | The category or the note of one transaction |
+| `set_category_rule` | The category of everything from a shop or person, past and future |
+| `explain_gap` | What a gap was, or which purchase it was part of |
 
 Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments, gap rows and texts a statement shows were never charged. Refunds are not subtracted.
 
 ### Categories
 
-passbook puts a transaction in a category by its kind, such as cash or bank fees, or by a [shared list of shops in Qatar](categories/qa.yaml). A shop it does not know has no category until you choose one. In the Mac app you can change the category of one transaction or of everything from that shop, rename, hide and add categories, and write notes. This all happens on your Mac.
+passbook puts a transaction in a category by its kind, such as cash or bank fees, or by a [shared list of shops in Qatar](categories/qa.yaml). A shop it does not know has no category until you choose one. In the Mac app you can change the category of one transaction or of everything from that shop, rename, hide and add categories, and write notes. An assistant or app that [may make changes](#let-something-make-changes) can do the same when you ask, except that no MCP tool adds or renames categories. passbook looks nothing up online for this.
 
 If a well-known shop is missing, [add it to the list](CONTRIBUTING.md#shops-and-categories).
 
@@ -203,7 +247,11 @@ If a well-known shop is missing, [add it to the list](CONTRIBUTING.md#shops-and-
 | `passbook import undo <id>` | Takes one out again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
 | `passbook serve [install \| uninstall]` | Runs the web server, or installs it in the background |
-| `passbook expose [tailscale \| funnel \| cloudflare <name> \| off \| token]` | Shows or changes who can reach the web server |
+| `passbook expose [tailscale \| funnel \| cloudflare <name> \| off]` | Shows or changes who can reach the web server |
+| `passbook expose token [--new]` | Prints the token from before there were devices, or replaces it |
+| `passbook device add <name> [--allow-changes]` | Makes a token for a device and prints it once |
+| `passbook device list` | Lists the devices, and when each was last here |
+| `passbook device remove <id>` | Ends the access of one |
 | `passbook mask --sender <name> --out <file>` | Writes masked sample messages for a new pack. `--redact <word>` replaces a word everywhere, such as your name |
 | `passbook pack test <dir>` | Checks a pack against its sample messages |
 | `passbook uninstall` | Removes the background collector and the web server. Keeps the ledger and config |
@@ -216,6 +264,7 @@ Settings live in `~/.config/passbook/config.toml`. Every key is optional.
 
 ```toml
 include_message_text = true     # false keeps the text of messages from the assistant
+allow_changes = false           # true lets an assistant on this Mac change categories and notes
 
 [server]
 port = 7277                     # for `passbook serve`, which also uses the next port up
@@ -250,7 +299,7 @@ passbook usually works out which account a debit card draws on by comparing bala
 - passbook knows only what your texts and imported statements say. If a text does not reach the Mac, passbook does not see it until a statement shows it.
 - Only QNB savings statements can be imported so far. Credit card statements cannot.
 - A balance is the last one a text reported. It can be out of date.
-- When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported. When the same amount left your account and reached your credit card, passbook calls it a card payment. In the Mac app you can name any other gap, or add it to a purchase.
+- When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported. When the same amount left your account and reached your credit card, passbook calls it a card payment. In the Mac app you can name any other gap, or add it to a purchase. So can a client that may make changes.
 - Links between debit cards and accounts, and moves between your own accounts, are also inferred.
 - Commercial Bank's card texts often give only the last four digits of the card. Debit card transactions are tied to an account once the balances show which one, or when you set it. Credit card transactions are listed, but not tied to an account.
 - When passbook cannot tell which account a transaction is on, it leaves the account empty.
@@ -275,6 +324,7 @@ This leaves your ledger and config in place. [Privacy](docs/privacy.md#deleting-
 - [The Mac app](docs/mac-app.md)
 - [Contributing](CONTRIBUTING.md)
 - [Reporting a security problem](SECURITY.md)
+- [The API, for building an app](openapi.yaml)
 - [Design spec](SPEC.md)
 
 passbook is released under the [MIT License](LICENSE).

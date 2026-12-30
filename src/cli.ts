@@ -3,6 +3,7 @@
 
 import { run as app } from "./commands/app.ts";
 import { run as collect } from "./commands/collect.ts";
+import { run as device } from "./commands/device.ts";
 import { run as expose } from "./commands/expose.ts";
 import { run as importStatement } from "./commands/import.ts";
 import { run as mask } from "./commands/mask.ts";
@@ -27,10 +28,14 @@ const USAGE = `passbook <command>
   serve install | uninstall           keep that server running in the background, or remove it
   expose [status]                     whether other devices can reach the server
   expose tailscale | funnel           let your own Tailscale devices reach it, or anyone with
-       [--port <n>]                   the token. HTTPS port 443, 8443 or 10000, default 443
+       [--port <n>]                   a token. HTTPS port 443, 8443 or 10000, default 443
   expose cloudflare <host name>       the same with a token, at a name on your own domain
   expose off                          stop that
-  expose token [--new]                print the token, or replace it
+  expose token [--new]                print the first token, or replace it
+  device add <name>                   make a token for a device, which can only read
+       [--allow-changes]              unless you let it change categories and notes
+  device list                         the devices that have a token
+  device remove <id>                  end the access of one
   status                              what the ledger holds and when it last ran
   unmatched [--show]                  bank messages no template matched
   pack test <dir>                     run a pack's fixtures
@@ -49,6 +54,7 @@ const commands: Record<string, Command> = {
   mcp,
   serve,
   expose,
+  device,
   status,
   unmatched,
   mask,

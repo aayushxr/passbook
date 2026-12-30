@@ -97,11 +97,15 @@ describe("a run", () => {
     createMessagesDb(home.paths.messagesDb, [sms(PAID_TEXT), sms("Hello")]);
     await run();
     const before = ledgerContents(home.paths.ledgerDb);
+    const changes = () => read((db) => db.query("SELECT * FROM changes").all());
+    const changed = changes();
+    expect(changed).toHaveLength(1);
     expect(await run()).toMatchObject({ ok: true, seen: 0, reparsed: 0 });
     expect(ledgerContents(home.paths.ledgerDb)).toEqual(before);
     expect(await run(true)).toMatchObject({ ok: true, seen: 0, reparsed: 0 });
     expect(ledgerContents(home.paths.ledgerDb)).toEqual(before);
     expect(runCount()).toBe(3);
+    expect(changes()).toEqual(changed);
   });
 
   test("picks up only what arrived since the last one", async () => {

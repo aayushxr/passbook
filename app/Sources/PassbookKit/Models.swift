@@ -348,3 +348,41 @@ public struct SetupResult: Decodable, Sendable {
 
 public struct SharingResult: Decodable, Sendable { public let reachable: Bool }
 public struct Token: Decodable, Sendable { public let token: String? }
+
+public struct Device: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let mayChange: Bool
+    public let createdAt: Date?
+    public let lastSeenAt: Date?
+
+    /// The token from before there were devices.
+    public var isFirst: Bool { id == "first" }
+
+    public init(id: String, name: String, mayChange: Bool, createdAt: Date?, lastSeenAt: Date?) {
+        self.id = id
+        self.name = name
+        self.mayChange = mayChange
+        self.createdAt = createdAt
+        self.lastSeenAt = lastSeenAt
+    }
+}
+
+public struct DeviceList: Decodable, Sendable { public let devices: [Device] }
+
+/// The token is in this answer and in no other.
+public struct AddedDevice: Decodable, Sendable {
+    public let token: String
+    public let device: Device
+}
+
+/// What the QR code holds, and when it stops working.
+public struct Pairing: Decodable, Sendable, Equatable {
+    public let address: String
+    public let expiresAt: Date
+
+    public init(address: String, expiresAt: Date) {
+        self.address = address
+        self.expiresAt = expiresAt
+    }
+}

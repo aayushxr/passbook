@@ -211,6 +211,8 @@ export interface Config {
   packsDir: string;
   /** Whether the MCP server gives out the text of a matched message. */
   includeMessageText: boolean;
+  /** Whether an assistant on this Mac may change what the user says, over stdio (SPEC 21.5). */
+  allowChanges: boolean;
   /** The port `passbook serve` listens on. The one after it is for tunnels. */
   serverPort: number;
   /** Keyed by pack id. */

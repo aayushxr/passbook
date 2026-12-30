@@ -81,7 +81,7 @@ const options = () => ({
 });
 const start = (host = HOST) => expose({ mode: "cloudflare", host }, options());
 
-test("makes a tunnel of its own and runs it with the token in force", async () => {
+test("makes a tunnel of its own and runs it, with no token needed first", async () => {
   await start();
   expect(asked).toEqual(["create", `route dns ${TUNNEL_ID} ${HOST}`]);
   expect(JSON.parse(readFileSync(paths.tunnelConfig, "utf8"))).toEqual({
@@ -91,10 +91,9 @@ test("makes a tunnel of its own and runs it with the token in force", async () =
   });
   expect(statSync(paths.tunnelCredentials).mode & 0o777).toBe(0o600);
   expect(system.tunnelLoaded).toBe(true);
-  expect(token).toMatch(/^pb_/);
+  expect(token).toBeNull();
   expect(readExposure(paths.exposeFile)).toMatchObject({ mode: "cloudflare", host: HOST });
   expect(lines.join("\n")).toContain(`https://${HOST}/mcp`);
-  expect(lines.join("\n")).not.toContain(token ?? "?");
   // Anything above this level can put a request's filters in the log.
   expect(readFileSync(paths.tunnelAgentPlist, "utf8")).toMatch(
     /--loglevel<\/string>\s*<string>fatal/,

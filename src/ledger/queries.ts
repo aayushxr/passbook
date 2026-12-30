@@ -4,6 +4,7 @@
 // filter is compared with rows in several currencies.
 
 import type { Database } from "bun:sqlite";
+import { z } from "zod";
 import { MAX_MINOR_UNIT_DIGITS, MINOR_UNIT_DIGITS, minorUnitDigits } from "../money.ts";
 import { isIsoDate, localDate, startOfDayUtc } from "../time.ts";
 import type {
@@ -15,6 +16,7 @@ import type {
   TransactionKind,
   TransactionStatus,
 } from "../types.ts";
+import { getMeta } from "./index.ts";
 import {
   type AccountRecord,
   accountFromRecord,
@@ -33,6 +35,16 @@ import {
  */
 export class QueryError extends Error {
   override name = "QueryError";
+}
+
+/** A cursor for a ledger that is no longer there. The client starts over without one. */
+export class CursorGoneError extends QueryError {
+  override name = "CursorGoneError";
+}
+
+/** The caller named something that is not in the ledger. */
+export class NotFoundError extends QueryError {
+  override name = "NotFoundError";
 }
 
 type Binding = string | number;
@@ -460,16 +472,133 @@ export function getTransaction(
   });
 }
 
-/** The names on every transaction, for counting what a category rule reaches. */
-export function transactionNames(
-  db: Database,
-): Pick<Transaction, "merchant" | "counterparty" | "statementName">[] {
+type NamedRow = Pick<
+  Transaction,
+  "id" | "merchant" | "counterparty" | "statementName" | "categoryId" | "categorySource"
+>;
+
+/** The names on every transaction and its category, for counting what a rule reaches. */
+export function transactionNames(db: Database): NamedRow[] {
   return db
-    .query<Pick<Transaction, "merchant" | "counterparty" | "statementName">, []>(
-      `SELECT merchant, counterparty, statement_name AS statementName FROM transactions
+    .query<NamedRow, []>(
+      `SELECT id, merchant, counterparty, statement_name AS statementName,
+         category_id AS categoryId, category_source AS categorySource
+       FROM transactions
        WHERE internal = 0 AND status NOT IN ('inferred', 'declined')`,
     )
     .all();
+}
+
+// ---------------------------------------------------------------- changes
+
+export interface ListChangesParams {
+  /** IANA zone the answer is written in. Another one makes a client start over. */
+  timezone: string;
+  /** `cursor` of the answer before. Without one, every transaction there is. */
+  since?: string;
+  /** 1 to 1000. Default 500. */
+  limit?: number;
+}
+
+export interface ChangesPage {
+  /** New or different, with every status. */
+  transactions: Transaction[];
+  /** Ids of transactions that are no longer there. */
+  gone: string[];
+  /** Pass as `since` next time, whether or not there is more now. */
+  cursor: string;
+  more: boolean;
+}
+
+const DEFAULT_CHANGES = 500;
+export const MAX_CHANGES = 1000;
+const CHANGES_CURSOR_VERSION = 1;
+
+/** Where a client is, and what has to be the same for that to mean anything. */
+const changesCursor = z.tuple([
+  z.literal(CHANGES_CURSOR_VERSION),
+  /** `ledger_id` */
+  z.string(),
+  /** The time zone the client's times are written in. */
+  z.string(),
+  /** The newest row of `change_marks`: its id and its mark. */
+  z.number().int(),
+  z.string(),
+  /** The last `seq` the client has seen. */
+  z.number().int().min(0),
+]);
+type ChangesCursor = z.infer<typeof changesCursor>;
+
+const encodeChangesCursor = (cursor: ChangesCursor): string =>
+  Buffer.from(JSON.stringify(cursor)).toString("base64url");
+
+function decodeChangesCursor(text: string): ChangesCursor {
+  try {
+    return changesCursor.parse(JSON.parse(Buffer.from(text, "base64url").toString("utf8")));
+  } catch {
+    throw new QueryError("since is not a cursor this server issued");
+  }
+}
+
+/**
+ * What changed after a cursor, oldest change first (SPEC 21.7). A transaction that changes
+ * while a client is between pages moves to the end, so the client still gets to it.
+ */
+export function listChanges(db: Database, params: ListChangesParams): ChangesPage {
+  const limit = params.limit ?? DEFAULT_CHANGES;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_CHANGES) {
+    throw new QueryError(`limit must be a whole number from 1 to ${MAX_CHANGES}`);
+  }
+  const since = params.since === undefined ? null : decodeChangesCursor(params.since);
+  return snapshot(db, () => {
+    const ledgerId = getMeta(db, "ledger_id");
+    if (ledgerId === null) throw new Error("the ledger has no ledger_id");
+    const newest =
+      db.query<{ seq: number | null }, []>("SELECT MAX(seq) AS seq FROM changes").get()?.seq ?? 0;
+    const head = db
+      .query<{ id: number; mark: string }, []>(
+        "SELECT * FROM change_marks ORDER BY id DESC LIMIT 1",
+      )
+      .get();
+    if (head === null) throw new Error("the ledger has no change mark");
+    const cursorAt = (seq: number) =>
+      encodeChangesCursor([
+        CHANGES_CURSOR_VERSION,
+        ledgerId,
+        params.timezone,
+        head.id,
+        head.mark,
+        seq,
+      ]);
+    if (since) {
+      const [, ledger, timezone, markId, mark] = since;
+      const known = db
+        .query("SELECT 1 FROM change_marks WHERE id = ? AND mark = ?")
+        .get(markId, mark);
+      if (ledger !== ledgerId || timezone !== params.timezone || known === null) {
+        throw new CursorGoneError(
+          "since is from another ledger, an older copy of it or another time zone. Start over " +
+            "without it",
+        );
+      }
+    }
+    // One row more than asked for shows whether there is more.
+    const records = db
+      .query<TransactionRecord & { seq: number; transaction_id: string; gone: number }, number[]>(
+        `SELECT seq, transaction_id, gone, ${TRANSACTION_COLUMNS}
+         FROM changes LEFT JOIN transactions ON id = transaction_id
+         WHERE seq > ?${since ? "" : " AND gone = 0"} ORDER BY seq LIMIT ?`,
+      )
+      .all(since?.[5] ?? 0, limit + 1);
+    const page = records.slice(0, limit);
+    const more = records.length > limit;
+    return {
+      transactions: page.filter((r) => r.gone === 0).map(transactionFromRecord),
+      gone: page.filter((r) => r.gone !== 0).map((r) => r.transaction_id),
+      cursor: cursorAt(more ? (page.at(-1)?.seq ?? newest) : newest),
+      more,
+    };
+  });
 }
 
 // ---------------------------------------------------------------- get_spending_summary

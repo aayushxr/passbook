@@ -17,9 +17,11 @@ import {
   updateTransaction,
 } from "../edits/categories.ts";
 import { explainGap, forgetGap } from "../edits/gaps.ts";
+import { putBack, removeFromLedger } from "../edits/removals.ts";
 import { GAP_KINDS } from "../gaps/index.ts";
 import type { Device } from "../ledger/devices.ts";
 import { listMessages } from "../ledger/index.ts";
+import { isAccountId, listRemoved } from "../ledger/removed.ts";
 import { createTools, getTransactionInput, listTransactionsInput } from "../mcp/tools.ts";
 import { parseHostname } from "../serve/cloudflare.ts";
 import {
@@ -304,6 +306,7 @@ export function createApp(deps: AppDeps): Handler {
       return {
         include_message_text: config.includeMessageText,
         config_file: paths.configFile,
+        removed: readLedger(paths.ledgerDb, listRemoved).map(({ id }) => id),
         default_accounts: Object.fromEntries(
           Object.entries(config.banks).flatMap(([bank, { defaultAccount }]) =>
             defaultAccount === undefined ? [] : [[bank, defaultAccount]],
@@ -332,6 +335,19 @@ export function createApp(deps: AppDeps): Handler {
               : ["accounts", change.account_id, change.name];
         saveSetting(paths.configDir, path, change.value);
         return collectNow();
+      });
+    },
+
+    "ledger.remove"(params) {
+      const { id } = one.parse(params);
+      return inTurn(() => removeFromLedger(id, context()));
+    },
+    "ledger.restore"(params) {
+      const { id } = one.parse(params);
+      return inTurn(async () => {
+        await putBack(id, context());
+        // An account is back already. A bank's texts have to be read again.
+        return isAccountId(id) ? { ok: true, problem: null } : collectNow();
       });
     },
 

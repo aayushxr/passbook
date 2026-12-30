@@ -873,7 +873,8 @@ export function ledgerStatus(db: Database): LedgerStatus {
     const statements = db
       .query<{ accountId: string; startsOn: string; endsOn: string }, []>(
         `SELECT account_id AS accountId, starts_on AS startsOn, ends_on AS endsOn
-         FROM statements ORDER BY account_id, starts_on, imported_at`,
+         FROM statements WHERE account_id NOT IN (SELECT id FROM removed)
+         ORDER BY account_id, starts_on, imported_at`,
       )
       .all();
     const run = db

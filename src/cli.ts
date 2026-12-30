@@ -9,6 +9,7 @@ import { run as importStatement } from "./commands/import.ts";
 import { run as mask } from "./commands/mask.ts";
 import { run as mcp } from "./commands/mcp.ts";
 import { run as packTest } from "./commands/pack-test.ts";
+import { run as remove } from "./commands/remove.ts";
 import { run as serve } from "./commands/serve.ts";
 import { run as setup } from "./commands/setup.ts";
 import { run as status } from "./commands/status.ts";
@@ -36,6 +37,9 @@ const USAGE = `passbook <command>
        [--allow-changes]              unless you let it change categories and notes
   device list                         the devices that have a token
   device remove <id>                  end the access of one
+  remove <bank or account>            take a bank, account or card out of the ledger
+  remove list                         the ids, and what is removed
+  remove undo <bank or account>       let it in again
   status                              what the ledger holds and when it last ran
   unmatched [--show]                  bank messages no template matched
   pack test <dir>                     run a pack's fixtures
@@ -55,6 +59,7 @@ const commands: Record<string, Command> = {
   serve,
   expose,
   device,
+  remove,
   status,
   unmatched,
   mask,

@@ -73,19 +73,74 @@ struct GeneralSettings: View {
 
 struct AccountSettings: View {
     @Environment(AppModel.self) private var model
+    @State private var removing: Removal?
+
+    /// A bank, or one account or card.
+    private struct Removal {
+        let id: String
+        let name: String
+        var isBank: Bool { !id.contains(":") }
+    }
+
+    private var accounts: [Account] { model.overview?.accounts ?? [] }
+    private var banks: [String] {
+        accounts.map(\.bank).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
 
     var body: some View {
         Form {
-            ForEach(model.overview?.accounts ?? []) { account in
+            ForEach(accounts) { account in
                 Section {
                     NameField(account: account)
                     if account.isCard { CardFields(account: account) } else { DefaultToggle(account: account) }
+                    Button(account.isCard ? "Remove this card…" : "Remove this account…", role: .destructive) {
+                        removing = Removal(id: account.id, name: name(account.id))
+                    }
                 } header: {
-                    Text(verbatim: "\(bankName(account.bank, in: model.overview)) \(account.label)")
+                    Text(verbatim: name(account.id))
+                }
+            }
+            if !banks.isEmpty {
+                Section("Banks") {
+                    ForEach(banks, id: \.self) { bank in
+                        LabeledContent(name(bank)) {
+                            Button("Remove…", role: .destructive) { removing = Removal(id: bank, name: name(bank)) }
+                        }
+                    }
+                }
+            }
+            if let removed = model.settings?.removed, !removed.isEmpty {
+                Section {
+                    ForEach(removed, id: \.self) { id in
+                        LabeledContent(name(id)) {
+                            Button("Add back") { Task { await model.putBack(id) } }
+                        }
+                    }
+                } header: {
+                    Text("Removed")
+                } footer: {
+                    Text("New transactions on these are not shown either.")
                 }
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog(
+            "Remove \(removing?.name ?? "")?",
+            isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing
+        ) { item in
+            Button("Remove", role: .destructive) { Task { await model.removeFromLedger(item.id) } }
+        } message: { item in
+            if item.isBank {
+                Text("This deletes its texts, statements, notes and transactions from passbook. If you add it back, only texts that are still in Messages return.")
+            } else {
+                Text("Its transactions disappear from passbook and from every connected app. You can add it back. Its texts stay in the ledger file, because your other balances are worked out with them.")
+            }
+        }
+    }
+
+    private func name(_ id: String) -> String {
+        let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
+        return ([bankName(parts[0], in: model.overview)] + parts.dropFirst()).joined(separator: " ")
     }
 }
 

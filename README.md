@@ -245,6 +245,9 @@ If a well-known shop is missing, [add it to the list](CONTRIBUTING.md#shops-and-
 | `passbook import <file>` | Adds a bank statement, after showing what it changes |
 | `passbook import list` | Lists the statements you added |
 | `passbook import undo <id>` | Takes one out again |
+| `passbook remove <bank or account>` | Takes a bank, account or credit card out of the ledger, after asking |
+| `passbook remove list` | Lists the ids of your banks and accounts, and what you removed |
+| `passbook remove undo <bank or account>` | Lets one in again |
 | `passbook mcp` | Runs the MCP server on stdin and stdout |
 | `passbook serve [install \| uninstall]` | Runs the web server, or installs it in the background |
 | `passbook expose [tailscale \| funnel \| cloudflare <name> \| off]` | Shows or changes who can reach the web server |

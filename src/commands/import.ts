@@ -1,7 +1,7 @@
 // `passbook import <file>`, `import list` and `import undo <id>` (SPEC 13, 18.5).
 
 import { createInterface } from "node:readline/promises";
-import { listStatements } from "../ledger/statements.ts";
+import { visibleStatements } from "../ledger/statements.ts";
 import { resolvePaths } from "../paths.ts";
 import { readLedger } from "../setup/read-ledger.ts";
 import { importStatement, type Terminal, undoImport } from "../statements/import.ts";
@@ -14,7 +14,7 @@ export async function run(args: string[]): Promise<number> {
   const [first, second, ...rest] = args;
   const paths = resolvePaths();
   if (first === "list" && second === undefined) {
-    const statements = readLedger(paths.ledgerDb, listStatements);
+    const statements = readLedger(paths.ledgerDb, visibleStatements);
     if (statements.length === 0) process.stdout.write("No statements imported yet.\n");
     for (const s of statements.sort((a, b) => (a.startsOn < b.startsOn ? -1 : 1))) {
       process.stdout.write(

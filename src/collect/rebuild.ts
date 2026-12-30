@@ -7,9 +7,10 @@ import { linkFees } from "../derive/fees.ts";
 import { derive } from "../derive/index.ts";
 import { explainGaps, listNotes } from "../gaps/index.ts";
 import { listMatched } from "../ledger/index.ts";
+import { removedIds } from "../ledger/removed.ts";
 import { type Reconciled, reconcile } from "../statements/reconcile.ts";
 import { startOfDayUtc } from "../time.ts";
-import type { Config, KnownPack, MessageRow, Statement } from "../types.ts";
+import type { Config, DeriveOutput, KnownPack, MessageRow, Statement } from "../types.ts";
 
 /** Whether a message arrived on or after its bank's `since`, a date in the config's zone. */
 export function sinceFilter(
@@ -25,8 +26,8 @@ export function sinceFilter(
 
 /**
  * Reads the matched messages, lays the statements over what they give, links fees to their
- * transfers, lays over what the user said about gaps, and gives each row its category. Writes
- * nothing.
+ * transfers, lays over what the user said about gaps, gives each row its category, and
+ * leaves out what the user removed. Writes nothing.
  */
 export function rebuild(
   db: Database,
@@ -34,11 +35,28 @@ export function rebuild(
   packs: KnownPack[],
   statements: Statement[],
 ): Reconciled {
-  const messages = listMatched(db).filter(sinceFilter(config));
+  const removed = removedIds(db);
+  const messages = listMatched(db)
+    .filter(sinceFilter(config))
+    .filter(({ packId }) => !removed.has(packId));
   const notes = listNotes(db);
   const explained = new Map(notes.map(({ gapId, amountMinor }) => [gapId, amountMinor]));
   const derived = derive({ messages, packs, config, explained });
   const { output, results } = reconcile(derived, statements, config.timezone, explained);
   const explainedOutput = explainGaps(linkFees(output, packs), notes, config.timezone);
-  return { output: categorise(db, explainedOutput), results };
+  return { output: withoutRemoved(categorise(db, explainedOutput), removed), results };
+}
+
+/**
+ * Last of all, so that an account the user removed still counts in a limit it shares and as the
+ * other side of a transfer.
+ */
+function withoutRemoved(out: DeriveOutput, removed: ReadonlySet<string>): DeriveOutput {
+  if (removed.size === 0) return out;
+  const stays = (id: string | null) => id === null || !removed.has(id);
+  return {
+    accounts: out.accounts.filter(({ id }) => stays(id)),
+    cards: out.cards.filter(({ id, accountId }) => stays(id) && stays(accountId)),
+    transactions: out.transactions.filter(({ accountId }) => stays(accountId)),
+  };
 }

@@ -17,6 +17,7 @@ import {
   startRun,
   upsertMessages,
 } from "../ledger/index.ts";
+import { removedIds } from "../ledger/removed.ts";
 import { listStatements } from "../ledger/statements.ts";
 import { type MessagesDb, openMessages, readByGuids, readMessages } from "../messages/index.ts";
 import { type LoadedPacks, loadPacks, matchMessage } from "../packs/index.ts";
@@ -137,12 +138,13 @@ async function run(
 
   const storedGuids = new Set(stored.map((row) => row.guid));
   const isIncluded = sinceFilter(config);
+  const removed = removedIds(db);
   const added = incoming
     .filter((message) => !storedGuids.has(message.guid))
     .map((message) =>
       toRow(message, message.text, matchMessage(packs, message.sender, message.text)),
     )
-    .filter(isIncluded);
+    .filter((row) => isIncluded(row) && !removed.has(row.packId ?? ""));
   const lastRowId = incoming.reduce((last, message) => Math.max(last, message.rowId), cursor);
 
   // One transaction for the whole result. A reader, or a crash, sees the ledger as it was

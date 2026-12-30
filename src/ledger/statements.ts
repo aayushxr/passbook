@@ -3,6 +3,7 @@
 
 import type { Database } from "bun:sqlite";
 import type { EventKind, Statement, StatementLine } from "../types.ts";
+import { removedIds } from "./removed.ts";
 
 interface StatementRecord {
   id: string;
@@ -83,6 +84,12 @@ export function listStatements(db: Database): Statement[] {
       ),
       picks: new Map((picks.get(r.id) ?? []).map((p) => [p.position, p.transaction_id])),
     }));
+}
+
+/** The ones to show: without those of an account the user removed. */
+export function visibleStatements(db: Database): Statement[] {
+  const removed = removedIds(db);
+  return listStatements(db).filter(({ accountId }) => !removed.has(accountId));
 }
 
 /** Adds a statement. The caller rebuilds the derived tables in the same transaction. */

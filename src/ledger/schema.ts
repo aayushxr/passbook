@@ -241,6 +241,14 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE transactions ADD COLUMN fee_minor INTEGER;
   ALTER TABLE transactions ADD COLUMN fee_of TEXT;
   `,
+  // 8: banks and accounts the user took out (SPEC 22). A source of truth.
+  `
+  CREATE TABLE removed (
+    -- A bank's pack id, or an account's id.
+    id         TEXT PRIMARY KEY NOT NULL,
+    removed_at TEXT NOT NULL
+  ) WITHOUT ROWID;
+  `,
 ];
 
 /** The schema this build reads and writes. */

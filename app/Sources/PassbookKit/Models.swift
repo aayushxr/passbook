@@ -334,6 +334,8 @@ public struct LedgerSettings: Decodable, Sendable, Equatable {
     public let configFile: String
     public let defaultAccounts: [String: String]
     public let accounts: [String: AccountSettings]
+    /// Ids of banks, and of accounts, which have a colon in them.
+    public let removed: [String]
 }
 
 public struct UnmatchedList: Decodable, Sendable {

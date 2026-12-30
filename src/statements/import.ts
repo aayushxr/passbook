@@ -14,6 +14,7 @@ import {
   recordedPacks,
   replaceDerived,
 } from "../ledger/index.ts";
+import { removedIds } from "../ledger/removed.ts";
 import { deleteStatement, insertStatement, listStatements } from "../ledger/statements.ts";
 import { loadPacks } from "../packs/index.ts";
 import type { Paths } from "../paths.ts";
@@ -231,6 +232,7 @@ export async function openStatement(
     const ledger = readLedger(db, config);
     const before = ledger.statements.find(({ numberHash }) => numberHash === draft.numberHash);
     if (before) draft.accountId = before.accountId;
+    refuseRemoved(db, draft);
     return before ? [] : candidates(db, ledger, read, draft);
   });
   if (draft.accountId === "" && found.length === 0) {
@@ -247,6 +249,18 @@ function refuseTwice(fileHash: string, statements: Statement[], { timezone }: Co
   if (same) {
     throw new StatementError(
       `this file was already imported on ${formatDate(localDate(same.importedAt, timezone))}, as ${same.id}`,
+    );
+  }
+}
+
+/** Refuses a statement of a bank or an account that the user took out. */
+function refuseRemoved(db: Database, { bank, accountId }: Statement): void {
+  const removed = removedIds(db);
+  const id = [bank, accountId].find((each) => removed.has(each));
+  if (id !== undefined) {
+    throw new StatementError(
+      `you removed ${id} from the ledger. Add it back first, in the app's settings or with ` +
+        `\`passbook remove undo ${id}\``,
     );
   }
 }
@@ -292,6 +306,7 @@ export async function saveStatement(draft: Statement, paths: Paths): Promise<voi
     db
       .transaction(() => {
         const { known, statements } = readLedger(db, config);
+        refuseRemoved(db, draft);
         checkDraft(draft, statements, config);
         insertStatement(db, draft);
         // Read back, so what is derived now is what every later run derives.

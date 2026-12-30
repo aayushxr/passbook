@@ -3,7 +3,7 @@
 
 import type { Database } from "bun:sqlite";
 import { listAccounts, listTransactions } from "../ledger/queries.ts";
-import { listStatements } from "../ledger/statements.ts";
+import { visibleStatements } from "../ledger/statements.ts";
 import { toMajor } from "../mcp/money.ts";
 import { presentTransaction } from "../mcp/present.ts";
 import { loadPacks } from "../packs/index.ts";
@@ -146,7 +146,7 @@ export class StatementImporter {
 /** The statements so far, and the months whose gaps another one would close. */
 export async function statementList(db: Database, config: Config) {
   return {
-    statements: listStatements(db)
+    statements: visibleStatements(db)
       .sort((a, b) => (a.startsOn < b.startsOn ? 1 : -1))
       .map((s) => ({
         id: s.id,

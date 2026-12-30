@@ -320,10 +320,15 @@ describe("over real sockets", () => {
     }
   });
 
-  test("a public exposure without its token opens no remote port", async () => {
+  test("a public exposure without any token answers only the health check", async () => {
     const port = freePorts();
     const lines: string[] = [];
-    const exposure = { ...FUNNEL, targetPort: port + 1 };
+    const exposure = {
+      ...FUNNEL,
+      host: "127.0.0.1",
+      httpsPort: port + 1,
+      targetPort: port + 1,
+    };
     const server = startServer({
       paths,
       port,
@@ -332,8 +337,12 @@ describe("over real sockets", () => {
       log: (line) => lines.push(line),
     });
     try {
-      expect(fetch(`http://127.0.0.1:${port + 1}/healthz`)).rejects.toThrow();
-      expect(lines.at(-1)).toContain("exposed: no");
+      const get = async (path: string) =>
+        (await fetch(`http://127.0.0.1:${port + 1}${path}`)).status;
+      expect(await get("/healthz")).toBe(200);
+      expect(await get("/favicon.ico")).toBe(200);
+      expect(await get(ACCOUNTS)).toBe(401);
+      expect(lines[0]).toContain("exposed: funnel");
     } finally {
       await server.stop();
     }

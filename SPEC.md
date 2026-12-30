@@ -648,10 +648,13 @@ without a text, not a transaction the bank reported.
 | `passbook serve [install \| uninstall]` | the HTTP server, or its launchd agent (section 17) |
 | `passbook expose [status]` | whether the server is running and who can reach it |
 | `passbook expose tailscale [--port <n>]` | lets the owner's own Tailscale devices reach it |
-| `passbook expose funnel [--port <n>]` | lets anyone with the token reach it |
+| `passbook expose funnel [--port <n>]` | lets anyone with a token reach it |
 | `passbook expose cloudflare <host name>` | the same, at a name on the owner's own domain |
 | `passbook expose off` | ends any of them |
-| `passbook expose token [--new]` | prints the token, or replaces it |
+| `passbook expose token [--new]` | prints the first token, or replaces it |
+| `passbook device add <name> [--allow-changes]` | makes a token for a device and prints it once (section 21.6) |
+| `passbook device list` | the devices that have a token |
+| `passbook device remove <id>` | ends the access of one |
 | `passbook status` | the same facts as `get_status`, as text |
 | `passbook unmatched [--show]` | counts of unknown messages by sender. `--show` reads Messages again and prints the texts, grouped by their first words |
 | `passbook pack test <dir>` | runs a pack's fixtures |
@@ -767,15 +770,19 @@ Every request is checked in this order, and the first failure ends it.
 | Listener | Rule |
 |---|---|
 | local | No `Origin` header, or the server's own |
-| remote, `tailscale` | The same, and `Tailscale-User-Login` must be the login that owns this Mac. Tailscale Serve sets that header and drops one the caller sent. Funnel never sets it |
-| remote, `funnel` or `cloudflare` | `Authorization: Bearer <token>` |
+| remote, `tailscale` | The same, and `Tailscale-User-Login` must be the login that owns this Mac. Tailscale Serve sets that header and drops one the caller sent. Funnel never sets it. A token may be sent too, and must then be a known one |
+| remote, `funnel` or `cloudflare` | `Authorization: Bearer <token>`, with the token of a device |
 
 The remote listener always leaves out message text. `GET /healthz` skips the second check
 and tells a remote caller only that something is there. `GET /favicon.ico` skips it too and
-returns the logo, because clients fetch a server's icon without the token.
+returns the logo, because clients fetch a server's icon without the token. `POST /api/v1/pair`
+(section 21.6) needs no token either, only on the remote listener, and with `tailscale` it still needs
+the login. Its body is at most 1 KB.
 
-The token is 32 random bytes. It is kept in the login Keychain, compared by hash in constant
-time, and never logged. When it is missing the remote listener stays closed.
+Each device has its own token of 32 random bytes. The ledger keeps only its hash, which is compared
+in constant time. The first token, from before there were devices, is in the login Keychain. The
+server reads it when it starts, so replacing or removing it restarts the installed server. No token
+is ever logged. `passbook expose` makes none, and the remote listener opens without any.
 
 ### 17.3 Addresses
 
@@ -958,7 +965,11 @@ Methods that change something run one after the other. The rest do not wait.
 | `statements`, `import.*` | section 19.4 |
 | `settings`, `settings.set` | section 19.3 |
 | `sharing.set` | as `passbook expose` with `tailscale`, `funnel`, `cloudflare` or `off` |
-| `token`, `token.new` | reads or replaces the token |
+| `token`, `token.new` | reads or replaces the first token |
+| `devices` | the devices, the first token among them, with when each was last here |
+| `device.add` | adds one, and answers with its token, once |
+| `device.pair` | answers with the address to show as a QR code and when it ends |
+| `device.allow`, `device.remove` | changes whether one may change things, or ends its access |
 
 ### 19.3 Settings
 

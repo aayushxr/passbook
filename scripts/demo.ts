@@ -4,7 +4,8 @@
 //
 // makes a home with invented texts, a ledger, a locked statement to import, and a `passbook`
 // that answers the app. That one has no launchd, no network and no other programs, so nothing
-// pressed in the app can change this Mac.
+// pressed in the app can change this Mac. It says that it is shared at a made-up address, so that
+// pairing a device can be shown.
 
 import { chmodSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -12,6 +13,7 @@ import { createApp } from "../src/app/index.ts";
 import { serveLines } from "../src/app/protocol.ts";
 import { collect } from "../src/collect/index.ts";
 import { resolvePaths } from "../src/paths.ts";
+import { writeExposure } from "../src/serve/state.ts";
 import { agentPlist } from "../src/setup/agent.ts";
 import type { System } from "../src/setup/system.ts";
 import { createMessagesDb, type TestMessage } from "../test/helpers/messages-db.ts";
@@ -84,6 +86,12 @@ async function create(wanted: string): Promise<void> {
   createMessagesDb(paths.messagesDb, texts);
   await collect({ paths });
   writeFileSync(paths.launchAgentPlist, agentPlist(binary, paths));
+  writeExposure(paths.exposeFile, {
+    mode: "cloudflare",
+    host: "passbook.example.com",
+    httpsPort: 443,
+    targetPort: 7278,
+  });
   writeFileSync(
     join(dir, "statement.pdf"),
     toPdf(statementPages({ lines, opening }), STATEMENT_PASSWORD),

@@ -12,7 +12,8 @@ leave the machine.
 ## 1. Scope
 
 Section 17 holds milestone 2 and section 18 what is built of milestone 3: savings account
-statements from QNB. Credit card statements are next. Section 19 holds milestone 4.
+statements from QNB. Credit card statements are next. Section 19 holds milestone 4. Section 21 holds
+milestone 5, which is not built yet.
 
 | Milestone | Contents |
 |---|---|
@@ -20,9 +21,11 @@ statements from QNB. Credit card statements are next. Section 19 holds milestone
 | 2 | A local HTTP server with MCP over HTTP and a read-only JSON API, plus `passbook expose` for Tailscale Serve, Tailscale Funnel and Cloudflare Tunnel |
 | 3 | A statement importer that replaces gap rows with real ones and settles pending amounts |
 | 4 | A Mac app to set passbook up, look at the ledger, import statements and choose what is shared |
+| 5 | Categories and notes, changes through the API and MCP, a token for each device, and a way for an app to stay in sync |
 
 Out of scope for all of them: writing to a bank, scraping internet banking, storing bank
-credentials, categories and notes.
+credentials, budgets, and any screen for a phone. An app for those is a project of its own that
+reads passbook through its API (section 21.8).
 
 ## 2. Privacy rules
 
@@ -1037,3 +1040,142 @@ import brings the answer back.
 `gap.name` and `gap.add` save a note and rebuild in one transaction, and refuse one that would
 change nothing. `gap.forget` takes the id of a named row or of a purchase and removes what was said.
 The MCP server and the API only read, as with everything else.
+
+## 21. Categories, changes and sync
+
+Milestone 5 makes passbook something other programs can be built on. It is planned in four steps,
+each of use without the next: categories (21.1 to 21.4), changes from outside (21.5), devices (21.6)
+and sync (21.7). Until a step is built, the sections above describe what passbook does.
+
+### 21.1 The categories
+
+A transaction has one category or none. There are no subcategories and no splits.
+
+| Id | Name | Id | Name |
+|---|---|---|---|
+| `groceries` | Groceries | `travel` | Travel |
+| `eating_out` | Eating out | `entertainment` | Entertainment |
+| `transport` | Transport | `subscriptions` | Subscriptions |
+| `fuel` | Fuel | `family` | Family |
+| `shopping` | Shopping | `gifts` | Gifts and charity |
+| `home` | Home | `fees` | Bank fees |
+| `bills` | Bills | `cash` | Cash |
+| `health` | Health | `transfers` | Transfers |
+| `education` | Education | `income` | Income |
+
+The user can rename or hide a built-in one and add others. An id never changes and is never used
+again, so a rename touches no transaction. Hiding only takes a category out of the lists to choose
+from. One the user added can be deleted, and what was in it is decided again by 21.2.
+
+### 21.2 How a category is chosen
+
+The first of these that gives one decides:
+
+| Order | Decided by | `category_source` |
+|---|---|---|
+| 1 | What the user said about this transaction | `user` |
+| 2 | The user's rule for its shop or person | `rule` |
+| 3 | The shared list of shops, for a kind whose other side is a shop | `list` |
+| 4 | Its kind: `fee` is `fees`, `cash_withdrawal` is `cash`, `transfer_out` and `transfer_in` are `transfers`, `salary` is `income` | `kind` |
+| 5 | None | null |
+
+- "No category" is an answer the user can give in 1 and 2. It stops the search.
+- A person is never looked up in the shared list. A transfer to someone stays in `transfers` until
+  the user has a rule for them.
+- A gap, a declined row and a move between the user's own accounts have no category.
+- A refund is decided like a purchase. Section 10.4 still leaves it out of spending.
+- Saying what a transaction is applies to its shop or person, past and future, unless the user asks
+  for this one alone.
+
+A suggestion from an assistant is not a source of its own. It takes effect only when the assistant
+saves it as a rule, which needs the permission of 21.5.
+
+### 21.3 Rules and the shared list
+
+Names are compared after folding: Unicode compatibility form, capitals to small letters, runs of
+spaces to one, and the trailing branch or terminal number removed.
+
+A user's rule names one folded name, or the start of one. An exact rule comes before a prefix and a
+longer prefix before a shorter one.
+
+`categories/qa.yaml` in the repository is the shared list, compiled into the binary like the packs:
+
+```yaml
+- match: sample market      # the folded name, or its start
+  name: Sample Market       # what to show
+  category: groceries
+```
+
+It holds shops the public can walk into or order from, and never a person, a landlord or an employer.
+People add to it by pull request. A test refuses an unknown category, a name that is not folded and
+two entries that match alike. `name` gives a shop with many branches one name to be grouped by.
+
+### 21.4 What is kept
+
+```
+categories(id PK, name, hidden, added_by_user)      -- built-in ones appear once changed
+category_rules(match, is_prefix, category_id, created_at)
+transaction_notes(transaction_id PK, category_id, sets_category, note, created_at)
+transactions += category_id, category_source, shop
+```
+
+The first three are a source of truth, like `gap_notes`. The columns on `transactions` are derived on
+every rebuild, after section 20, so a change to the shared list reaches old transactions.
+
+`list_transactions` gets the filter `categories`, `get_spending_summary` the group `category`, and
+every transaction `category`, `category_source`, `shop` and `note`. A new tool, `list_categories`, and
+`GET /api/v1/categories` give the list. Spending with no category is a group of its own with a null
+key, so that a total always adds up.
+
+### 21.5 Changes from outside
+
+The API and MCP can change what the user says about the ledger, and nothing else: a category, a rule,
+a note, and what a gap was (section 20). No request can change an amount the bank gave, a text, a
+statement, the config or who has access.
+
+| Address | Tool | Does |
+|---|---|---|
+| `PATCH /api/v1/transactions/{id}` | `update_transaction` | category for this one alone, and note |
+| `PUT`, `DELETE /api/v1/rules/{match}` | `set_category_rule` | the rule for a shop or person |
+| `POST`, `PATCH`, `DELETE /api/v1/categories` | none | the list itself |
+| `PUT`, `DELETE /api/v1/transactions/{id}/gap` | `explain_gap` | names a gap, adds it to a purchase, or forgets it |
+
+- Every change goes through the code the Mac app uses, under the collector's lock, with a rebuild in
+  the same transaction. The answer holds the changed row, or for a rule how many rows it changed.
+- Changes are off until the user turns them on for a device (21.6). MCP over stdio has a switch of its
+  own, `allow_changes` in config, false unless set. A client without permission is not offered the
+  tools and gets 403 from the API.
+- The local listener has no token, and any program on the Mac can reach it. It stays read-only.
+- Each change is logged as its route and status, by rule 3 of section 2.
+
+### 21.6 Devices
+
+One token for everything becomes one for each device: `devices(id, name, token_hash, may_change,
+created_at, last_seen_at)`. The token is shown once and only its hash is kept. Removing a device
+closes it out at the next request. The token from before goes on working, as a read-only device
+called "First token".
+
+The Mac app adds a device and shows a QR code with the address and a code that works once, within five
+minutes. The app on the phone exchanges it for its token, so a photo of the screen is worth nothing
+afterwards. The code never appears in a log. Pairing needs the server to be exposed, and the Mac app
+says so when it is not.
+
+### 21.7 Sync
+
+`GET /api/v1/changes?since=<cursor>` returns the transactions that are new or different, the ids of
+those that are gone, and the next cursor. No cursor means everything. It is needed because a row can
+change or go: a statement settles an amount, a late text fills a gap, a rule moves a category.
+
+A rebuild replaces every row, so it compares old with new and writes the differences to
+`changes(seq, transaction_id, gone)`. A ledger made anew has another `ledger_id`, which is part of the
+cursor. A cursor from another ledger is answered with 410, and the client starts over.
+
+### 21.8 The contract
+
+passbook works alone, and knows of no app. An app is an interface to it: it reads and changes the
+ledger only through `/api/v1`, and decides no category, total or account itself.
+
+`openapi.yaml` in the repository describes the API, and a test checks the server's answers against
+it. Within `v1` a field is never removed, renamed or given another meaning. New ones may appear, and
+a client ignores what it does not know. `GET /api/v1/status` gives the version of passbook and what
+this device may do, so an app can say that passbook needs an update.

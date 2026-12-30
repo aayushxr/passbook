@@ -94,6 +94,13 @@ const SPENDING_SQL =
   `AND kind IN (${quoted(SPENDING_KINDS)}) AND internal = 0 ` +
   "AND (possible_duplicate = 0 OR source = 'statement')";
 
+// Keep the report and its transaction list on the same rule. Refunds are money in.
+// A card payment and a transfer between the person's own accounts are not income.
+const CASH_FLOW_SQL =
+  `((${SPENDING_SQL}) OR (direction = 'credit' AND amount_minor IS NOT NULL ` +
+  `AND status IN (${quoted(SPENDING_STATUSES)}) AND internal = 0 AND kind NOT IN ('card_payment', 'gap') ` +
+  "AND (possible_duplicate = 0 OR source = 'statement')))";
+
 /** Names the rows without a category in a filter. No category has this id. */
 export const NO_CATEGORY = "none";
 
@@ -242,6 +249,9 @@ export interface ListTransactionsParams {
   query?: string;
   /** Keep only rows that count as spending (SPEC 10.4). */
   spendingOnly?: boolean;
+  cashFlowOnly?: boolean;
+  /** The currency of the amount, which can differ from the account currency. */
+  currency?: string;
   /** Default `date`. */
   sortBy?: TransactionSortBy;
   /** Default `desc`. */
@@ -400,6 +410,8 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
     );
   }
   if (params.spendingOnly) where.add(SPENDING_SQL);
+  if (params.cashFlowOnly) where.add(CASH_FLOW_SQL);
+  if (params.currency !== undefined) where.add("currency = ?", params.currency);
   where.categories(params.categories);
 
   const key = SORT_KEYS[by];
@@ -742,6 +754,60 @@ export function spendingSummary(db: Database, params: SpendingSummaryParams): Sp
     }))
     .sort((a, b) => b.count - a.count || (a.currency < b.currency ? -1 : 1));
   return { groupBy, currencies };
+}
+
+export interface CashFlowMonth {
+  month: string;
+  incomingMinor: number;
+  incomingCount: number;
+  outgoingMinor: number;
+  outgoingCount: number;
+}
+
+/** Group in the configured time zone. Never add amounts in different currencies. */
+export function cashFlow(db: Database, params: Omit<SpendingSummaryParams, "groupBy">) {
+  const where = new Where();
+  where.add(CASH_FLOW_SQL);
+  where.dates(params.timezone, params.startDate, params.endDate);
+  where.oneOf("account_id", params.accountIds);
+
+  interface Row {
+    occurred_at: string;
+    currency: string;
+    direction: Direction;
+    amount_minor: number | null;
+  }
+  const rows = db.prepare<Row, Binding[]>(
+    `SELECT occurred_at, currency, direction, amount_minor FROM transactions${where.sql()}`,
+  );
+  const totals = new Map<string, { count: number; months: Map<string, CashFlowMonth> }>();
+  for (const row of rows.iterate(...where.args)) {
+    let entry = totals.get(row.currency);
+    if (!entry) {
+      entry = { count: 0, months: new Map() };
+      totals.set(row.currency, entry);
+    }
+    entry.count++;
+    const month = localDay(row.occurred_at, params.timezone).slice(0, 7);
+    let bucket = entry.months.get(month);
+    if (!bucket) {
+      bucket = { month, incomingMinor: 0, incomingCount: 0, outgoingMinor: 0, outgoingCount: 0 };
+      entry.months.set(month, bucket);
+    }
+    if (row.direction === "credit") {
+      bucket.incomingMinor += row.amount_minor ?? 0;
+      bucket.incomingCount++;
+    } else {
+      bucket.outgoingMinor += row.amount_minor ?? 0;
+      bucket.outgoingCount++;
+    }
+  }
+  return [...totals.entries()]
+    .sort(([a, x], [b, y]) => y.count - x.count || a.localeCompare(b))
+    .map(([currency, { months }]) => ({
+      currency,
+      months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    }));
 }
 
 function localDay(utcIso: string, timezone: string): string {

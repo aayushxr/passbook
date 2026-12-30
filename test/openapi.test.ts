@@ -14,6 +14,7 @@ import {
   createCategoryInput,
   explainGapInput,
   getBalanceHistoryInput,
+  getCashFlowInput,
   getSpendingSummaryInput,
   listChangesInput,
   listTransactionsInput,
@@ -171,6 +172,7 @@ describe("the file", () => {
       "GET /api/v1/accounts/{id}/balances": getBalanceHistoryInput.omit({ account_id: true }),
       "GET /api/v1/transactions": listTransactionsInput,
       "GET /api/v1/changes": listChangesInput,
+      "GET /api/v1/cash-flow": getCashFlowInput,
       "GET /api/v1/spending": getSpendingSummaryInput,
       "PATCH /api/v1/transactions/{id}": updateTransactionInput.omit({ id: true }),
       "PUT /api/v1/transactions/{id}/gap": explainGapInput.omit({ id: true, forget: true }),
@@ -262,6 +264,13 @@ test("every operation answers as the file says, with every field it names", asyn
     expect(spent.currencies).not.toEqual([]);
   }
   await read("/spending?start_date=2025-03-01&end_date=2025-04-01");
+  const flow = await read("/cash-flow?start_date=2025-03-01&end_date=2025-04-01");
+  const qar = flow.currencies.find((c: Json) => c.currency === "QAR");
+  expect(qar.months[0].net_minor).toBe(qar.months[0].incoming_minor - qar.months[0].outgoing_minor);
+  const income = await read(
+    `/transactions?cash_flow_only=true&type=credit&currency=QAR&account_ids=${account}`,
+  );
+  expect(income.transactions.map((row: Json) => row.id)).toEqual([id("e")]);
   await read("/changes?limit=1000");
 
   const phone = await pair(plain.paths, true);

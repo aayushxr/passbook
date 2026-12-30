@@ -347,6 +347,14 @@ paths:
           schema:
             type: array
             items: { type: string, minLength: 1 }
+        - name: currency
+          in: query
+          description: Only transactions with the amount in this currency
+          schema: { $ref: "#/components/schemas/Currency" }
+        - name: cash_flow_only
+          in: query
+          description: True keeps only the rows included in the cash flow report
+          schema: { type: boolean }
         - name: spending_only
           in: query
           description: True keeps only rows that count as spending
@@ -604,6 +612,58 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/cash-flow:
+    get:
+      operationId: getCashFlow
+      summary: Money in and out for each month with activity
+      description: |
+        Outgoing follows the spending report. Incoming includes refunds and other posted or
+        pending credits of known amount. It leaves out moves between your own accounts, card
+        payments, gaps and duplicate texts when the statement counts. Net is incoming minus
+        outgoing. For the underlying transactions use cash_flow_only=true with the same filters.
+      parameters:
+        - $ref: "#/components/parameters/StartDate"
+        - $ref: "#/components/parameters/EndDate"
+        - $ref: "#/components/parameters/AccountIds"
+      responses:
+        "200":
+          description: Monthly amounts and counts, split by the currency of each transaction
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currencies]
+                properties:
+                  currencies:
+                    type: array
+                    description: Busiest currency first. Empty when there is no cash flow
+                    items:
+                      type: object
+                      required: [currency, months]
+                      properties:
+                        currency: { $ref: "#/components/schemas/Currency" }
+                        months:
+                          type: array
+                          description: Oldest first. Only the part within the requested dates is counted
+                          items:
+                            type: object
+                            required: [month, incoming, incoming_minor, incoming_count, outgoing, outgoing_minor, outgoing_count, net, net_minor]
+                            properties:
+                              month: { type: string, description: "YYYY-MM in the ledger time zone" }
+                              incoming: { type: number }
+                              incoming_minor: { type: integer }
+                              incoming_count: { type: integer }
+                              outgoing: { type: number }
+                              outgoing_minor: { type: integer }
+                              outgoing_count: { type: integer }
+                              net: { type: number }
+                              net_minor: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Unavailable" }
 

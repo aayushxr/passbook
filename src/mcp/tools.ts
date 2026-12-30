@@ -11,7 +11,9 @@ import {
   getTransaction,
   ledgerStatus,
   listAccounts,
+  listChanges,
   listTransactions,
+  MAX_CHANGES,
   QueryError,
   spendingSummary,
 } from "../ledger/queries.ts";
@@ -19,6 +21,7 @@ import type { Config } from "../types.ts";
 import {
   presentAccount,
   presentBalanceHistory,
+  presentChanges,
   presentDetail,
   presentPage,
   presentSpending,
@@ -162,6 +165,12 @@ export const getBalanceHistoryInput = z.strictObject({
   end_date: dateInput(END),
 });
 
+/** Only the JSON API has this one (SPEC 21.7). */
+export const listChangesInput = z.strictObject({
+  since: z.string().optional(),
+  limit: z.number().int().min(1).max(MAX_CHANGES).optional(),
+});
+
 // ---------------------------------------------------------------- tools
 
 /** The tools over the ledger in `deps.db`. Bad input throws a `QueryError`. */
@@ -232,6 +241,10 @@ export function createTools({ db, config }: ServerDeps) {
       }
       return presentBalanceHistory(history, timezone);
     },
+
+    /** For the JSON API alone. There is no tool for it. */
+    listChanges: (input: z.infer<typeof listChangesInput>) =>
+      presentChanges(listChanges(db, input), timezone),
 
     listCategories: () => ({ categories: listCategories(db) }),
 

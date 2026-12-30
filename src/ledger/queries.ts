@@ -15,6 +15,7 @@ import type {
   TransactionKind,
   TransactionStatus,
 } from "../types.ts";
+import { getMeta } from "./index.ts";
 import {
   type AccountRecord,
   accountFromRecord,
@@ -33,6 +34,11 @@ import {
  */
 export class QueryError extends Error {
   override name = "QueryError";
+}
+
+/** A cursor for a ledger that is no longer there. The client starts over without one. */
+export class CursorGoneError extends QueryError {
+  override name = "CursorGoneError";
 }
 
 type Binding = string | number;
@@ -470,6 +476,93 @@ export function transactionNames(
        WHERE internal = 0 AND status NOT IN ('inferred', 'declined')`,
     )
     .all();
+}
+
+// ---------------------------------------------------------------- changes
+
+export interface ListChangesParams {
+  /** `cursor` of the answer before. Without one, every transaction there is. */
+  since?: string;
+  /** 1 to 1000. Default 500. */
+  limit?: number;
+}
+
+export interface ChangesPage {
+  /** New or different, with every status. */
+  transactions: Transaction[];
+  /** Ids of transactions that are no longer there. */
+  gone: string[];
+  /** Pass as `since` next time, whether or not there is more now. */
+  cursor: string;
+  more: boolean;
+}
+
+const DEFAULT_CHANGES = 500;
+export const MAX_CHANGES = 1000;
+const CHANGES_CURSOR_VERSION = 1;
+
+function encodeChangesCursor(ledgerId: string, seq: number): string {
+  return Buffer.from(JSON.stringify([CHANGES_CURSOR_VERSION, ledgerId, seq])).toString("base64url");
+}
+
+function decodeChangesCursor(text: string): { ledgerId: string; seq: number } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+  } catch {
+    parsed = null;
+  }
+  if (Array.isArray(parsed) && parsed.length === 3) {
+    const [version, ledgerId, seq] = parsed as unknown[];
+    if (
+      version === CHANGES_CURSOR_VERSION &&
+      typeof ledgerId === "string" &&
+      typeof seq === "number" &&
+      Number.isSafeInteger(seq) &&
+      seq >= 0
+    ) {
+      return { ledgerId, seq };
+    }
+  }
+  throw new QueryError("since is not a cursor this server issued");
+}
+
+/**
+ * What changed after a cursor, oldest change first (SPEC 21.7). A transaction that changes
+ * while a client is between pages moves to the end, so the client still gets to it.
+ */
+export function listChanges(db: Database, params: ListChangesParams): ChangesPage {
+  const limit = params.limit ?? DEFAULT_CHANGES;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_CHANGES) {
+    throw new QueryError(`limit must be a whole number from 1 to ${MAX_CHANGES}`);
+  }
+  const since = params.since === undefined ? null : decodeChangesCursor(params.since);
+  return snapshot(db, () => {
+    const ledgerId = getMeta(db, "ledger_id");
+    if (ledgerId === null) throw new Error("the ledger has no ledger_id");
+    const newest =
+      db.query<{ seq: number | null }, []>("SELECT MAX(seq) AS seq FROM changes").get()?.seq ?? 0;
+    // A number this ledger has not reached is from before an older copy was put back.
+    if (since && (since.ledgerId !== ledgerId || since.seq > newest)) {
+      throw new CursorGoneError("since is from another ledger. Start over without it");
+    }
+    // One row more than asked for shows whether there is more.
+    const records = db
+      .query<TransactionRecord & { seq: number; transaction_id: string; gone: number }, number[]>(
+        `SELECT seq, transaction_id, gone, ${TRANSACTION_COLUMNS}
+         FROM changes LEFT JOIN transactions ON id = transaction_id
+         WHERE seq > ?${since ? "" : " AND gone = 0"} ORDER BY seq LIMIT ?`,
+      )
+      .all(since?.seq ?? 0, limit + 1);
+    const page = records.slice(0, limit);
+    const more = records.length > limit;
+    return {
+      transactions: page.filter((r) => r.gone === 0).map(transactionFromRecord),
+      gone: page.filter((r) => r.gone !== 0).map((r) => r.transaction_id),
+      cursor: encodeChangesCursor(ledgerId, more ? (page.at(-1)?.seq ?? newest) : newest),
+      more,
+    };
+  });
 }
 
 // ---------------------------------------------------------------- get_spending_summary

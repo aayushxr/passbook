@@ -5,6 +5,7 @@ import type { RecordedPacks } from "../ledger/index.ts";
 import {
   type AccountSummary,
   type BalanceHistory,
+  type ChangesPage,
   isSpending,
   type LedgerStatus,
   type SpendingSummary,
@@ -111,6 +112,15 @@ export function presentPage(page: TransactionPage, timezone: string) {
     transactions: page.transactions.map((t) => presentTransaction(t, timezone)),
     count: page.count,
     next_cursor: page.nextCursor,
+  };
+}
+
+export function presentChanges(page: ChangesPage, timezone: string) {
+  return {
+    transactions: page.transactions.map((t) => presentTransaction(t, timezone)),
+    gone: page.gone,
+    cursor: page.cursor,
+    more: page.more,
   };
 }
 

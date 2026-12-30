@@ -1,11 +1,12 @@
 // The read-only JSON API (SPEC 17.3): the tools of src/mcp/tools.ts as GET requests.
 
 import { z } from "zod";
-import { QueryError } from "../ledger/queries.ts";
+import { CursorGoneError, QueryError } from "../ledger/queries.ts";
 import {
   type createTools,
   getBalanceHistoryInput,
   getSpendingSummaryInput,
+  listChangesInput,
   listTransactionsInput,
   NotFoundError,
 } from "../mcp/tools.ts";
@@ -41,6 +42,8 @@ export function apiCall(url: URL): ApiCall | null {
         route: path,
         run: (t) => t.listTransactions(parseQuery(listTransactionsInput, query)),
       };
+    case "/api/v1/changes":
+      return { route: path, run: (t) => t.listChanges(parseQuery(listChangesInput, query)) };
     case "/api/v1/spending":
       return {
         route: path,
@@ -68,6 +71,7 @@ export function apiCall(url: URL): ApiCall | null {
 /** The answer for an error that is the caller's doing, or null for any other. */
 export function callerError(error: unknown): { status: number; error: string } | null {
   if (error instanceof NotFoundError) return { status: 404, error: error.message };
+  if (error instanceof CursorGoneError) return { status: 410, error: error.message };
   if (error instanceof QueryError) return { status: 400, error: error.message };
   return null;
 }

@@ -114,6 +114,11 @@ public struct Transaction: Decodable, Sendable, Equatable, Identifiable {
     public let possibleDuplicate: Bool
     /// The part of `amount` that came from gaps the user added.
     public let addedAmount: Decimal?
+    /// On a transfer whose fee has a row of its own. `amount` does not include it.
+    public let feeAmount: Decimal?
+    public let feeId: String?
+    /// On such a fee, the transfer it was for.
+    public let feeOf: String?
     public let textAmount: Decimal?
     public let textCurrency: String?
     public let foreignAmount: Decimal?
@@ -132,6 +137,14 @@ public struct Transaction: Decodable, Sendable, Equatable, Identifiable {
     /// Below zero for money out.
     public var signedAmount: Decimal? { amount.map { direction == "debit" ? -$0 : $0 } }
     public var isMoneyIn: Bool { direction == "credit" }
+}
+
+extension Collection<Transaction> {
+    /// Without the fees whose transfer is here too, since its line says the fee.
+    public var withFeesOnTransfers: [Transaction] {
+        let ids = Set(map(\.id))
+        return filter { row in row.feeOf.map { !ids.contains($0) } ?? true }
+    }
 }
 
 public struct Category: Decodable, Sendable, Equatable, Identifiable {

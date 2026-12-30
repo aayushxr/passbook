@@ -78,6 +78,17 @@ export interface PackTemplate {
   set?: TemplateFields;
 }
 
+/** A fee the bank sends a text of its own about, apart from the transfer it was for. */
+export interface PackFee {
+  /** The template of the transfer. */
+  transfer: string;
+  /** The template of the fee's text, which does not say what it was for. */
+  fee: string;
+  /** The largest amount, in the pack's currency, that is taken for the fee. */
+  upToMinor: number;
+  currency: string;
+}
+
 export interface Pack {
   id: string;
   name: string;
@@ -90,6 +101,8 @@ export interface Pack {
   senders: string[];
   labels: PackLabel[];
   templates: PackTemplate[];
+  /** Absent when the pack names none. */
+  fees?: PackFee[];
   /** How to read the bank's statements. Absent when the pack describes none. */
   statements?: StatementLayout[];
   /** SHA-256 of the pack file's text. Changes when the pack changes. */
@@ -328,6 +341,11 @@ export interface Transaction {
    * Below zero when money came back. Null without one.
    */
   addedMinor: number | null;
+  /** On a transfer whose fee has a row of its own: that row, and its amount. */
+  feeId: string | null;
+  feeMinor: number | null;
+  /** On such a fee: the transfer it was for. */
+  feeOf: string | null;
   /** Null without one, and until section 21 of the SPEC has been applied. */
   categoryId: string | null;
   /** What decided the category. Null when nothing did. */
@@ -417,7 +435,7 @@ export interface MatchedMessage {
 }
 
 /** What the derivation needs to know about a pack. */
-export type PackFacts = Pick<Pack, "id" | "currency" | "labels">;
+export type PackFacts = Pick<Pack, "id" | "currency" | "labels" | "fees">;
 
 /** `PackFacts` kept in the ledger, for messages whose pack does not load or is gone. */
 export interface KnownPack extends PackFacts {

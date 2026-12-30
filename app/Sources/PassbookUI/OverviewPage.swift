@@ -12,7 +12,7 @@ struct OverviewPage: View {
                     Notice(overview: overview)
                     Spent(overview: overview)
                     Accounts()
-                    Latest(rows: overview.recent)
+                    Latest(rows: overview.recent.withFeesOnTransfers)
                 } else if let error = model.loadError {
                     Label(error, systemImage: "exclamationmark.triangle")
                 }

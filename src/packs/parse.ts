@@ -1,5 +1,6 @@
 // Reads a pack file into a `Pack`, checking everything a pack author can get wrong (SPEC 6.1).
 
+import { toMinorUnits } from "../money.ts";
 import { senderKey, sha256 } from "../text.ts";
 import { isTimezone } from "../time.ts";
 import type {
@@ -9,6 +10,7 @@ import type {
   EventStatus,
   LabelKind,
   Pack,
+  PackFee,
   PackLabel,
   PackTemplate,
   TemplateFields,
@@ -28,8 +30,10 @@ const PACK_KEYS = [
   "senders",
   "labels",
   "templates",
+  "fees",
   "statements",
 ];
+const FEE_KEYS = ["transfer", "fee", "up_to"];
 const LABEL_KEYS = ["prefix", "kind"];
 const TEMPLATE_KEYS = [
   "id",
@@ -157,6 +161,37 @@ function parseTemplate(entry: unknown, fail: Fail): PackTemplate {
   return template;
 }
 
+function parseFees(
+  value: unknown,
+  templates: PackTemplate[],
+  currency: string,
+  fail: Fail,
+): PackFee[] {
+  if (!Array.isArray(value)) return fail("fees must be a list");
+  return value.map((entry) => {
+    if (!isMapping(entry)) return fail("each fee must be a mapping with transfer, fee and up_to");
+    rejectUnknownKeys(entry, FEE_KEYS, (problem) => fail(`fee: ${problem}`));
+    const named = (key: "transfer" | "fee", kinds: TemplateKind[]) => {
+      const template = templates.find(({ id }) => id === entry[key]);
+      if (!template || !kinds.includes(template.kind)) {
+        return fail(`fee: ${key} must be the id of a template of kind ${kinds.join(" or ")}`);
+      }
+      return template.id;
+    };
+    const limit = entry.up_to;
+    const upToMinor = typeof limit === "number" ? toMinorUnits(String(limit), currency) : undefined;
+    if (upToMinor === undefined || upToMinor <= 0) {
+      return fail(`fee: up_to must be an amount of ${currency} above zero`);
+    }
+    return {
+      transfer: named("transfer", ["transfer_out"]),
+      fee: named("fee", ["debit", "fee"]),
+      upToMinor,
+      currency,
+    };
+  });
+}
+
 /**
  * Reads a pack file. `sourceName` is how errors name the pack, its path or its directory.
  * Throws `PackError` with a message that names the pack, the template and the problem.
@@ -216,6 +251,9 @@ export function parsePack(yamlText: string, sourceName: string): Pack {
     senders,
     labels,
     templates,
+    ...(document.fees !== undefined && {
+      fees: parseFees(document.fees, templates, currency, fail),
+    }),
     ...(document.statements !== undefined && {
       statements: parseStatements(document.statements, EVENT_KINDS, fail),
     }),

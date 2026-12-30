@@ -27,7 +27,7 @@ struct TransactionsPage: View {
                 Section {
                     ForEach(month.entries, id: \.row.id) { entry in
                         LedgerRow(row: entry.row, date: entry.date, columns: columns).tag(entry.row.id)
-                            .task { if entry.row.id == rows.last?.id { await loadMore() } }
+                            .task { if entry.row.id == lastShown { await loadMore() } }
                     }
                 } header: {
                     LedgerHeader(month: month.month, columns: columns)
@@ -104,6 +104,8 @@ struct TransactionsPage: View {
         next = page.nextCursor
     }
 
+    private var lastShown: String? { rows.withFeesOnTransfers.last?.id }
+
     private struct Entry {
         let row: Transaction
         /// Only on the first line of a day, as in a bank book.
@@ -115,7 +117,7 @@ struct TransactionsPage: View {
         calendar.timeZone = model.timezone
         var months: [(month: Date, entries: [Entry])] = []
         var lastDay: Date?
-        for row in rows {
+        for row in rows.withFeesOnTransfers {
             let day = calendar.startOfDay(for: row.occurredAt)
             let month = calendar.dateInterval(of: .month, for: day)?.start ?? day
             if months.last?.month != month { months.append((month, [])) }
@@ -222,6 +224,7 @@ private struct LedgerRow: View {
         if row.hasTime {
             parts.append(row.occurredAt.formatted(Date.FormatStyle(timeZone: model.timezone).hour().minute()))
         }
+        if let fee = row.feeAmount { parts.append(String(localized: "\(model.money(fee, row.currency)) fee")) }
         return parts.joined(separator: " · ")
     }
 
@@ -359,6 +362,19 @@ struct TransactionDetail: View {
                 if row.source == "text", let reference = row.reference {
                     LabeledContent("Reference") { Text(reference).textSelection(.enabled) }
                 }
+            }
+        }
+        if let fee = row.feeAmount, let id = row.feeId {
+            Section("Fee") {
+                LabeledContent("Charged apart", value: model.money(fee, row.currency))
+                LabeledContent("With the fee", value: model.money(row.amount.map { $0 + fee }, row.currency))
+                Button("Show the fee") { model.picked = id }
+            }
+        }
+        if let transfer = row.feeOf {
+            Section("Fee") {
+                Text("Your bank charged this for a transfer.").foregroundStyle(.secondary)
+                Button("Show the transfer") { model.picked = transfer }
             }
         }
         if let added = row.addedAmount {

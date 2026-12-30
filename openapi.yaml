@@ -1181,6 +1181,19 @@ components:
             zero when money came back
         added_amount_minor:
           type: integer
+        fee_amount:
+          type: number
+          description: |
+            Only on a transfer whose fee has a row of its own, `fee_id`. `amount` does not include it,
+            and that row counts as spending by itself
+        fee_amount_minor:
+          type: integer
+        fee_id:
+          type: string
+          description: The row of the fee
+        fee_of:
+          type: string
+          description: Only on such a fee, the id of the transfer it was for
         text_amount:
           type: [number, "null"]
           description: |

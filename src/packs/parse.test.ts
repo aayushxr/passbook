@@ -465,3 +465,34 @@ describe("the statements of a pack", () => {
     expect(() => parse(over)).toThrow(problem);
   });
 });
+
+describe("the fees of a pack", () => {
+  const templates = [
+    { id: "sent", kind: "transfer_out", text: "Sent {amount:money}" },
+    { id: "debited", kind: "debit", text: "Debited {amount:money}" },
+  ];
+  const fee = { transfer: "sent", fee: "debited", up_to: 2.5 };
+  const withFees = (fees: unknown): Json => ({ ...base(), templates, fees });
+
+  test("are read with the limit in minor units", () => {
+    expect(parsePack(JSON.stringify(withFees([fee])), "sbx.yaml").fees).toEqual([
+      { transfer: "sent", fee: "debited", upToMinor: 250, currency: "QAR" },
+    ]);
+  });
+
+  test.each([
+    ["fees must be a list", {}],
+    ["each fee must be a mapping", ["sent"]],
+    ["unknown key amount", [{ ...fee, amount: 1 }]],
+    [
+      "transfer must be the id of a template of kind transfer_out",
+      [{ ...fee, transfer: "debited" }],
+    ],
+    ["fee must be the id of a template of kind debit or fee", [{ ...fee, fee: "nothing" }]],
+    ["up_to must be an amount of QAR above zero", [{ ...fee, up_to: 0 }]],
+    ["up_to must be an amount of QAR above zero", [{ ...fee, up_to: 0.123 }]],
+    ["up_to must be an amount of QAR above zero", [{ ...fee, up_to: "5" }]],
+  ])("%s", (problem, fees) => {
+    expect(errorOf(withFees(fees))).toContain(problem);
+  });
+});

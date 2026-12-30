@@ -194,6 +194,10 @@ templates:
 followed by digits, for example `SAVPLUS1`. `kind` is `deposit`, `debit_card` or
 `credit_card`.
 
+`fees` is optional and names the texts that hold the fee of a transfer (section 10.5), by the ids
+of the two templates and the largest amount that is taken for a fee:
+`{ transfer: fawran-transfer-out, fee: account-debited, up_to: 5.00 }`.
+
 ### 6.2 Templates
 
 A template has an `id`, a `kind`, and either `text` or `regex`.
@@ -360,6 +364,7 @@ transactions(id, message_guid, bank, account_id, card_id,
              foreign_amount_minor, foreign_currency,
              statement_name, possible_duplicate,
              added_minor,    -- the part that came from gaps, section 20
+             fee_id, fee_minor, fee_of,   -- a transfer and its fee, section 10.5
              category_id, category_source, shop, note,   -- section 21
              position)       -- order of derivation, which breaks ties in time
 ```
@@ -574,6 +579,18 @@ A transaction counts as spending when its direction is debit, its status is `pos
 and `internal` is 0. Declined rows, gap rows and credits never count, nor does a text that is
 `not_on_statement`. When a text and a statement row are marked `possible_duplicate`, only the
 statement's counts.
+
+### 10.5 Fees of a transfer
+
+A bank can charge for a transfer in a text of its own that does not say what it was for. A pack
+lists such pairs under `fees` (section 6.1). After the statements are laid over the rows, a row
+of the `fee` template becomes the fee of a row of the `transfer` template when both are on the same
+account, at most a minute apart in either order, and its amount is at most `up_to` in the pack's
+currency. A row that is declined, `not_on_statement`, a possible duplicate or `internal` is no fee.
+Nearer pairs come first, and each row is in one pair.
+
+The fee gets the kind `fee` and the transfer's id in `fee_of`. The transfer gets `fee_id` and
+`fee_minor`, and its own amount stays as it is. Both rows stay, because the bank lists both, and each counts as spending.
 
 ## 11. Config
 

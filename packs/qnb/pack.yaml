@@ -9,6 +9,9 @@ labels:
   - { prefix: ESAVERS, kind: deposit }
   - { prefix: MDEBIT, kind: debit_card }
   - { prefix: VISA, kind: credit_card }
+# The fee of a Fawran transfer comes as a debit that does not say what it was for.
+fees:
+  - { transfer: fawran-transfer-out, fee: account-debited, up_to: 5.00 }
 templates:
   # Card purchases. The bank adds "approx." to an amount that is not final, and ends the
   # location with "* PENDING" while the purchase has not settled.

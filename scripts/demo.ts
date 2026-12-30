@@ -196,6 +196,14 @@ function invent(now: Date) {
         `Your funds transfer request using Fawran has been processed successfully, details: \n\nTo Alias: samplelandlord \nAmount: QAR 4500 \nThe Available Balance is: QAR ${balance}\n\nIn case this transaction is suspicious please call 40010020.`,
       ["1", "SAMPLE LANDLORD", "22"],
     );
+    move(
+      1,
+      11,
+      -50,
+      "Charges/Fees",
+      (balance, day) =>
+        `Your account was debited, Details:\n\nAccount Number: SAVPLUS1\nAmount: QAR .5\nDate: ${day}\nAvailable Balance: ${balance}\n\nThank you,`,
+    );
     debitCard(2, 10, 6_350, "PALM GROCERY DOHA");
     creditCard(3, 20, 18_900, "LANTERN BOOKS");
     // Last month and this one each have money that moved without a text.

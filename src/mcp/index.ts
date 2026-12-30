@@ -43,6 +43,11 @@ const GAP_RULE =
   "with `source` `manual`. One they added to a purchase is part of that purchase's `amount`, " +
   "and `added_amount` says how much of it.";
 
+const FEE_RULE =
+  "A bank can charge for a transfer apart from it. Such a fee is a row of its own of kind `fee`, " +
+  "and `fee_of` is the id of its transfer. The transfer has `fee_amount`, which its `amount` does " +
+  "not include. Both rows count as spending, so do not add `fee_amount` to a total.";
+
 const CATEGORY_RULE =
   "`category` is an id from list_categories, which has the names the user sees. " +
   "`category_source` says what decided it: `user` (the user, for this one), `rule` (the user, " +
@@ -82,6 +87,7 @@ const instructions = (timezone: string, mayChange: boolean): string =>
     `${timeRule(timezone)} Date filters are calendar dates in the same timezone, start ` +
       "inclusive and end exclusive.",
     GAP_RULE,
+    FEE_RULE,
     STATEMENT_RULE,
     SPENDING_RULE,
     CATEGORY_RULE,
@@ -143,6 +149,7 @@ const listTransactionsDescription = (timezone: string): string =>
       "out unless `statuses` names `declined`. Internal moves are returned and " +
       "marked `internal`.",
     GAP_RULE,
+    FEE_RULE,
     `\`spending_only\` keeps only rows that count as spending. ${SPENDING_RULE}`,
   ].join("\n\n");
 
@@ -157,6 +164,7 @@ const getTransactionDescription = (includeMessageText: boolean, timezone: string
         : ". This server does not return the text of the bank message."),
     `${MONEY_RULE} ${timeRule(timezone)}`,
     GAP_RULE,
+    FEE_RULE,
   ].join("\n\n");
 
 const getSpendingSummaryDescription = (timezone: string): string =>

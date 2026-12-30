@@ -116,6 +116,21 @@ import Testing
         #expect(model.revision <= shown + 1)
     }
 
+    @Test func showsAFeeOnItsTransfer() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        let page: TransactionPage = try await model.client.call("transactions", ["limit": 100])
+        let fee = try #require(page.transactions.first { $0.feeOf != nil })
+        let transfer = try #require(page.transactions.first { $0.id == fee.feeOf })
+        #expect(fee.kind == "fee")
+        #expect(transfer.feeId == fee.id)
+        #expect(transfer.feeAmount == 0.5)
+        #expect(transfer.amount == 4500)
+        #expect(!page.transactions.withFeesOnTransfers.contains(fee))
+        // By itself, as when only fees are shown, it has a line of its own.
+        #expect([fee].withFeesOnTransfers == [fee])
+    }
+
     @Test func putsAShopInACategory() async throws {
         let demo = try Demo()
         let model = try await demo.model()

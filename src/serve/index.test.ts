@@ -223,6 +223,46 @@ describe("the JSON API", () => {
   });
 });
 
+describe("/api/v1/changes", () => {
+  const CHANGES = "/api/v1/changes";
+
+  test("gives pages that a cursor joins, and each row as list_transactions does", async () => {
+    const all = (await call("local", CHANGES)).body;
+    expect(Object.keys(all)).toEqual(["transactions", "gone", "cursor", "more"]);
+    expect(all).toMatchObject({ gone: [], more: false });
+    const listed = (await call("local", "/api/v1/transactions?kinds=gap")).body.transactions;
+    expect(all.transactions).toContainEqual(listed[0]);
+    expect(all.transactions.map((t: { status: string }) => t.status)).toContain("declined");
+
+    const first = (await call("local", `${CHANGES}?limit=2`)).body;
+    expect(first.more).toBe(true);
+    const rest = (await call("funnel", `${CHANGES}?since=${first.cursor}&limit=1000`)).body;
+    expect([...first.transactions, ...rest.transactions]).toEqual(all.transactions);
+    expect(rest.cursor).toBe(all.cursor);
+  });
+
+  test("never holds message text, even on this Mac", async () => {
+    home.writeConfig("include_message_text = true\n");
+    expect(JSON.stringify((await call("local", CHANGES)).body)).not.toContain(TEXT_MARK);
+  });
+
+  test("answers 410 for another ledger's cursor and 400 for one it cannot read", async () => {
+    const other = Buffer.from(JSON.stringify([1, "another", 1])).toString("base64url");
+    for (const [query, status] of [
+      [`since=${other}`, 410],
+      ["since=nonsense", 400],
+      ["since=", 400],
+      ["limit=0", 400],
+      ["limit=1001", 400],
+      ["cursor=x", 400],
+    ] as const) {
+      const answer = await call("local", `${CHANGES}?${query}`);
+      expect(answer.status).toBe(status);
+      expect(Object.keys(answer.body)).toEqual(["error"]);
+    }
+  });
+});
+
 describe("message text", () => {
   test("stays on this Mac, whatever the config says", async () => {
     home.writeConfig("include_message_text = true\n");

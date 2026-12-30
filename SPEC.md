@@ -791,10 +791,11 @@ repeated. An unknown parameter is an error.
 | `/api/v1/transactions/{id}` | `get_transaction` |
 | `/api/v1/spending` | `get_spending_summary` |
 | `/api/v1/categories` | `list_categories` |
+| `/api/v1/changes` | none, see section 21.7 |
 | `/api/v1/status` | `get_status` |
 
-An error is `{"error": "<one line>"}` with status 400, 401, 403, 404, 405, 500 or 503. No
-response may be cached. For the remote listener the log has one line per request: method,
+An error is `{"error": "<one line>"}` with status 400, 401, 403, 404, 405, 410, 500 or 503.
+No response may be cached. For the remote listener the log has one line per request: method,
 route with its ids left out, and status.
 
 ### 17.4 Exposing it

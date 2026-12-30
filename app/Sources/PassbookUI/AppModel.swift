@@ -212,6 +212,27 @@ public final class AppModel {
         await refresh()
     }
 
+    // MARK: Banks and accounts
+
+    /// A bank's id, or an account's.
+    func removeFromLedger(_ id: String) async {
+        let removed = await attempt { try await self.client.run("ledger.remove", ["id": .string(id)]) }
+        // A filter on an account that is gone would show nothing, and why would not be clear.
+        if removed {
+            filter.accountId = nil
+            picked = nil
+        }
+        await refreshRows()
+    }
+
+    func putBack(_ id: String) async {
+        await attempt {
+            let run: RunResult = try await self.client.call("ledger.restore", ["id": .string(id)])
+            if !run.ok { self.alert = run.problem }
+        }
+        await refreshRows()
+    }
+
     // MARK: Gaps
 
     func nameGap(_ gap: Transaction, kind: String, name: String, date: Date) async {

@@ -456,6 +456,29 @@ describe("saying what a gap was", () => {
   });
 });
 
+describe("removing from the ledger", () => {
+  test("a bank goes, takes no statement, and comes back from Messages", async () => {
+    const { call } = app();
+    const { accounts } = await call("overview");
+    await call("ledger.remove", { id: "qnb" });
+    expect((await call("overview")).accounts).toEqual([]);
+    expect((await call("settings")).removed).toEqual(["qnb"]);
+    const opening = call("import.open", { file: file(), password: PASSWORD });
+    await expect(opening).rejects.toThrow("you removed qnb");
+    expect(await call("ledger.restore", { id: "qnb" })).toMatchObject({ ok: true });
+    expect((await call("overview")).accounts).toEqual(accounts);
+  });
+
+  test("another statement of a removed account is refused", async () => {
+    const { call } = app();
+    const { id } = await call("import.open", { file: file(), password: PASSWORD });
+    await call("ledger.remove", { id: "qnb:SAVPLUS1" });
+    const saving = call("import.save", { id, account_id: "qnb:SAVPLUS1" });
+    await expect(saving).rejects.toThrow("you removed qnb:SAVPLUS1");
+    expect((await call("statements")).statements).toEqual([]);
+  });
+});
+
 describe("categories and notes", () => {
   type Call = (method: string, params?: unknown) => Json;
   const row = async (call: Call, query: string) =>

@@ -354,6 +354,8 @@ accounts(id, bank, label, kind, currency, nickname, credit_limit_minor, limit_id
 
 cards(id, bank, label, kind, account_id, link_source)
 
+removed(id PK, removed_at)   -- banks and accounts the user took out, section 22
+
 transactions(id, message_guid, bank, account_id, card_id,
              kind, direction, status, amount_minor, currency, approximate,
              merchant, counterparty, balance_minor, balance_currency, reference,
@@ -682,6 +684,8 @@ without a text, not a transaction the bank reported.
 | `passbook import <file>` | adds a bank statement, after showing what it changes (section 18) |
 | `passbook import list` | the statements added so far |
 | `passbook import undo <id>` | takes one out again |
+| `passbook remove <id>` | takes a bank or an account out of the ledger, after asking (section 22) |
+| `passbook remove list`, `remove undo <id>` | the ids and what is removed, and letting one in again |
 | `passbook mcp` | the stdio MCP server |
 | `passbook serve [install \| uninstall]` | the HTTP server, or its launchd agent (section 17) |
 | `passbook expose [status]` | whether the server is running and who can reach it |
@@ -1004,6 +1008,7 @@ Methods that change something run one after the other. The rest do not wait.
 | `transaction.note` | what the user wrote about it |
 | `unmatched` | the messages no template matched, by sender |
 | `collect` | one collector run |
+| `ledger.remove`, `ledger.restore` | section 22. `settings` lists the ids as `removed` |
 | `setup`, `uninstall` | as the commands. `setup` answers with the name of the run's error and does not open System Settings, which the app does itself |
 | `command.link` | makes `~/.local/bin/passbook` a link to the app's binary. It replaces an older passbook once the app's own collector is installed, and never another program |
 | `claude.connect` | registers the app's binary with Claude Code |
@@ -1311,3 +1316,24 @@ Within `v1` a field is never removed, renamed or given another meaning. New fiel
 values where the file lists those of an answer, and a client accepts what it does not know.
 `GET /api/v1/status` gives the `version` of passbook and whether this device `may_change`, so an
 app can say that passbook needs an update.
+
+## 22. Removing a bank or an account
+
+The user can take a bank out of the ledger, or one account or credit card, in the Mac app or with
+`passbook remove`. The API and MCP cannot. `removed` holds the ids: a pack id for a bank, and an
+account id, with its colon, for an account.
+
+**A bank** is deleted: its messages, its statements, and what the user said about its transactions.
+Freed pages are overwritten and the write-ahead log is emptied. The collector stores nothing from
+the bank while it is removed. Transfers to it from another bank count as spending from then on,
+because the other side is gone.
+
+**An account** is left out at the very end of a rebuild, with its cards and transactions, and so
+is in no answer of the API, MCP or the app. Its messages and statements stay in the file. Without
+them a card that shares its limit would show gaps, and a payment of a card would look like
+spending. New messages are kept for the same reason.
+
+A statement of something removed is refused. Putting an account back shows it again at once, with
+its notes. Putting a bank back makes the next run read Messages from the start (section 9), so what
+Messages no longer has stays gone, and statements have to be imported again. Settings in the
+config are not touched by either.

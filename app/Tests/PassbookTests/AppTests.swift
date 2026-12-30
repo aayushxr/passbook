@@ -131,6 +131,27 @@ import Testing
         #expect([fee].withFeesOnTransfers == [fee])
     }
 
+    @Test func removesACardAndABankAndPutsThemBack() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        let before = try #require(model.overview?.accounts)
+        model.filter.accountId = "qnb:VISA2"
+        await model.removeFromLedger("qnb:VISA2")
+        #expect(model.alert == nil)
+        #expect(model.filter.accountId == nil)
+        #expect(model.overview?.accounts.map(\.id) == before.map(\.id).filter { $0 != "qnb:VISA2" })
+        #expect(model.settings?.removed == ["qnb:VISA2"])
+        await model.putBack("qnb:VISA2")
+        #expect(model.overview?.accounts == before)
+
+        await model.removeFromLedger("qnb")
+        #expect(model.overview?.accounts == [])
+        #expect(model.phase == .ready)
+        await model.putBack("qnb")
+        #expect(model.alert == nil)
+        #expect(model.overview?.accounts == before)
+    }
+
     @Test func putsAShopInACategory() async throws {
         let demo = try Demo()
         let model = try await demo.model()

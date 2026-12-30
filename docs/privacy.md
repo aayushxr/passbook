@@ -105,6 +105,8 @@ Two commands work with messages the ledger holds no text for. Both run only when
 
 Deleting a text in Messages does not remove it from the ledger if it has already matched.
 
+To delete one bank, remove it in the app under Settings, Accounts, or run `passbook remove <bank>`. That deletes its texts, statements, notes and transactions, and passbook keeps nothing more from it. The texts in Messages stay. Removing a single account or card only hides it: its texts stay in the ledger file, because the balances of your other accounts are worked out with them. An app that already copied the transactions drops them the next time it syncs.
+
 To delete everything, close your MCP client, run `passbook uninstall`, then remove the files:
 
 ```sh

@@ -1,0 +1,704 @@
+# Shops the public can walk into or order from, and what their purchases usually are (SPEC 21.3).
+# Never add a person, a landlord or an employer, and never copy a name from your own texts without
+# checking that it is a public shop. `match` is the start of the name, in small letters and with a
+# space for every other sign: "MCDONALD'S-12" is "mcdonald s". The longest match wins.
+
+- match: al meera
+  name: Al Meera
+  category: groceries
+- match: al rawabi hypermarket
+  name: Al Rawabi
+  category: groceries
+- match: ansar gallery
+  name: Ansar Gallery
+  category: groceries
+- match: baladna
+  name: Baladna
+  category: groceries
+- match: carrefour
+  name: Carrefour
+  category: groceries
+- match: family food center
+  name: Family Food Centre
+  category: groceries
+- match: family food centre
+  name: Family Food Centre
+  category: groceries
+- match: geant
+  name: Géant
+  category: groceries
+- match: grand hypermarket
+  name: Grand Hypermarket
+  category: groceries
+- match: grand mall hypermarket
+  name: Grand Mall
+  category: groceries
+- match: instacart
+  name: Instacart
+  category: groceries
+- match: lulu hypermarket
+  name: LuLu
+  category: groceries
+- match: lulu
+  name: LuLu
+  category: groceries
+- match: meera
+  name: Al Meera
+  category: groceries
+- match: megamart
+  name: Megamart
+  category: groceries
+- match: monoprix
+  name: Monoprix
+  category: groceries
+- match: quality hypermarket
+  name: Quality Hypermarket
+  category: groceries
+- match: quality mall
+  name: Quality Hypermarket
+  category: groceries
+- match: retail mart
+  name: Retail Mart
+  category: groceries
+- match: safari hypermarket
+  name: Safari
+  category: groceries
+- match: spar
+  name: Spar
+  category: groceries
+- match: tesco
+  name: Tesco
+  category: groceries
+- match: waitrose
+  name: Waitrose
+  category: groceries
+
+- match: baskin robbins
+  name: Baskin Robbins
+  category: eating_out
+- match: burger king
+  name: Burger King
+  category: eating_out
+- match: careem food
+  name: Careem
+  category: eating_out
+- match: caribou coffee
+  name: Caribou Coffee
+  category: eating_out
+- match: cheesecake factory
+  name: The Cheesecake Factory
+  category: eating_out
+- match: cinnabon
+  name: Cinnabon
+  category: eating_out
+- match: cold stone
+  name: Cold Stone
+  category: eating_out
+- match: costa coffee
+  name: Costa Coffee
+  category: eating_out
+- match: deliveroo
+  name: Deliveroo
+  category: eating_out
+- match: dominos
+  name: "Domino's"
+  category: eating_out
+- match: dunkin
+  name: "Dunkin'"
+  category: eating_out
+- match: five guys
+  name: Five Guys
+  category: eating_out
+- match: flat white
+  name: Flat White
+  category: eating_out
+- match: hardees
+  name: "Hardee's"
+  category: eating_out
+- match: jollibee
+  name: Jollibee
+  category: eating_out
+- match: keeta
+  name: Keeta
+  category: eating_out
+- match: kfc
+  name: KFC
+  category: eating_out
+- match: krispy kreme
+  name: Krispy Kreme
+  category: eating_out
+- match: mcdonald s
+  name: "McDonald's"
+  category: eating_out
+- match: mcdonalds
+  name: "McDonald's"
+  category: eating_out
+- match: nando s
+  name: "Nando's"
+  category: eating_out
+- match: nandos
+  name: "Nando's"
+  category: eating_out
+- match: p f changs
+  name: "P.F. Chang's"
+  category: eating_out
+- match: papa john s
+  name: Papa Johns
+  category: eating_out
+- match: papa johns
+  name: Papa Johns
+  category: eating_out
+- match: paul bakery
+  name: Paul
+  category: eating_out
+- match: pizza hut
+  name: Pizza Hut
+  category: eating_out
+- match: popeyes
+  name: Popeyes
+  category: eating_out
+- match: pret a manger
+  name: Pret A Manger
+  category: eating_out
+- match: rafeeq
+  name: Rafeeq
+  category: eating_out
+- match: shake shack
+  name: Shake Shack
+  category: eating_out
+- match: snoonu
+  name: Snoonu
+  category: eating_out
+- match: starbucks
+  name: Starbucks
+  category: eating_out
+- match: subway
+  name: Subway
+  category: eating_out
+- match: swiggy
+  name: Swiggy
+  category: eating_out
+- match: talabat
+  name: Talabat
+  category: eating_out
+- match: tea time
+  name: Tea Time
+  category: eating_out
+- match: texas chicken
+  name: Texas Chicken
+  category: eating_out
+- match: the cheesecake factory
+  name: The Cheesecake Factory
+  category: eating_out
+- match: tim hortons
+  name: Tim Hortons
+  category: eating_out
+- match: uber eats
+  name: Uber Eats
+  category: eating_out
+- match: zomato
+  name: Zomato
+  category: eating_out
+
+- match: badrgo
+  name: Badrgo
+  category: transport
+- match: bolt eu
+  name: Bolt
+  category: transport
+- match: careem
+  name: Careem
+  category: transport
+- match: doha metro
+  name: Qatar Rail
+  category: transport
+- match: karwa
+  name: Karwa
+  category: transport
+- match: lyft
+  name: Lyft
+  category: transport
+- match: mowasalat
+  name: Mowasalat
+  category: transport
+- match: qatar rail
+  name: Qatar Rail
+  category: transport
+- match: tfl travel
+  name: Transport for London
+  category: transport
+- match: transport for london
+  name: Transport for London
+  category: transport
+- match: uber
+  name: Uber
+  category: transport
+
+- match: adnoc
+  name: ADNOC
+  category: fuel
+- match: enoc
+  name: ENOC
+  category: fuel
+- match: petrol station
+  name: Petrol station
+  category: fuel
+- match: woqod
+  name: Woqod
+  category: fuel
+
+- match: adidas
+  name: Adidas
+  category: shopping
+- match: aliexpress
+  name: AliExpress
+  category: shopping
+- match: amazon
+  name: Amazon
+  category: shopping
+- match: amzn
+  name: Amazon
+  category: shopping
+- match: apple store
+  name: Apple Store
+  category: shopping
+- match: bath body works
+  name: "Bath & Body Works"
+  category: shopping
+- match: centre point
+  name: Centrepoint
+  category: shopping
+- match: centrepoint
+  name: Centrepoint
+  category: shopping
+- match: daiso
+  name: Daiso
+  category: shopping
+- match: decathlon
+  name: Decathlon
+  category: shopping
+- match: ebay
+  name: eBay
+  category: shopping
+- match: emax
+  name: Emax
+  category: shopping
+- match: etsy
+  name: Etsy
+  category: shopping
+- match: flying tiger
+  name: Flying Tiger
+  category: shopping
+- match: fnac
+  name: Fnac
+  category: shopping
+- match: h m
+  name: "H&M"
+  category: shopping
+- match: jarir bookstore
+  name: Jarir
+  category: shopping
+- match: jarir
+  name: Jarir
+  category: shopping
+- match: marks and spencer
+  name: "Marks & Spencer"
+  category: shopping
+- match: marks spencer
+  name: "Marks & Spencer"
+  category: shopping
+- match: max fashion
+  name: Max
+  category: shopping
+- match: miniso
+  name: Miniso
+  category: shopping
+- match: nike
+  name: Nike
+  category: shopping
+- match: noon com
+  name: Noon
+  category: shopping
+- match: primark
+  name: Primark
+  category: shopping
+- match: sephora
+  name: Sephora
+  category: shopping
+- match: sharaf dg
+  name: Sharaf DG
+  category: shopping
+- match: shein
+  name: Shein
+  category: shopping
+- match: temu
+  name: Temu
+  category: shopping
+- match: toys r us
+  name: Toys R Us
+  category: shopping
+- match: uniqlo
+  name: Uniqlo
+  category: shopping
+- match: virgin megastore
+  name: Virgin Megastore
+  category: shopping
+- match: zara
+  name: Zara
+  category: shopping
+
+- match: ace hardware
+  name: Ace Hardware
+  category: home
+- match: danube home
+  name: Danube Home
+  category: home
+- match: home box
+  name: Home Box
+  category: home
+- match: home center
+  name: Home Centre
+  category: home
+- match: home centre
+  name: Home Centre
+  category: home
+- match: ikea
+  name: IKEA
+  category: home
+- match: pan emirates
+  name: Pan Emirates
+  category: home
+- match: pottery barn
+  name: Pottery Barn
+  category: home
+
+- match: airalo
+  name: Airalo
+  category: bills
+- match: kahramaa
+  name: Kahramaa
+  category: bills
+- match: metrash
+  name: Metrash
+  category: bills
+- match: ooredoo
+  name: Ooredoo
+  category: bills
+- match: qatar cool
+  name: Qatar Cool
+  category: bills
+- match: vodafone
+  name: Vodafone
+  category: bills
+
+- match: al ahli hospital
+  name: Al Ahli Hospital
+  category: health
+- match: aster
+  name: Aster
+  category: health
+- match: fitness first
+  name: Fitness First
+  category: health
+- match: hamad medical
+  name: Hamad Medical Corporation
+  category: health
+- match: iherb
+  name: iHerb
+  category: health
+- match: kulud pharmacy
+  name: Kulud Pharmacy
+  category: health
+- match: sidra medicine
+  name: Sidra Medicine
+  category: health
+- match: wellcare pharmacy
+  name: Wellcare Pharmacy
+  category: health
+
+- match: british council
+  name: British Council
+  category: education
+- match: coursera
+  name: Coursera
+  category: education
+- match: duolingo
+  name: Duolingo
+  category: education
+- match: udemy
+  name: Udemy
+  category: education
+
+- match: agoda
+  name: Agoda
+  category: travel
+- match: air india
+  name: Air India
+  category: travel
+- match: airbnb
+  name: Airbnb
+  category: travel
+- match: booking com
+  name: Booking.com
+  category: travel
+- match: british airways
+  name: British Airways
+  category: travel
+- match: emirates
+  name: Emirates
+  category: travel
+- match: etihad
+  name: Etihad
+  category: travel
+- match: expedia
+  name: Expedia
+  category: travel
+- match: flydubai
+  name: flydubai
+  category: travel
+- match: hilton
+  name: Hilton
+  category: travel
+- match: hotels com
+  name: Hotels.com
+  category: travel
+- match: indigo
+  name: IndiGo
+  category: travel
+- match: marriott
+  name: Marriott
+  category: travel
+- match: qatar airways
+  name: Qatar Airways
+  category: travel
+- match: trip com
+  name: Trip.com
+  category: travel
+- match: turkish airlines
+  name: Turkish Airlines
+  category: travel
+
+- match: kidzania
+  name: KidZania
+  category: entertainment
+- match: nintendo
+  name: Nintendo
+  category: entertainment
+- match: novo cinemas
+  name: Novo Cinemas
+  category: entertainment
+- match: playstation
+  name: PlayStation
+  category: entertainment
+- match: q tickets
+  name: Q-Tickets
+  category: entertainment
+- match: qtickets
+  name: Q-Tickets
+  category: entertainment
+- match: steamgames
+  name: Steam
+  category: entertainment
+- match: steam
+  name: Steam
+  category: entertainment
+- match: virgin megastore tickets
+  name: Virgin Megastore Tickets
+  category: entertainment
+- match: vox cinemas
+  name: VOX Cinemas
+  category: entertainment
+- match: xbox
+  name: Xbox
+  category: entertainment
+
+- match: adobe
+  name: Adobe
+  category: subscriptions
+- match: amazon prime
+  name: Amazon Prime
+  category: subscriptions
+- match: anthropic
+  name: Anthropic
+  category: subscriptions
+- match: apple com bill
+  name: Apple
+  category: subscriptions
+- match: beinsports
+  name: beIN
+  category: subscriptions
+- match: bein
+  name: beIN
+  category: subscriptions
+- match: chatgpt
+  name: OpenAI
+  category: subscriptions
+- match: claude ai
+  name: Claude
+  category: subscriptions
+- match: disney plus
+  name: "Disney+"
+  category: subscriptions
+- match: dropbox
+  name: Dropbox
+  category: subscriptions
+- match: github
+  name: GitHub
+  category: subscriptions
+- match: google one
+  name: Google One
+  category: subscriptions
+- match: google youtube
+  name: YouTube
+  category: subscriptions
+- match: icloud
+  name: iCloud
+  category: subscriptions
+- match: itunes com bill
+  name: Apple
+  category: subscriptions
+- match: microsoft
+  name: Microsoft
+  category: subscriptions
+- match: netflix
+  name: Netflix
+  category: subscriptions
+- match: notion
+  name: Notion
+  category: subscriptions
+- match: openai
+  name: OpenAI
+  category: subscriptions
+- match: osn
+  name: OSN
+  category: subscriptions
+- match: shahid
+  name: Shahid
+  category: subscriptions
+- match: spotify
+  name: Spotify
+  category: subscriptions
+- match: youtube
+  name: YouTube
+  category: subscriptions
+
+- match: education above all
+  name: Education Above All
+  category: gifts
+- match: qatar charity
+  name: Qatar Charity
+  category: gifts
+- match: unicef
+  name: UNICEF
+  category: gifts
+
+# Words that say what a shop is, for the ones that are not named above. A named shop comes first, and
+# the earlier word when a name has two. Add only a word that means one thing.
+- word: hypermarket
+  category: groceries
+- word: supermarket
+  category: groceries
+- word: sup market
+  category: groceries
+- word: mini mart
+  category: groceries
+- word: minimart
+  category: groceries
+- word: grocery
+  category: groceries
+- word: groceries
+  category: groceries
+- word: butchery
+  category: groceries
+- word: restaurant
+  category: eating_out
+- word: restaurants
+  category: eating_out
+- word: cafe
+  category: eating_out
+- word: cafeteria
+  category: eating_out
+- word: coffee
+  category: eating_out
+- word: bakery
+  category: eating_out
+- word: pizza
+  category: eating_out
+- word: pizzeria
+  category: eating_out
+- word: burger
+  category: eating_out
+- word: burgers
+  category: eating_out
+- word: shawarma
+  category: eating_out
+- word: karak
+  category: eating_out
+- word: juice
+  category: eating_out
+- word: sweets
+  category: eating_out
+- word: bistro
+  category: eating_out
+- word: pharmacy
+  category: health
+- word: clinic
+  category: health
+- word: hospital
+  category: health
+- word: dental
+  category: health
+- word: optics
+  category: health
+- word: optical
+  category: health
+- word: medical center
+  category: health
+- word: medical centre
+  category: health
+- word: gym
+  category: health
+- word: school
+  category: education
+- word: university
+  category: education
+- word: college
+  category: education
+- word: academy
+  category: education
+- word: cinema
+  category: entertainment
+- word: cinemas
+  category: entertainment
+- word: bowling
+  category: entertainment
+- word: taxi
+  category: transport
+- word: parking
+  category: transport
+- word: petrol
+  category: fuel
+- word: hotel
+  category: travel
+- word: airways
+  category: travel
+- word: airlines
+  category: travel
+- word: electronics
+  category: shopping
+- word: bookshop
+  category: shopping
+- word: bookstore
+  category: shopping
+- word: stationery
+  category: shopping
+- word: perfumes
+  category: shopping
+- word: insurance
+  category: bills
+- word: telecom
+  category: bills
+- word: atm
+  category: cash
+- word: itm
+  category: cash

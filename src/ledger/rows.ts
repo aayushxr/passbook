@@ -6,6 +6,7 @@ import type {
   AccountResolution,
   Card,
   CardLinkSource,
+  CategorySource,
   Direction,
   MessageRow,
   Outcome,
@@ -128,6 +129,10 @@ export interface TransactionRecord {
   statement_name: string | null;
   possible_duplicate: number;
   added_minor: number | null;
+  category_id: string | null;
+  category_source: CategorySource | null;
+  shop: string | null;
+  note: string | null;
   position: number;
 }
 
@@ -137,7 +142,7 @@ export const TRANSACTION_COLUMNS =
   "currency, approximate, merchant, counterparty, balance_minor, balance_currency, " +
   "reference, occurred_at, value_date, template_id, account_resolution, internal, window_start, " +
   "source, posted_on, text_amount_minor, text_currency, foreign_amount_minor, foreign_currency, " +
-  "statement_name, possible_duplicate, added_minor, position";
+  "statement_name, possible_duplicate, added_minor, category_id, category_source, shop, note, position";
 
 export function transactionFromRecord(r: TransactionRecord): Transaction {
   return {
@@ -172,6 +177,10 @@ export function transactionFromRecord(r: TransactionRecord): Transaction {
     statementName: r.statement_name,
     possibleDuplicate: r.possible_duplicate !== 0,
     addedMinor: r.added_minor,
+    categoryId: r.category_id,
+    categorySource: r.category_source,
+    shop: r.shop,
+    note: r.note,
   };
 }
 

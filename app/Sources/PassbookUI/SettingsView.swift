@@ -15,6 +15,7 @@ public struct SettingsView: View {
                 TabView {
                     Tab("General", systemImage: "gearshape") { GeneralSettings() }
                     Tab("Accounts", systemImage: "building.columns") { AccountSettings() }
+                    Tab("Categories", systemImage: "tag") { CategorySettings() }
                     Tab("Privacy", systemImage: "lock") { PrivacySettings() }
                     Tab("Updates", systemImage: "arrow.down.circle") { UpdateSettings() }
                 }
@@ -85,35 +86,6 @@ struct AccountSettings: View {
             }
         }
         .formStyle(.grouped)
-    }
-}
-
-/// A text field that saves on Return and when the user leaves it.
-private struct SavingField: View {
-    let title: LocalizedStringKey
-    let saved: String
-    let prompt: String
-    let save: (String) async -> Void
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        TextField(title, text: $text, prompt: Text(verbatim: prompt))
-            .focused($isFocused)
-            .onAppear { text = saved }
-            .onChange(of: saved) { text = saved }
-            .onSubmit(commit)
-            .onChange(of: isFocused) { if !isFocused { commit() } }
-    }
-
-    private func commit() {
-        let new = text.trimmingCharacters(in: .whitespaces)
-        guard new != saved else { return }
-        Task {
-            await save(new)
-            // After a value that was refused.
-            text = saved
-        }
     }
 }
 

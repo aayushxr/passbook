@@ -51,7 +51,7 @@ struct TransactionsPage: View {
                 }
             }
         }
-        .searchable(text: $model.search, prompt: Text("Shop or person"))
+        .searchable(text: $model.search, prompt: Text("Shop, person or note"))
         .toolbar { ToolbarItem { FilterMenu() } }
         .inspector(isPresented: Binding { model.picked != nil } set: { if !$0 { model.picked = nil } }) {
             Group {
@@ -169,8 +169,8 @@ private struct LedgerRow: View {
                 HStack(spacing: 8) {
                     Text(isGap ? String(localized: "No text for this") : row.title).lineLimit(1)
                         .strikethrough(row.isVoid)
-                    if let note = row.note {
-                        Badge(text: note, color: row.isVoid || row.possibleDuplicate ? .orange : .secondary)
+                    if let remark = row.remark {
+                        Badge(text: remark, color: row.isVoid || row.possibleDuplicate ? .orange : .secondary)
                             .fixedSize()
                     }
                 }
@@ -216,6 +216,8 @@ private struct LedgerRow: View {
         let kind = String(localized: kindName(row.kind))
         // Most lines are purchases, so only the others say what they are.
         if !["purchase", "gap"].contains(row.kind), kind != row.title { parts.append(kind) }
+        // A category that follows from the kind says the same thing twice.
+        if row.categorySource != "kind", let category = model.categoryName(row.category) { parts.append(category) }
         if let account = model.accountName(row.accountId) { parts.append(account) }
         if row.hasTime {
             parts.append(row.occurredAt.formatted(Date.FormatStyle(timeZone: model.timezone).hour().minute()))
@@ -228,7 +230,7 @@ private struct LedgerRow: View {
         let amount = model.money(row.amount, row.currency)
         let money = row.isMoneyIn ? String(localized: "\(amount) in") : String(localized: "\(amount) out")
         let title = isGap ? String(localized: "No text for this") : row.title
-        let note = row.note.map { String(localized: $0) }
+        let note = row.remark.map { String(localized: $0) }
         return [dayText(row.occurredAt), title, money, note, detail].compactMap(\.self).joined(separator: ", ")
     }
 }
@@ -252,6 +254,13 @@ struct FilterMenu: View {
                 ForEach(model.overview?.accounts ?? []) { Text($0.name).tag(String?.some($0.id)) }
             }
             .pickerStyle(.inline)
+            Picker("Category", selection: $model.filter.category) {
+                Text("All categories").tag(String?.none)
+                ForEach(model.categories.filter { !$0.hidden }) { Text($0.name).tag(String?.some($0.id)) }
+                Divider()
+                Text("No category").tag(String?.some(TransactionFilter.noCategory))
+            }
+            .pickerStyle(.menu)
         } label: {
             Label("Filter", systemImage: model.filter.isActive
                 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
@@ -278,6 +287,13 @@ struct TransactionDetail: View {
                         Text(summary(row)).font(.callout).foregroundStyle(.secondary)
                     }
                     .textSelection(.enabled)
+                }
+                if row.canHaveCategory { CategorySection(row: row) }
+                Section("Note") {
+                    SavingField(title: "Note", saved: row.note ?? "", prompt: String(localized: "What it was for")) {
+                        await model.setNote(row, $0)
+                    }
+                    .labelsHidden()
                 }
                 if row.status == "inferred" || row.source == "manual" { gap(row) } else { facts(row) }
                 if let text = row.messageText, !model.hideAmounts {
@@ -377,7 +393,9 @@ struct TransactionDetail: View {
 
     private func summary(_ row: Transaction) -> String {
         let kind = String(localized: kindName(row.kind))
-        if let note = row.note, row.isVoid { return "\(kind), \(String(localized: note).lowercased())" }
+        if let remark = row.remark, row.isVoid {
+            return "\(kind), \(String(localized: remark).lowercased())"
+        }
         if row.approximate { return String(localized: "\(kind), the final amount can differ") }
         return row.spending ? String(localized: "\(kind), counted as spending") : kind
     }

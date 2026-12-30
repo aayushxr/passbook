@@ -17,6 +17,20 @@ struct Pictures {
         }
         model.showTransactions(picked: model.overview?.recent.first?.id)
         try await shoot("transactions-detail", MainWindow(), model)
+        let cafes: TransactionPage = try await model.client.call(
+            "transactions", TransactionFilter(category: "eating_out").params)
+        if let cafe = cafes.transactions.first {
+            await model.setNote(cafe, "Breakfast with Sam")
+            try await shoot("category-detail", TransactionDetail(id: cafe.id), model, width: 300, height: 760)
+            let row: PassbookKit.Transaction = try await model.client.call("transaction", ["id": .string(cafe.id)])
+            try await shoot(
+                "category-change", Form { CategorySection(row: row, chosen: "groceries") }.formStyle(.grouped), model,
+                width: 300, height: 420)
+            await model.categorise(cafe, as: "groceries", match: nil)
+            try await shoot("category-detail-alone", TransactionDetail(id: cafe.id), model, width: 300, height: 760)
+            await model.categorise(cafe, as: "eating_out", match: "corner cafe")
+            await model.saveCategory(nil, name: "Coffee")
+        }
         let gaps: TransactionPage = try await model.client.call("transactions", TransactionFilter(show: .gaps).params)
         if let gap = gaps.transactions.first {
             model.showTransactions(picked: gap.id)
@@ -62,6 +76,7 @@ struct Pictures {
         try await shoot("setup-done", SetupView(step: .done), model, width: 760, height: 560)
         try await shoot("settings-general", GeneralSettings(), model, width: 540, height: 460)
         try await shoot("settings-accounts", AccountSettings(), model, width: 540, height: 460)
+        try await shoot("settings-categories", CategorySettings(), model, width: 540, height: 1100)
         try await shoot("settings-privacy", PrivacySettings(), model, width: 540, height: 460)
         try await shoot("settings-updates", UpdateSettings(), model, width: 540, height: 460)
         model.hideAmounts = true

@@ -118,10 +118,51 @@ public struct Transaction: Decodable, Sendable, Equatable, Identifiable {
     public let foreignAmount: Decimal?
     public let foreignCurrency: String?
     public let messageText: String?
+    /// Between two of the user's own accounts.
+    public let `internal`: Bool
+    public let category: String?
+    /// What decided the category: `user`, `rule`, `list` or `kind`.
+    public let categorySource: String?
+    /// One name for every branch of a well-known shop.
+    public let shop: String?
+    /// What the user wrote.
+    public let note: String?
 
     /// Below zero for money out.
     public var signedAmount: Decimal? { amount.map { direction == "debit" ? -$0 : $0 } }
     public var isMoneyIn: Bool { direction == "credit" }
+}
+
+public struct Category: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let hidden: Bool
+    public let builtin: Bool
+}
+
+public struct CategoryList: Decodable, Sendable, Equatable {
+    /// What the user said about a shop or a person.
+    public struct Rule: Decodable, Sendable, Equatable, Identifiable {
+        public let match: String
+        public let category: String?
+        public var id: String { match }
+    }
+    public let categories: [Category]
+    public let rules: [Rule]
+}
+
+/// What a rule would reach.
+public struct RulePreview: Decodable, Sendable, Equatable {
+    /// Null when the bank gave no name.
+    public let match: String?
+    public let fits: Bool
+    public let count: Int
+
+    public init(match: String?, fits: Bool, count: Int) {
+        self.match = match
+        self.fits = fits
+        self.count = count
+    }
 }
 
 /// The purchases a gap could be part of.

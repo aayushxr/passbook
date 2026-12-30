@@ -91,6 +91,20 @@ Before you open it, check that:
 - passcode, PIN and activation code texts have an `ignore` template
 - `bun run passbook pack test packs/<id>` and the three checks above pass
 
+## Shops and categories
+
+[categories/qa.yaml](categories/qa.yaml) says which category a well-known shop belongs to. To add one:
+
+```yaml
+- match: sample market      # the start of the name as banks print it, in small letters
+  name: Sample Market       # what to show
+  category: groceries       # an id from src/categories/builtin.ts
+```
+
+Write `match` with a space for every sign that is not a letter or number, so `MCDONALD'S` is `mcdonald s`. `bun test` says so if an entry is wrong.
+
+Add only shops that anyone can walk into or order from. Never add a person, a landlord or an employer. Do not paste a list from your own transactions, because that shows where you shop. Add a chain because it is well known.
+
 ## Commits
 
 Write one plain sentence in the imperative, such as "Add the declined purchase template to the QNB pack".

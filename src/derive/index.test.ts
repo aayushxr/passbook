@@ -133,6 +133,10 @@ describe("the whole derivation", () => {
         statementName: null,
         possibleDuplicate: false,
         addedMinor: null,
+        categoryId: null,
+        categorySource: null,
+        shop: null,
+        note: null,
       },
     ]);
   });

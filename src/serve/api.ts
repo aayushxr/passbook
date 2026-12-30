@@ -34,6 +34,8 @@ export function apiCall(url: URL): ApiCall | null {
       return { route: path, run: plain((t) => t.getStatus()) };
     case "/api/v1/accounts":
       return { route: path, run: plain((t) => t.listAccounts()) };
+    case "/api/v1/categories":
+      return { route: path, run: plain((t) => t.listCategories()) };
     case "/api/v1/transactions":
       return {
         route: path,
@@ -78,7 +80,7 @@ function decode(part: string): string {
   }
 }
 
-const LISTS = new Set(["account_ids", "banks", "kinds", "statuses"]);
+const LISTS = new Set(["account_ids", "banks", "kinds", "statuses", "categories"]);
 const NUMBERS = new Set(["limit", "min_amount", "max_amount", "amount"]);
 const FLAGS = new Set(["spending_only"]);
 

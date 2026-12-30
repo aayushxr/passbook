@@ -169,6 +169,36 @@ export const MIGRATIONS: readonly string[] = [
 
   ALTER TABLE transactions ADD COLUMN added_minor INTEGER;
   `,
+  // 5: categories and notes (SPEC 21). The three tables are a source of truth.
+  `
+  -- The user's own categories, and the built-in ones they renamed or hid.
+  CREATE TABLE categories (
+    id     TEXT PRIMARY KEY NOT NULL,
+    name   TEXT NOT NULL,
+    hidden INTEGER NOT NULL
+  ) WITHOUT ROWID;
+
+  -- A null category means that the shop has none.
+  CREATE TABLE category_rules (
+    match       TEXT PRIMARY KEY NOT NULL,
+    category_id TEXT,
+    created_at  TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  CREATE TABLE transaction_notes (
+    transaction_id TEXT PRIMARY KEY NOT NULL,
+    category_id    TEXT,
+    -- Tells "no category" from nothing said.
+    sets_category  INTEGER NOT NULL,
+    note           TEXT,
+    created_at     TEXT NOT NULL
+  ) WITHOUT ROWID;
+
+  ALTER TABLE transactions ADD COLUMN category_id TEXT;
+  ALTER TABLE transactions ADD COLUMN category_source TEXT;
+  ALTER TABLE transactions ADD COLUMN shop TEXT;
+  ALTER TABLE transactions ADD COLUMN note TEXT;
+  `,
 ];
 
 /** The schema this build reads and writes. */

@@ -6,7 +6,7 @@ passbook handles bank messages, so this page says what it reads, what it keeps a
 
 passbook sends your data nowhere by itself. Your MCP client probably does. The Mac app can ask GitHub whether there is a newer version, when you tell it to, and sends nothing about you.
 
-When an assistant calls a passbook tool, the result goes to the MCP client. The client normally sends it to the company that runs the model. That can include balances, amounts, merchants, the names of people you exchange money with, and, through `get_transaction`, the full text of a bank message.
+When an assistant calls a passbook tool, the result goes to the MCP client. The client normally sends it to the company that runs the model. That can include balances, amounts, merchants, the names of people you exchange money with, the notes you write, and, through `get_transaction`, the full text of a bank message.
 
 To keep the text of messages out of this, put `include_message_text = false` at the top of `~/.config/passbook/config.toml` and restart the MCP client. `get_transaction` then returns the values passbook read, such as the amount and the merchant, without the message itself.
 
@@ -46,6 +46,8 @@ Every message from a bank sender gets one of four outcomes:
 For messages without text, the ledger still records the sender, the time, the outcome, the message's id in Messages and a fingerprint of the wording. The fingerprint is a short hash, made after replacing every digit with `#`. It lets passbook count how many different unknown messages there are.
 
 One-time passcodes and PINs stay out of the ledger because they arrive in messages that are ignored or unmatched. This depends on the packs. A badly written pack could treat a passcode message as a transaction, and its text would then be stored. `passbook pack test` fails when a sample message that should be a transaction mentions a passcode or PIN, but it sees only the samples. Check for this in any pack you write or install.
+
+The ledger also keeps what you say yourself: what a gap was, categories and notes. The [list of shops](../categories/qa.yaml) that gives a category is part of passbook, so nothing is looked up online.
 
 If a pack changes and a stored message is now ignored or rejected, passbook removes its text. If no template fits the message any more, passbook removes the text only while Messages still has the message. Once you have deleted it from Messages, the ledger holds the only copy, so passbook keeps the text and the transaction.
 

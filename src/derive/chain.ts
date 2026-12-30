@@ -154,6 +154,10 @@ export class Chain {
       statementName: null,
       possibleDuplicate: false,
       addedMinor: null,
+      categoryId: null,
+      categorySource: null,
+      shop: null,
+      note: null,
     };
   }
 }

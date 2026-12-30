@@ -282,7 +282,7 @@ describe("over real sockets", () => {
     const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`));
     try {
       await client.connect(transport);
-      expect((await client.listTools()).tools).toHaveLength(6);
+      expect((await client.listTools()).tools).toHaveLength(7);
       const result = await client.callTool({ name: "list_accounts", arguments: {} });
       expect(JSON.stringify(result.structuredContent)).toContain(SAV);
       expect(transport.sessionId).toBeUndefined();

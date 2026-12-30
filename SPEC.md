@@ -13,7 +13,7 @@ leave the machine.
 
 Section 17 holds milestone 2 and section 18 what is built of milestone 3: savings account
 statements from QNB. Credit card statements are next. Section 19 holds milestone 4. Section 21 holds
-milestone 5, which is not built yet.
+milestone 5, of which the categories are built (21.1 to 21.4).
 
 | Milestone | Contents |
 |---|---|
@@ -93,6 +93,7 @@ One package, one binary. Runtime is Bun, language is TypeScript with `strict` on
 ```
 packs/<id>/pack.yaml        bank pack
 packs/<id>/fixtures.json    masked messages with expected results
+categories/qa.yaml          the shared list of shops (section 21.3)
 src/cli.ts                  argument parsing, one function call per subcommand
 src/types.ts                types shared across modules (section 5)
 src/paths.ts                resolves the paths in section 3
@@ -107,6 +108,7 @@ src/packs/                  pack loader, template compiler, matcher, field parse
 src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
 src/derive/                 account resolution, balance chain, gaps, internal transfers
+src/categories/             the shared list of shops, matching names, categories and notes
 src/collect/                one collector run, end to end, and the rebuild it ends in
 src/statements/             PDF reader, statement layout, matching, import and its preview
 src/mcp/                    the tools, the MCP server and stdio
@@ -312,7 +314,7 @@ one.
 ### 8.1 Tables
 
 `messages` is the ingest log. It, the imported statements (section 18.1) and what the
-user said about gaps (section 20) are the source of truth. Everything else is derived from them and from config, and the collector rebuilds the derived tables on every run.
+user said about gaps, categories and notes (sections 20 and 21.4) are the source of truth. Everything else is derived from them and from config, and the collector rebuilds the derived tables on every run.
 
 ```
 meta(key, value)
@@ -323,6 +325,8 @@ meta(key, value)
 
 gap_notes(gap_id PK, amount_minor, kind, name, happened_on, purchase_id, created_at)
                   -- what the user said about gaps, section 20
+
+categories, category_rules, transaction_notes   -- section 21.4
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -348,6 +352,7 @@ transactions(id, message_guid, bank, account_id, card_id,
              foreign_amount_minor, foreign_currency,
              statement_name, possible_duplicate,
              added_minor,    -- the part that came from gaps, section 20
+             category_id, category_source, shop, note,   -- section 21
              position)       -- order of derivation, which breaks ties in time
 ```
 
@@ -399,7 +404,8 @@ the HTTP server, so no query logic lives in `src/mcp`.
    Messages still has the message. If the message is gone from there, the row keeps its old
    text, event and template, because nothing could bring the transaction back.
 6. Rebuild `accounts`, `cards` and `transactions` from the matched rows and the config
-   (section 10), with the imported statements laid over them (section 18), in one transaction.
+   (section 10), with the imported statements laid over them (section 18), then what the user said
+   about gaps (section 20), then the categories and notes (section 21), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
 
 While a local pack is skipped, step 5 leaves its stored rows as they are, whatever their
@@ -602,7 +608,7 @@ mentioned is not an error.
 
 ## 12. MCP tools
 
-`passbook mcp` serves six read-only tools over stdio. Names and filters follow the Fold
+`passbook mcp` serves seven read-only tools over stdio. Names and filters follow the Fold
 MCP server where the meaning matches, so an assistant can use both the same way.
 
 Amounts appear twice: `amount` as a decimal number in major units and `amount_minor` as
@@ -612,10 +618,11 @@ and end exclusive.
 | Tool | Input | Output |
 |---|---|---|
 | `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured, and the accounts that share the limit |
-| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant, counterparty or the statement's name for them), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
+| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant, counterparty, the statement's name for them, shop or note), `categories` (ids, and `none` for rows without one), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
 | `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
-| `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
+| `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `shop`, `category`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
 | `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
+| `list_categories` | none | Per category: id, name, whether it is hidden, whether it is built in |
 | `get_status` | none | Last message time, last run and its result, message counts by outcome, unknown shape count, transactions with no account, gap count, the period of each statement, packs loaded with template counts, local packs skipped with their directory and error |
 
 `list_transactions` returns rows of every status but `declined` by default. Declined rows
@@ -726,7 +733,7 @@ Milestone 1 is done when, on the owner's real history:
 
 ## 17. The HTTP server
 
-`passbook serve` offers the six tools of section 12 over HTTP, to programs that cannot start
+`passbook serve` offers the tools of section 12 over HTTP, to programs that cannot start
 a stdio server and to other devices.
 
 ### 17.1 Listeners
@@ -781,6 +788,7 @@ repeated. An unknown parameter is an error.
 | `/api/v1/transactions` | `list_transactions` |
 | `/api/v1/transactions/{id}` | `get_transaction` |
 | `/api/v1/spending` | `get_spending_summary` |
+| `/api/v1/categories` | `list_categories` |
 | `/api/v1/status` | `get_status` |
 
 An error is `{"error": "<one line>"}` with status 400, 401, 403, 404, 405, 500 or 503. No
@@ -937,6 +945,9 @@ Methods that change something run one after the other. The rest do not wait.
 | `overview` | the facts of `get_status`, the accounts, this month's spending by merchant, that of the same days of the month before, the five newest rows, and the months with gaps that a statement would close |
 | `transactions`, `transaction` | as `list_transactions` and `get_transaction`. The text of the message is always there, because `include_message_text` is about assistants |
 | `gap.purchases`, `gap.name`, `gap.add`, `gap.forget` | section 20 |
+| `categories`, `category.save`, `category.delete` | the categories and the user's rules, and changes to a category (section 21.1) |
+| `transaction.categorise`, `transaction.uncategorise`, `rule.preview`, `rule.delete` | the category of one transaction or of everything with its name, how many that reaches, and forgetting either |
+| `transaction.note` | what the user wrote about it |
 | `unmatched` | the messages no template matched, by sender |
 | `collect` | one collector run |
 | `setup`, `uninstall` | as the commands. `setup` answers with the name of the run's error and does not open System Settings, which the app does itself |
@@ -971,7 +982,7 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
 
 - The app holds no rules about money. A figure on screen comes from an answer. The app only
   formats it, and subtracts last month's spending from this month's.
-- It loads `state`, `overview` and `settings` when it opens, after each change and once a minute.
+- It loads `state`, `overview`, `settings` and `categories` when it opens, after each change and once a minute.
 - With no ledger it shows the setup, which waits for permission, runs `setup` and offers
   `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
   offers to take over.
@@ -1045,7 +1056,8 @@ The MCP server and the API only read, as with everything else.
 
 Milestone 5 makes passbook something other programs can be built on. It is planned in four steps,
 each of use without the next: categories (21.1 to 21.4), changes from outside (21.5), devices (21.6)
-and sync (21.7). Until a step is built, the sections above describe what passbook does.
+and sync (21.7). The categories are built. The other three are not, and the sections above describe
+what passbook does.
 
 ### 21.1 The categories
 
@@ -1075,14 +1087,15 @@ The first of these that gives one decides:
 |---|---|---|
 | 1 | What the user said about this transaction | `user` |
 | 2 | The user's rule for its shop or person | `rule` |
-| 3 | The shared list of shops, for a kind whose other side is a shop | `list` |
+| 3 | The shared list, for a kind whose other side is a shop: its shops first, then its words | `list` |
 | 4 | Its kind: `fee` is `fees`, `cash_withdrawal` is `cash`, `transfer_out` and `transfer_in` are `transfers`, `salary` is `income` | `kind` |
 | 5 | None | null |
 
 - "No category" is an answer the user can give in 1 and 2. It stops the search.
 - A person is never looked up in the shared list. A transfer to someone stays in `transfers` until
   the user has a rule for them.
-- A gap, a declined row and a move between the user's own accounts have no category.
+- A gap, a declined row, a card payment and a move between the user's own accounts have no category.
+  A gap the user named (section 20) is decided like any other row.
 - A refund is decided like a purchase. Section 10.4 still leaves it out of spending.
 - Saying what a transaction is applies to its shop or person, past and future, unless the user asks
   for this one alone.
@@ -1092,11 +1105,14 @@ saves it as a rule, which needs the permission of 21.5.
 
 ### 21.3 Rules and the shared list
 
-Names are compared after folding: Unicode compatibility form, capitals to small letters, runs of
-spaces to one, and the trailing branch or terminal number removed.
+Names are compared after folding: Unicode compatibility form, capitals to small letters, every other
+sign to a space, and no branch or terminal number at the end. The name of a payment company in front
+of the shop's, such as `PAYPAL *`, is taken off.
 
-A user's rule names one folded name, or the start of one. An exact rule comes before a prefix and a
-longer prefix before a shorter one.
+A rule or a shop in the list fits a name that is the same or starts with the same whole words. Banks
+cut long names off, so from 16 letters on either may also end in the middle of a word. The same name
+comes first, then the longest that fits. A new rule starts from the name of the shop in the shared
+list, or else the whole name, and the user can shorten it.
 
 `categories/qa.yaml` in the repository is the shared list, compiled into the binary like the packs:
 
@@ -1104,6 +1120,8 @@ longer prefix before a shorter one.
 - match: sample market      # the folded name, or its start
   name: Sample Market       # what to show
   category: groceries
+- word: pharmacy            # anywhere in the name, when no shop fits
+  category: health
 ```
 
 It holds shops the public can walk into or order from, and never a person, a landlord or an employer.
@@ -1113,18 +1131,18 @@ two entries that match alike. `name` gives a shop with many branches one name to
 ### 21.4 What is kept
 
 ```
-categories(id PK, name, hidden, added_by_user)      -- built-in ones appear once changed
-category_rules(match, is_prefix, category_id, created_at)
+categories(id PK, name, hidden)      -- built-in ones appear once changed
+category_rules(match PK, category_id, created_at)
 transaction_notes(transaction_id PK, category_id, sets_category, note, created_at)
-transactions += category_id, category_source, shop
+transactions += category_id, category_source, shop, note
 ```
 
 The first three are a source of truth, like `gap_notes`. The columns on `transactions` are derived on
 every rebuild, after section 20, so a change to the shared list reaches old transactions.
 
-`list_transactions` gets the filter `categories`, `get_spending_summary` the group `category`, and
-every transaction `category`, `category_source`, `shop` and `note`. A new tool, `list_categories`, and
-`GET /api/v1/categories` give the list. Spending with no category is a group of its own with a null
+`list_transactions` has the filter `categories`, where `none` asks for rows without one.
+`get_spending_summary` has the groups `category` and `shop`, and every transaction `category`, `category_source`, `shop` and `note`. `list_categories` and `GET
+/api/v1/categories` give the list. Spending with no category is a group of its own with a null
 key, so that a total always adds up.
 
 ### 21.5 Changes from outside

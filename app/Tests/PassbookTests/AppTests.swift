@@ -93,6 +93,46 @@ import Testing
         #expect(model.alert != nil)
     }
 
+    @Test func putsAShopInACategory() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        func rows(_ category: String) async throws -> [Transaction] {
+            let filter = TransactionFilter(category: category)
+            let page: TransactionPage = try await model.client.call("transactions", filter.params)
+            return page.transactions
+        }
+        let cafe = try #require(try await rows("eating_out").first { $0.title == "Corner Cafe" })
+        let count = try await rows("eating_out").count
+        #expect(cafe.categorySource == "list" && cafe.canHaveCategory)
+        let preview: RulePreview = try await model.client.call("rule.preview", ["id": .string(cafe.id), "match": nil])
+        #expect(preview.match == "corner cafe" && preview.fits && preview.count > 1)
+
+        await model.saveCategory(nil, name: "Coffee")
+        let coffee = try #require(model.categories.last)
+        #expect(model.alert == nil && coffee.name == "Coffee" && !coffee.builtin)
+        await model.categorise(cafe, as: coffee.id, match: preview.match)
+        #expect(try await rows(coffee.id).count == preview.count)
+        #expect(model.rules.map(\.match) == ["corner cafe"])
+
+        // One of them alone, and back.
+        await model.categorise(cafe, as: nil, match: nil)
+        #expect(try await rows(coffee.id).count == preview.count - 1)
+        #expect(try await rows(TransactionFilter.noCategory).contains { $0.id == cafe.id && $0.categorySource == "user" })
+        await model.uncategorise(cafe)
+        await model.setNote(cafe, "With Sam")
+        #expect(try await rows(coffee.id).first { $0.id == cafe.id }?.note == "With Sam")
+
+        await model.deleteCategory(coffee)
+        #expect(model.alert == nil && model.rules.isEmpty)
+        #expect(try await rows("eating_out").count == count)
+
+        let builtin = try #require(model.categories.first)
+        await model.saveCategory(builtin.id, name: "Food", hidden: true)
+        #expect(model.categories.first?.name == "Food" && model.categories.first?.hidden == true)
+        await model.deleteCategory(builtin)
+        #expect(model.alert != nil)
+    }
+
     @Test func importsAStatementAndTakesItOut() async throws {
         let demo = try Demo()
         let model = try await demo.model()

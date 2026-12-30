@@ -693,6 +693,42 @@ describe("spendingSummary", () => {
     expect(isSpending(SEED.n as Transaction)).toBe(false);
   });
 
+  test("groups by category and by shop, and filters on them", () => {
+    const own = tempLedger();
+    try {
+      const shop = { merchant: "SAMPLE SHOP 1", shop: "Sample Shop", categoryId: "groceries" };
+      replaceDerived(own.db, {
+        accounts: [],
+        cards: [],
+        transactions: [
+          makeTransaction("1", { ...shop, amountMinor: 100 }),
+          makeTransaction("2", { ...shop, merchant: "SAMPLE SHOP 2", amountMinor: 200 }),
+          makeTransaction("3", { merchant: "OTHER", amountMinor: 50, note: "a gift" }),
+        ],
+      });
+      const groups = (groupBy: "category" | "shop") =>
+        spendingSummary(own.db, { timezone: TZ, groupBy }).currencies[0]?.groups.map(
+          ({ key, amountMinor }) => [key, amountMinor],
+        );
+      expect(groups("category")).toEqual([
+        ["groceries", 300],
+        [null, 50],
+      ]);
+      expect(groups("shop")).toEqual([
+        ["Sample Shop", 300],
+        ["OTHER", 50],
+      ]);
+      const count = (params: Partial<ListTransactionsParams>) =>
+        listTransactions(own.db, { timezone: TZ, ...params }).count;
+      expect(count({ categories: ["groceries"] })).toBe(2);
+      expect(count({ categories: ["none"] })).toBe(1);
+      expect(count({ categories: ["none", "groceries"] })).toBe(3);
+      expect(count({ query: "gift" })).toBe(1);
+    } finally {
+      own.cleanup();
+    }
+  });
+
   test("groups by merchant, using the counterparty where there is no merchant", () => {
     expect(summary({ groupBy: "merchant" }).currencies).toEqual([
       {

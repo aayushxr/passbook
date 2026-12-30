@@ -157,7 +157,7 @@ describe("passbook mcp serves", () => {
     try {
       expect(client.getServerVersion()?.name).toBe("passbook");
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(6);
+      expect(tools).toHaveLength(7);
 
       const detail = await client.callTool({ name: "get_transaction", arguments: { id: id("a") } });
       expect(detail.isError).not.toBe(true);

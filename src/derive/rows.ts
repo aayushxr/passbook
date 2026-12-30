@@ -92,6 +92,10 @@ export function readRows({ messages, packs }: DeriveInput): Row[] {
         statementName: null,
         possibleDuplicate: false,
         addedMinor: null,
+        categoryId: null,
+        categorySource: null,
+        shop: null,
+        note: null,
       },
     };
   });

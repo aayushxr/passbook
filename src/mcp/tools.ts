@@ -1,9 +1,10 @@
-// What the six tools of SPEC 12 take and return, apart from how they are served. The MCP
+// What the tools of SPEC 12 take and return, apart from how they are served. The MCP
 // server and the JSON API both call these. Each one runs a query from src/ledger/queries.ts
 // and presents the result. This module holds no SQL.
 
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import { listCategories } from "../categories/index.ts";
 import { recordedPacks } from "../ledger/index.ts";
 import {
   balanceHistory,
@@ -114,7 +115,17 @@ export const listTransactionsInput = z.strictObject({
   query: z
     .string()
     .optional()
-    .describe("Text to find in the merchant, the counterparty or `statement_name`, ignoring case"),
+    .describe(
+      "Text to find in the merchant, the counterparty, `statement_name`, `shop` or `note`, " +
+        "ignoring case",
+    ),
+  categories: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      "Keep only these categories, by id from list_categories, like `groceries`. `none` keeps " +
+        "rows without a category",
+    ),
   spending_only: z.boolean().optional().describe("True keeps only rows that count as spending"),
   sort_by: z
     .enum(["date", "amount"])
@@ -137,7 +148,7 @@ export const getSpendingSummaryInput = z.strictObject({
   start_date: dateInput(START),
   end_date: dateInput(END),
   group_by: z
-    .enum(["merchant", "account", "day", "month", "kind"])
+    .enum(["merchant", "shop", "category", "account", "day", "month", "kind"])
     .optional()
     .describe("How to split each currency's total. Default `merchant`"),
   account_ids: accountIdsInput,
@@ -151,7 +162,7 @@ export const getBalanceHistoryInput = z.strictObject({
 
 // ---------------------------------------------------------------- tools
 
-/** The six tools over the ledger in `deps.db`. Bad input throws a `QueryError`. */
+/** The tools over the ledger in `deps.db`. Bad input throws a `QueryError`. */
 export function createTools({ db, config }: ServerDeps) {
   // Only `getTransaction` ever returns message text.
   const { timezone, includeMessageText } = config;
@@ -177,6 +188,7 @@ export function createTools({ db, config }: ServerDeps) {
         amount: input.amount,
         query: input.query,
         spendingOnly: input.spending_only,
+        categories: input.categories,
         sortBy: input.sort_by,
         sortOrder: input.sort_order,
       });
@@ -218,6 +230,8 @@ export function createTools({ db, config }: ServerDeps) {
       }
       return presentBalanceHistory(history, timezone);
     },
+
+    listCategories: () => ({ categories: listCategories(db) }),
 
     getStatus: () => presentStatus(ledgerStatus(db), recordedPacks(db), timezone),
   };

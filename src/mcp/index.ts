@@ -1,4 +1,4 @@
-// The MCP server with its six read-only tools (SPEC 12), and how it is served on stdio.
+// The MCP server with its read-only tools (SPEC 12), and how it is served on stdio.
 // It never opens the Messages database.
 
 import type { Database } from "bun:sqlite";
@@ -39,6 +39,13 @@ const GAP_RULE =
   "with `source` `manual`. One they added to a purchase is part of that purchase's `amount`, " +
   "and `added_amount` says how much of it.";
 
+const CATEGORY_RULE =
+  "`category` is an id from list_categories, which has the names the user sees. " +
+  "`category_source` says what decided it: `user` (the user, for this one), `rule` (the user, " +
+  "for this shop or person), `list` (passbook's list of well-known shops) or `kind` (the kind of " +
+  "transaction). Null is a row nobody has put in a category, so say how much has none when you " +
+  "total by category.";
+
 const STATEMENT_RULE =
   "The user can also import the bank's own statements. `source` says where a row is from: " +
   "`text`, `statement` (the bank sent no text) or `both`. A statement has the last word on the " +
@@ -60,14 +67,15 @@ const dateRule = (timezone: string): string =>
 const instructions = (timezone: string): string =>
   [
     "passbook is a read-only ledger built from the bank SMS this Mac receives. It knows only " +
-      "what those texts and any imported statements said: there are no categories, and a balance is as fresh as the last " +
-      "text that reported one.",
+      "what those texts, any imported statements and the user said, and a balance is as fresh as " +
+      "the last text that reported one.",
     MONEY_RULE,
     `${timeRule(timezone)} Date filters are calendar dates in the same timezone, start ` +
       "inclusive and end exclusive.",
     GAP_RULE,
     STATEMENT_RULE,
     SPENDING_RULE,
+    CATEGORY_RULE,
     "Call get_status to see how recent the data is before treating a period as complete.",
   ].join("\n\n");
 
@@ -113,6 +121,8 @@ const listTransactionsDescription = (timezone: string): string =>
       "present only when the statement settled another amount. `foreign_amount` with " +
       "`foreign_currency` is the amount in the currency of the purchase, when it was another. " +
       "`possible_duplicate` is true on a text and a statement row that may be the same payment.",
+    `${CATEGORY_RULE} \`shop\` is one name for every branch of a well-known shop, or null. ` +
+      "`note` is what the user wrote about the row.",
     `${MONEY_RULE} ${timeRule(timezone)} ${dateRule(timezone)}`,
     "Rows of every status but `declined` are returned by default. Declined rows are left " +
       "out unless `statuses` names `declined`. Internal moves are returned and " +
@@ -142,9 +152,11 @@ const getSpendingSummaryDescription = (timezone: string): string =>
       "`groups`. Each group has `key`, `amount`, `amount_minor` and `count`. Amounts in " +
       "different currencies are never added together.",
     "`key` depends on `group_by`: for `merchant` it is the merchant, or the counterparty of a " +
-      "transfer; for `account` the account id; for `day` a date `YYYY-MM-DD`; for `month` " +
+      "transfer; for `shop` the same, with the branches of a well-known shop under one name; for " +
+      "`category` a category id; for `account` the account id; for `day` a date `YYYY-MM-DD`; for `month` " +
       "`YYYY-MM`; for `kind` the transaction kind. A null key gathers the rows that have no " +
       "such value. Day and month groups are in date order, other groups largest first.",
+    CATEGORY_RULE,
     `${SPENDING_RULE} Refunds are not subtracted. Because gap rows are left out, the true ` +
       "figure is higher when money left an account without a text: list_transactions with " +
       "kinds [`gap`] shows those.",
@@ -164,6 +176,11 @@ const getBalanceHistoryDescription = (timezone: string): string =>
     `\`balance\` is a decimal number in major units of \`currency\` and \`balance_minor\` the ` +
       `same value in whole minor units. ${timeRule(timezone)} ${dateRule(timezone)}`,
   ].join("\n\n");
+
+const LIST_CATEGORIES_DESCRIPTION =
+  "Lists the categories a transaction can be in. Takes no input. Returns `categories`, each with " +
+  "`id` (what other tools take and return), `name` (what the user calls it), `hidden` (the user " +
+  "does not use it) and `builtin` (false for one the user added).";
 
 const getStatusDescription = (timezone: string): string =>
   [
@@ -220,7 +237,7 @@ const READ_ONLY: ToolAnnotations = {
 
 // ---------------------------------------------------------------- server
 
-/** An MCP server with the six tools of SPEC 12 over the ledger in `deps.db`. */
+/** An MCP server with the tools of SPEC 12 over the ledger in `deps.db`. */
 export function createServer(deps: ServerDeps): McpServer {
   const tools = createTools(deps);
   const { timezone, includeMessageText } = deps.config;
@@ -288,6 +305,16 @@ export function createServer(deps: ServerDeps): McpServer {
       annotations: READ_ONLY,
     },
     (input) => answer(() => tools.getBalanceHistory(input)),
+  );
+
+  server.registerTool(
+    "list_categories",
+    {
+      title: "List categories",
+      description: LIST_CATEGORIES_DESCRIPTION,
+      annotations: READ_ONLY,
+    },
+    () => answer(() => tools.listCategories()),
   );
 
   server.registerTool(

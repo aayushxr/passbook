@@ -312,6 +312,10 @@ function statementRow(
     statementName: line.name,
     possibleDuplicate: entry.options.length > 0,
     addedMinor: null,
+    categoryId: null,
+    categorySource: null,
+    shop: null,
+    note: null,
   };
 }
 

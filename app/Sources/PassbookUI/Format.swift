@@ -3,6 +3,7 @@ import PassbookKit
 
 /// SwiftUI has a type of this name too. In this module it is always the bank's.
 typealias Transaction = PassbookKit.Transaction
+typealias Category = PassbookKit.Category
 
 extension Decimal {
     /// `QAR 1,204.50`. `signed` puts a plus before money in as well.
@@ -110,7 +111,8 @@ extension Transaction {
         }
     }
 
-    var note: LocalizedStringResource? {
+    /// What is unusual about it.
+    var remark: LocalizedStringResource? {
         if possibleDuplicate { return "Maybe twice" }
         if source == "manual" { return "Named by you" }
         return switch status {
@@ -120,6 +122,11 @@ extension Transaction {
         case "inferred" where kind != "gap": "No text"
         default: nil
         }
+    }
+
+    /// Nobody knows what a gap was, and money that stays with the user was spent on nothing.
+    var canHaveCategory: Bool {
+        status != "inferred" && status != "declined" && !self.internal && kind != "card_payment"
     }
 
     /// Money that did not move after all.

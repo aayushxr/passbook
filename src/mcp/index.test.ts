@@ -72,7 +72,7 @@ const ids = (reply: Reply): string[] => reply.data.transactions.map((t: Json) =>
 const ALL_BUT_DECLINED = ["k", "i", "h", "g", "f", "e", "d", "gap", "c", "b", "a"].map(id);
 
 describe("the server", () => {
-  test("offers the six tools of the spec, all read-only", async () => {
+  test("offers the tools of the spec, all read-only", async () => {
     const { tools } = await session.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "get_balance_history",
@@ -80,6 +80,7 @@ describe("the server", () => {
       "get_status",
       "get_transaction",
       "list_accounts",
+      "list_categories",
       "list_transactions",
     ]);
     for (const tool of tools) {
@@ -92,7 +93,9 @@ describe("the server", () => {
     const { tools } = await session.client.listTools();
     const description = (name: string): string =>
       tools.find((t) => t.name === name)?.description ?? "";
-    for (const tool of tools) expect(description(tool.name)).toContain("Asia/Qatar");
+    for (const { name } of tools.filter((tool) => tool.name !== "list_categories")) {
+      expect(description(name)).toContain("Asia/Qatar");
+    }
     for (const name of ["list_accounts", "list_transactions", "get_spending_summary"]) {
       expect(description(name)).toContain("major units");
       expect(description(name)).toContain("minor units");
@@ -113,6 +116,7 @@ describe("the server", () => {
       "account_ids",
       "amount",
       "banks",
+      "categories",
       "cursor",
       "end_date",
       "kinds",
@@ -234,6 +238,10 @@ describe("list_transactions", () => {
       posted_on: null,
       statement_name: null,
       possible_duplicate: false,
+      category: null,
+      category_source: null,
+      shop: null,
+      note: null,
     });
     expect(data.transactions[1]).toMatchObject({ amount: 120.5, amount_minor: 12050 });
   });
@@ -339,7 +347,9 @@ describe("list_transactions", () => {
       expect(ids(day)).toEqual([id("b"), id("a")]);
       expect(day.data.transactions[0].occurred_at).toBe("2025-03-09T21:00:00+00:00");
       const { tools } = await utc.client.listTools();
-      for (const tool of tools) expect(tool.description).toContain("UTC");
+      for (const tool of tools.filter(({ name }) => name !== "list_categories")) {
+        expect(tool.description).toContain("UTC");
+      }
     } finally {
       await utc.close();
     }
@@ -607,7 +617,7 @@ describe("get_spending_summary", () => {
   });
 
   test("bad input is a tool error", async () => {
-    const group = await session.call("get_spending_summary", { group_by: "category" });
+    const group = await session.call("get_spending_summary", { group_by: "week" });
     expect(group.isError).toBe(true);
     expect(group.text).toMatch(/group_by/);
     const date = await session.call("get_spending_summary", { start_date: "March" });

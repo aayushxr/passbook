@@ -19,6 +19,16 @@ import { readLedger, readLedgerAsync } from "../setup/read-ledger.ts";
 import { unmatchedBySender } from "../setup/unmatched.ts";
 import { undoImport } from "../statements/import.ts";
 import { isIsoDate, localDate } from "../time.ts";
+import {
+  categoriseTransaction,
+  categoryList,
+  removeCategory,
+  removeRule,
+  rulePreview,
+  setCategory,
+  setNote,
+  uncategoriseTransaction,
+} from "./categories.ts";
 import { explainGap, forgetGap, gapPurchases } from "./gaps.ts";
 import type { Handler } from "./protocol.ts";
 import {
@@ -142,6 +152,50 @@ export function createApp(deps: AppDeps): Handler {
     "gap.forget"(params) {
       const { id } = one.parse(params);
       return inTurn(() => forgetGap(id, paths));
+    },
+
+    categories(params) {
+      none.parse(params);
+      return categoryList(paths);
+    },
+    "category.save"(params) {
+      const change = z
+        .strictObject({
+          id: z.string().min(1).nullable(),
+          name: label.max(40),
+          hidden: z.boolean(),
+        })
+        .parse(params);
+      return inTurn(() => setCategory(change, paths, now()));
+    },
+    "category.delete"(params) {
+      const { id } = one.parse(params);
+      return inTurn(() => removeCategory(id, paths));
+    },
+    "rule.preview"(params) {
+      const { id, match } = one.extend({ match: z.string().max(100).nullable() }).parse(params);
+      return rulePreview(id, match, paths);
+    },
+    "rule.delete"(params) {
+      const { match } = z.strictObject({ match: z.string().min(1) }).parse(params);
+      return inTurn(() => removeRule(match, paths));
+    },
+    "transaction.categorise"(params) {
+      const change = one
+        .extend({
+          category: z.string().min(1).nullable(),
+          match: z.string().min(1).max(100).nullable(),
+        })
+        .parse(params);
+      return inTurn(() => categoriseTransaction(change, paths, now()));
+    },
+    "transaction.uncategorise"(params) {
+      const { id } = one.parse(params);
+      return inTurn(() => uncategoriseTransaction(id, paths, now()));
+    },
+    "transaction.note"(params) {
+      const { id, note } = one.extend({ note: label.max(500).nullable() }).parse(params);
+      return inTurn(() => setNote(id, note, paths, now()));
     },
 
     unmatched(params) {

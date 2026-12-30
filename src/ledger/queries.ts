@@ -82,6 +82,9 @@ const SPENDING_SQL =
   `AND kind IN (${quoted(SPENDING_KINDS)}) AND internal = 0 ` +
   "AND (possible_duplicate = 0 OR source = 'statement')";
 
+/** Names the rows without a category in a filter. No category has this id. */
+export const NO_CATEGORY = "none";
+
 /** Collects WHERE terms and their bindings. Column names are literals from this file. */
 class Where {
   private readonly terms: string[] = [];
@@ -96,6 +99,14 @@ class Where {
   oneOf(column: string, values: readonly string[] | undefined): void {
     if (!values || values.length === 0) return;
     this.add(`${column} IN (${values.map(() => "?").join(", ")})`, ...values);
+  }
+
+  categories(values: readonly string[] | undefined): void {
+    if (!values || values.length === 0) return;
+    const ids = values.filter((value) => value !== NO_CATEGORY);
+    const terms = ids.length > 0 ? [`category_id IN (${ids.map(() => "?").join(", ")})`] : [];
+    if (ids.length < values.length) terms.push("category_id IS NULL");
+    this.add(`(${terms.join(" OR ")})`, ...ids);
   }
 
   /** `occurred_at` within the calendar dates given, start inclusive and end exclusive. */
@@ -213,7 +224,9 @@ export interface ListTransactionsParams {
   maxAmount?: number;
   /** Exact amount in major units. Cannot be combined with a bound. */
   amount?: number;
-  /** Text to find in the merchant, the counterparty or the statement's name for either. */
+  /** Category ids. `none` stands for rows without one. */
+  categories?: string[];
+  /** Text to find in the names of the shop or the person, or in the note. */
   query?: string;
   /** Keep only rows that count as spending (SPEC 10.4). */
   spendingOnly?: boolean;
@@ -368,13 +381,14 @@ export function listTransactions(db: Database, params: ListTransactionsParams): 
   const text = params.query?.trim();
   if (text) {
     const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
-    const columns = ["merchant", "counterparty", "statement_name"];
+    const columns = ["merchant", "counterparty", "statement_name", "shop", "note"];
     where.add(
       `(${columns.map((column) => `${column} LIKE ? ESCAPE '\\'`).join(" OR ")})`,
       ...columns.map(() => pattern),
     );
   }
   if (params.spendingOnly) where.add(SPENDING_SQL);
+  where.categories(params.categories);
 
   const key = SORT_KEYS[by];
   const descending = order === "desc";
@@ -446,9 +460,22 @@ export function getTransaction(
   });
 }
 
+/** The names on every transaction, for counting what a category rule reaches. */
+export function transactionNames(
+  db: Database,
+): Pick<Transaction, "merchant" | "counterparty" | "statementName">[] {
+  return db
+    .query<Pick<Transaction, "merchant" | "counterparty" | "statementName">, []>(
+      `SELECT merchant, counterparty, statement_name AS statementName FROM transactions
+       WHERE internal = 0 AND status NOT IN ('inferred', 'declined')`,
+    )
+    .all();
+}
+
 // ---------------------------------------------------------------- get_spending_summary
 
-export type SpendingGroupBy = "merchant" | "account" | "day" | "month" | "kind";
+export type SpendingGroupBy =
+  "merchant" | "shop" | "category" | "account" | "day" | "month" | "kind";
 
 export interface SpendingSummaryParams {
   /** IANA zone for the date filters and for `day` and `month` groups. */
@@ -465,7 +492,8 @@ export interface SpendingSummaryParams {
 export interface SpendingGroup {
   /**
    * `merchant`: the merchant, or the counterparty where there is no merchant.
-   * `account`: the account id. `day`: `YYYY-MM-DD`. `month`: `YYYY-MM`. `kind`: the kind.
+   * `shop`: the same with every branch of a shop on the shared list under one name.
+   * `category`: the category id. `account`: the account id. `day`: `YYYY-MM-DD`. `month`: `YYYY-MM`. `kind`: the kind.
    * Null gathers the rows that have no such value.
    */
   key: string | null;
@@ -487,7 +515,15 @@ export interface SpendingSummary {
   currencies: CurrencySpending[];
 }
 
-const GROUP_BYS: readonly SpendingGroupBy[] = ["merchant", "account", "day", "month", "kind"];
+const GROUP_BYS: readonly SpendingGroupBy[] = [
+  "merchant",
+  "shop",
+  "category",
+  "account",
+  "day",
+  "month",
+  "kind",
+];
 
 /** Spending by the rule of SPEC 10.4, totalled and grouped within each currency. */
 export function spendingSummary(db: Database, params: SpendingSummaryParams): SpendingSummary {
@@ -508,10 +544,13 @@ export function spendingSummary(db: Database, params: SpendingSummaryParams): Sp
     account_id: string | null;
     kind: string;
     occurred_at: string;
+    category_id: string | null;
+    shop: string | null;
   }
   const rows = db
     .prepare<Row, Binding[]>(
-      `SELECT currency, amount_minor, merchant, counterparty, account_id, kind, occurred_at
+      `SELECT currency, amount_minor, merchant, counterparty, account_id, kind, occurred_at,
+              category_id, shop
        FROM transactions${where.sql()}`,
     )
     .all(...where.args);
@@ -522,6 +561,10 @@ export function spendingSummary(db: Database, params: SpendingSummaryParams): Sp
     switch (groupBy) {
       case "merchant":
         return row.merchant ?? row.counterparty;
+      case "shop":
+        return row.shop ?? row.merchant ?? row.counterparty;
+      case "category":
+        return row.category_id;
       case "account":
         return row.account_id;
       case "kind":

@@ -58,6 +58,8 @@ public final class AppModel {
     private(set) var installed: Installed?
     private(set) var overview: Overview?
     private(set) var settings: LedgerSettings?
+    private(set) var categories: [Category] = []
+    private(set) var rules: [CategoryList.Rule] = []
     /// Why the last load failed, in words for the user.
     private(set) var loadError: String?
     /// Goes up when the ledger may have changed, for views that load their own rows.
@@ -153,6 +155,9 @@ public final class AppModel {
                 }
                 let settings: LedgerSettings = try await client.call("settings")
                 if settings != self.settings { self.settings = settings }
+                let list: CategoryList = try await client.call("categories")
+                if list.categories != categories { categories = list.categories }
+                if list.rules != rules { rules = list.rules }
             }
             loadError = nil
         } catch {
@@ -220,6 +225,51 @@ public final class AppModel {
     /// Makes a named row a gap again, or takes the added gaps out of a purchase.
     func forgetGap(_ row: Transaction) async {
         await attempt { try await self.client.run("gap.forget", ["id": .string(row.id)]) }
+        await refreshRows()
+    }
+
+    // MARK: Categories and notes
+
+    func categoryName(_ id: String?) -> String? {
+        guard let id else { return nil }
+        return categories.first { $0.id == id }?.name
+    }
+
+    /// With `match`, everything that fits it goes along, now and later. Without, this one alone.
+    func categorise(_ row: Transaction, as category: String?, match: String?) async {
+        await changeRows("transaction.categorise", [
+            "id": .string(row.id), "category": category.map(JSONValue.string) ?? .null,
+            "match": match.map(JSONValue.string) ?? .null,
+        ])
+    }
+
+    /// Forgets what was said about this one alone.
+    func uncategorise(_ row: Transaction) async {
+        await changeRows("transaction.uncategorise", ["id": .string(row.id)])
+    }
+
+    func setNote(_ row: Transaction, _ note: String) async {
+        await changeRows("transaction.note", ["id": .string(row.id), "note": note.isEmpty ? .null : .string(note)])
+    }
+
+    /// Adds a category when `id` is nil.
+    func saveCategory(_ id: String?, name: String, hidden: Bool = false) async {
+        await changeRows("category.save", [
+            "id": id.map(JSONValue.string) ?? .null, "name": .string(name), "hidden": .bool(hidden),
+        ])
+    }
+
+    func deleteCategory(_ category: Category) async {
+        if filter.category == category.id { filter.category = nil }
+        await changeRows("category.delete", ["id": .string(category.id)])
+    }
+
+    func deleteRule(_ rule: CategoryList.Rule) async {
+        await changeRows("rule.delete", ["match": .string(rule.match)])
+    }
+
+    private func changeRows(_ method: String, _ params: [String: JSONValue]) async {
+        await attempt { try await self.client.run(method, params) }
         await refreshRows()
     }
 
@@ -374,7 +424,11 @@ struct TransactionFilter: Equatable {
     enum Show: Hashable { case all, spending, moneyIn, gaps, declined }
     var show = Show.all
     var accountId: String?
-    var isActive: Bool { show != .all || accountId != nil }
+    var category: String?
+    var isActive: Bool { show != .all || accountId != nil || category != nil }
+
+    /// Asks for the rows without one.
+    static let noCategory = "none"
 
     var params: [String: JSONValue] {
         var params: [String: JSONValue] = [:]
@@ -386,6 +440,7 @@ struct TransactionFilter: Equatable {
         case .declined: params["statuses"] = .list(["declined"])
         }
         if let accountId { params["account_ids"] = .list([accountId]) }
+        if let category { params["categories"] = .list([category]) }
         return params
     }
 }

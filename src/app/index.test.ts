@@ -416,3 +416,79 @@ describe("saying what a gap was", () => {
     expect((await rows(call)).map((tx) => tx.merchant)).toContain("Corner Shop");
   });
 });
+
+describe("categories and notes", () => {
+  type Call = (method: string, params?: unknown) => Json;
+  const row = async (call: Call, query: string) =>
+    (await call("transactions", { query })).transactions[0];
+
+  test("a shop gets a category, everywhere it was and will be", async () => {
+    const { call } = app();
+    const before = contents();
+    const { id } = await row(call, "zebra");
+    expect(await call("rule.preview", { id, match: null })).toEqual({
+      match: "zebra cafe",
+      fits: true,
+      count: 1,
+    });
+    await call("transaction.categorise", { id, category: "home", match: "Zebra" });
+    expect(await row(call, "zebra")).toMatchObject({
+      category: "home",
+      category_source: "rule",
+    });
+    expect((await call("categories")).rules).toEqual([{ match: "zebra", category: "home" }]);
+
+    // A run that parses everything again comes to the same.
+    const said = contents().transactions;
+    await collect({ paths, rebuild: true });
+    expect(contents().transactions).toEqual(said);
+
+    await call("rule.delete", { match: "zebra" });
+    expect(contents()).toEqual(before);
+  });
+
+  test("this one alone, and back", async () => {
+    const { call } = app();
+    const { id } = await row(call, "zebra");
+    await call("transaction.categorise", { id, category: "gifts", match: null });
+    await call("transaction.note", { id, note: " Birthday " });
+    expect(await row(call, "birthday")).toMatchObject({
+      id,
+      category: "gifts",
+      category_source: "user",
+      note: "Birthday",
+    });
+    await call("transaction.uncategorise", { id });
+    expect(await row(call, "birthday")).toMatchObject({
+      category: "eating_out",
+      category_source: "list",
+      note: "Birthday",
+    });
+  });
+
+  test("refuses a name that is not the transaction's, and a category that is not there", async () => {
+    const { call } = app();
+    const before = contents();
+    const { id } = await row(call, "zebra");
+    const put = (category: string, match: string | null) =>
+      call("transaction.categorise", { id, category, match });
+    await expect(put("home", "Ghost")).rejects.toThrow("does not fit");
+    await expect(put("nothing", null)).rejects.toThrow("no longer there");
+    await expect(call("category.delete", { id: "home" })).rejects.toThrow("only be hidden");
+    const twice = { id: null, name: "groceries", hidden: false };
+    await expect(call("category.save", twice)).rejects.toThrow("already");
+    expect((await call("rule.preview", { id, match: "Ghost" })).fits).toBe(false);
+    expect(contents()).toEqual(before);
+  });
+
+  test("the user's own category is one like any other until it is deleted", async () => {
+    const { call } = app();
+    const { id: pets } = await call("category.save", { id: null, name: "Pets", hidden: false });
+    const { id } = await row(call, "zebra");
+    await call("transaction.categorise", { id, category: pets, match: "zebra" });
+    expect((await call("transactions", { categories: [pets] })).count).toBe(1);
+    await call("category.delete", { id: pets });
+    expect((await call("transactions", { categories: [pets] })).count).toBe(0);
+    expect((await call("categories")).rules).toEqual([]);
+  });
+});

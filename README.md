@@ -170,18 +170,25 @@ passbook does not keep the file or the password. `passbook import list` shows wh
 
 ## Tools
 
-All six tools are read-only.
+All seven tools are read-only.
 
 | Tool | Returns |
 |---|---|
 | `list_accounts` | Accounts and credit cards, with the last balance a text reported |
-| `list_transactions` | Transactions, filtered by date, account, bank, kind, status, amount or text |
+| `list_transactions` | Transactions, filtered by date, account, bank, kind, status, category, amount or text |
 | `get_transaction` | One transaction, including the original text message unless you turn that off |
-| `get_spending_summary` | Spending per currency, grouped by merchant, account, day, month or kind |
+| `get_spending_summary` | Spending per currency, grouped by merchant, shop, category, account, day, month or kind |
 | `get_balance_history` | The balances that texts reported for one account over time |
+| `list_categories` | The categories, with the names you gave them |
 | `get_status` | When the collector last ran, how many texts matched, which packs are loaded and which were skipped |
 
 Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments, gap rows and texts a statement shows were never charged. Refunds are not subtracted.
+
+### Categories
+
+passbook puts a transaction in a category by its kind, such as cash or bank fees, or by a [shared list of shops in Qatar](categories/qa.yaml). A shop it does not know has no category until you choose one. In the Mac app you can change the category of one transaction or of everything from that shop, rename, hide and add categories, and write notes. This all happens on your Mac.
+
+If a well-known shop is missing, [add it to the list](CONTRIBUTING.md#shops-and-categories).
 
 ## Commands
 

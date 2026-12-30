@@ -326,7 +326,18 @@ export interface Transaction {
    * Below zero when money came back. Null without one.
    */
   addedMinor: number | null;
+  /** Null without one, and until section 21 of the SPEC has been applied. */
+  categoryId: string | null;
+  /** What decided the category. Null when nothing did. */
+  categorySource: CategorySource | null;
+  /** The shop as the shared list names it, the same for every branch. Null when it is not there. */
+  shop: string | null;
+  /** What the user wrote about it. */
+  note: string | null;
 }
+
+/** `list` is the shared list of shops, and `kind` the kind of the transaction (SPEC 21.2). */
+export type CategorySource = "user" | "rule" | "list" | "kind";
 
 /** What the user said a gap was. It holds while the gap has this amount. */
 export interface GapNote {

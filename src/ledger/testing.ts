@@ -101,6 +101,10 @@ export function makeTransaction(guid: string, over: Partial<Transaction> = {}): 
     statementName: null,
     possibleDuplicate: false,
     addedMinor: null,
+    categoryId: null,
+    categorySource: null,
+    shop: null,
+    note: null,
     ...over,
   };
 }

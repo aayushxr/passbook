@@ -41,7 +41,15 @@ Then choose **Use this app** for Claude Code and for the `passbook` command, so 
 
 The menu bar icon says whether the API and MCP are active, and quits passbook. It gets a dot when something is wrong. If you closed the window, open passbook again from Applications or Spotlight. passbook also sends one notification when it stops being able to read your texts.
 
-Settings (⌘,) has names for accounts, credit limits, cards that share a limit, and the privacy switches.
+Settings (⌘,) has names for accounts, credit limits, cards that share a limit, categories, and the privacy switches.
+
+### Categories and notes
+
+Click a transaction to change its category. passbook then asks whether to change every transaction with that name, past and future, or just this one. You can shorten the name so that it fits all branches of a shop. The form shows how many transactions it reaches before you save.
+
+There is also a field for a note. Search finds notes too.
+
+Settings, Categories is where you rename, hide and add categories, and see the names you put in one. The filter on the Transactions page shows a single category, or everything that has none.
 
 ### Import a statement
 

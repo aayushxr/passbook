@@ -1122,6 +1122,59 @@ describe("netWorth", () => {
     }
   }
 
+  test("keeps bank history before the first card report and adds each limit only from its first balance", () => {
+    const first = "2025-02-01T08:00:00.000Z";
+    const bank = "2025-02-02T09:00:00.000Z";
+    const shared = "2025-02-03T10:00:00.000Z";
+    const nextBank = "2025-02-04T11:00:00.000Z";
+    const other = "2025-02-05T12:00:00.000Z";
+    const last = "2025-02-06T13:00:00.000Z";
+    const joint = {
+      kind: "credit_card",
+      limitId: VISA,
+      creditLimitMinor: 8000,
+      balanceMinor: 6800,
+      balanceAt: last,
+    } as const;
+    const accounts = [
+      makeAccount({ id: SAV, balanceAt: nextBank, balanceMinor: 10000 }),
+      makeAccount({ id: "qnb:SAV2", balanceAt: bank, balanceMinor: 2000 }),
+      makeAccount({ id: VISA, ...joint }),
+      makeAccount({ id: "qnb:VISA3", ...joint }),
+      makeAccount({
+        id: "qnb:VISA4",
+        kind: "credit_card",
+        creditLimitMinor: 4000,
+        balanceAt: other,
+        balanceMinor: 3600,
+      }),
+    ];
+    const transactions = [
+      makeTransaction("opening", { accountId: SAV, occurredAt: first, balanceMinor: 9000 }),
+      makeTransaction("available", {
+        accountId: "qnb:VISA3",
+        occurredAt: shared,
+        balanceMinor: 7500,
+      }),
+    ];
+    expect(report(accounts, transactions)).toEqual([
+      {
+        currency: "QAR",
+        balancesMinor: 12000,
+        cardDebtMinor: 1600,
+        netWorthMinor: 10400,
+        asOf: last,
+        history: [
+          { at: bank, netWorthMinor: 11000 },
+          { at: shared, netWorthMinor: 10500 },
+          { at: nextBank, netWorthMinor: 11500 },
+          { at: other, netWorthMinor: 11100 },
+          { at: last, netWorthMinor: 10400 },
+        ],
+      },
+    ]);
+  });
+
   test("carries each balance forward and counts a shared limit once across both cards", () => {
     const second = "qnb:VISA3";
     const beforeMidnight = "2025-03-09T20:59:59.000Z";

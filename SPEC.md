@@ -853,9 +853,12 @@ parameter is an error. The other methods change something, for a caller with per
 Net worth is the sum of deposit balances less outstanding credit card debt, separately for each
 currency. Each credit limit counts once. A card in credit has negative debt. Each balance comes
 from its latest report. A missing balance or limit leaves its subtotal and net worth unknown.
-History starts when all current accounts and limits have a reported balance. It carries the last
-known balance forward and gives the last figure on each day with a report in the configured time
-zone. It uses today's configured limits throughout, as passbook has no history of limit changes.
+History starts when all current deposit accounts in that currency have reported a balance.
+Before the first card report it shows bank balances alone. Each credit limit enters the total
+on its first balance report, including a report from any card sharing that limit. With only
+cards, history starts at the first card balance. Passbook carries each reported balance forward
+and gives the last figure on each day with a report in the configured time zone. It applies
+today's configured limit from the first report because it has no history of limit changes.
 
 Cash flow shows money in, money out and the difference for each active month in the configured
 time zone, separately for each currency. Money out follows section 10.4. Money in includes refunds

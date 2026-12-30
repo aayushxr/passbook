@@ -12,7 +12,7 @@ Or download the zip from [the latest release](https://github.com/aayushxr/passbo
 
 ## Set it up
 
-1. Check that Messages on this Mac receives your bank's texts. If not, turn on Text Message Forwarding on your iPhone: Settings, Apps, Messages.
+1. On your iPhone, go to Settings, Apps, Messages, Text Message Forwarding and turn on this Mac. Your bank's texts then arrive within seconds. Messages in iCloud alone can bring them hours later.
 2. Move passbook to Applications, unless Homebrew did, and open it.
 3. Click **Open System Settings** and switch passbook on under Full Disk Access. macOS protects Messages, and has no permission for a single sender.
 4. Go back to passbook. It reads your bank's texts and shows the ledger.

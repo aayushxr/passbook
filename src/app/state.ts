@@ -48,6 +48,7 @@ export async function installedState({ paths, binary, system, home }: AppDeps) {
   const exposure = readExposure(paths.exposeFile);
   return {
     ledger: existsSync(paths.ledgerDb),
+    ledger_file: paths.ledgerDb,
     messages: messagesAccess(paths.messagesDb),
     collector: { program: collector, ours: isOurs(collector, binary) },
     server: {

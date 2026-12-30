@@ -41,7 +41,7 @@ Your bank is not here? You can add it with a pull request, without knowing TypeS
 
 You need:
 
-- A Mac that receives your bank texts. On your iPhone, turn on Text Message Forwarding for the Mac, or use Messages in iCloud on both devices. Check that a recent bank text shows up in Messages on the Mac.
+- A Mac that receives your bank texts. On your iPhone, go to Settings, Apps, Messages, Text Message Forwarding and turn on this Mac. Texts then arrive within seconds. Messages in iCloud alone can bring them hours later. Check that a recent bank text shows up in Messages on the Mac.
 - An MCP client that can start a local server, such as Claude Code, or something of your own that calls the API.
 
 Read [Limits](#limits) and [Privacy](docs/privacy.md) first. In particular, whatever your MCP client reads from the ledger goes to that client's model provider.

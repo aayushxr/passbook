@@ -93,6 +93,29 @@ import Testing
         #expect(model.alert != nil)
     }
 
+    @Test func showsWhatAnotherProgramWrites() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        model.watchLedger()
+        // Reading is no change, or each reload would start the next.
+        for _ in 1...3 { await model.refresh() }
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(model.revision == 1)
+
+        let other = PassbookClient(binary: demo.dir.appending(path: "passbook"))
+        try await other.run("settings.set", [
+            "name": "nickname", "account_id": "qnb:VISA1", "value": "Travel card",
+        ])
+        let start = ContinuousClock.now
+        while model.accountName("qnb:VISA1") != "Travel card", ContinuousClock.now - start < .seconds(10) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(model.accountName("qnb:VISA1") == "Travel card")
+        let shown = model.revision
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(model.revision <= shown + 1)
+    }
+
     @Test func putsAShopInACategory() async throws {
         let demo = try Demo()
         let model = try await demo.model()

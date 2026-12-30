@@ -31,6 +31,7 @@ public struct Installed: Decodable, Sendable, Equatable {
 
     public let version: String
     public let ledger: Bool
+    public let ledgerFile: String
     public let messages: Access
     public let collector: Program
     public let server: Server

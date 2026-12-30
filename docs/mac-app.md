@@ -79,7 +79,7 @@ First choose who can reach passbook on the Sharing page. There are three ways:
 
 The [README](../README.md#from-other-devices) says what each one needs.
 
-Then add each device or service under Devices, on the same page. Give it a name and choose whether it may change categories and notes. There are two ways to connect it:
+Then add each device or service under **Added devices**, on the same page. Give it a name and choose whether it may change categories and notes. There are two ways to connect it:
 
 - **Scan a QR code** with an app on your phone that supports it. The code works once and for five minutes. If it runs out, make a new one.
 - **Paste a token** into a service such as claude.ai, together with the address. The app shows the token only once. If you lose it, remove the device and add it again.

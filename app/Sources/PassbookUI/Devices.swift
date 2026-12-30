@@ -121,7 +121,7 @@ struct AddDevice: View {
         TextField("Name", text: $name, prompt: Text("Name, such as My phone")).labelsHidden()
         Toggle(isOn: $mayChange) {
             Text("May change categories and notes")
-            Text("It can also say what a gap was. It can never change an amount.")
+            Text("It can also say what a gap was. It can never change what the bank reported.")
         }
         Text("If its app can scan, show a QR code. For any other app, make a token to paste.")
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

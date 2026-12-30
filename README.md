@@ -243,7 +243,7 @@ passbook usually works out which account a debit card draws on by comparing bala
 - passbook knows only what your texts and imported statements say. If a text does not reach the Mac, passbook does not see it until a statement shows it.
 - Only QNB savings statements can be imported so far. Credit card statements cannot.
 - A balance is the last one a text reported. It can be out of date.
-- When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported. When the same amount left your account and reached your credit card, passbook calls it a card payment.
+- When two balances in a row do not add up, passbook adds a gap row for the difference. A gap row is an inference, not something the bank reported. When the same amount left your account and reached your credit card, passbook calls it a card payment. In the Mac app you can name any other gap, or add it to a purchase.
 - Links between debit cards and accounts, and moves between your own accounts, are also inferred.
 - Commercial Bank's card texts often give only the last four digits of the card. Debit card transactions are tied to an account once the balances show which one, or when you set it. Credit card transactions are listed, but not tied to an account.
 - When passbook cannot tell which account a transaction is on, it leaves the account empty.

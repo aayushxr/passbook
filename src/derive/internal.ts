@@ -1,6 +1,6 @@
 // Pairs the two sides of a move between the user's own accounts (SPEC 10.3).
 
-import type { Transaction, TransactionKind } from "../types.ts";
+import type { ExplainedGaps, Transaction, TransactionKind } from "../types.ts";
 
 const PAIR_WINDOW_MS = 10 * 60 * 1000;
 
@@ -52,11 +52,13 @@ function isGap(side: Side): boolean {
  * Its status stays `inferred`. Rows can be paired again after a statement is laid over
  * them, so such a row starts as a gap each time.
  *
+ * What the user said a gap was has the last word, so a gap in `explained` pairs with nothing.
  * `spans` holds the rows whose time is only known roughly, each with the stretch it is in.
  */
 export function markInternal(
   transactions: Transaction[],
   isCreditCard: (accountId: string) => boolean,
+  explained: ExplainedGaps = new Map(),
   spans: ReadonlyMap<Transaction, { start: number; end: number }> = new Map(),
 ): void {
   const groups = new Map<string, { debits: Side[]; credits: Side[] }>();
@@ -64,6 +66,7 @@ export function markInternal(
     if (tx.status === "inferred") tx.kind = "gap";
     if (!MOVES.has(tx.kind)) return;
     if (tx.accountId === null || tx.amountMinor === null) return;
+    if (tx.status === "inferred" && explained.get(tx.id) === tx.amountMinor) return;
     // A declined payment and one the statement does not have moved nothing. A possible
     // duplicate leaves it to the statement's own row.
     if (tx.status === "declined" || tx.status === "not_on_statement") return;

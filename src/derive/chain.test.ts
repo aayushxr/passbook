@@ -76,6 +76,7 @@ describe("the balance chain", () => {
         foreignCurrency: null,
         statementName: null,
         possibleDuplicate: false,
+        addedMinor: null,
       },
     ]);
     // The gap row sits between the two events it separates.

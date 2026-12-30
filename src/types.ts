@@ -36,8 +36,11 @@ export type EventStatus = "posted" | "pending" | "declined";
  */
 export type TransactionStatus = EventStatus | "inferred" | "not_on_statement";
 
-/** What a transaction is known from. A gap row is worked out from texts. */
-export type TransactionSource = "text" | "statement" | "both";
+/**
+ * What a transaction is known from. A gap row is worked out from texts. `manual` is a gap the
+ * user named (SPEC 20).
+ */
+export type TransactionSource = "text" | "statement" | "both" | "manual";
 
 // ---------------------------------------------------------------- Messages
 
@@ -318,6 +321,26 @@ export interface Transaction {
   statementName: string | null;
   /** A text and a statement line may be the same, and nobody has said (SPEC 18.3). */
   possibleDuplicate: boolean;
+  /**
+   * The part of `amountMinor` that came from gaps the user added to this purchase (SPEC 20).
+   * Below zero when money came back. Null without one.
+   */
+  addedMinor: number | null;
+}
+
+/** What the user said a gap was. It holds while the gap has this amount. */
+export interface GapNote {
+  gapId: string;
+  amountMinor: number;
+  is:
+    | {
+        kind: EventKind;
+        /** The shop or the person. */
+        name: string | null;
+        /** `YYYY-MM-DD`. Null leaves the row at the end of the gap's window. */
+        happenedOn: string | null;
+      }
+    | { purchaseId: string };
 }
 
 /** One line of a statement, reduced to what the ledger keeps of it (SPEC 18.1). */
@@ -394,7 +417,12 @@ export interface DeriveInput {
   /** The packs of every message, whether or not they could be loaded this time. */
   packs: PackFacts[];
   config: Config;
+  /** Gaps the user explained, which are not paired with anything. */
+  explained?: ExplainedGaps;
 }
+
+/** Amount in minor units by gap id. */
+export type ExplainedGaps = ReadonlyMap<string, number>;
 
 export interface DeriveOutput {
   accounts: Account[];

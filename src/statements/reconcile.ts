@@ -9,6 +9,7 @@ import type {
   Account,
   DeriveOutput,
   EventKind,
+  ExplainedGaps,
   Statement,
   StatementLine,
   Transaction,
@@ -24,7 +25,7 @@ const ESTIMATE_PERCENT = 5;
 const JOIN_DAYS = 31;
 
 /** Kinds where the other side is a shop. For the rest it is a person or an employer. */
-const AT_A_SHOP: ReadonlySet<EventKind> = new Set(["purchase", "cash_withdrawal", "refund"]);
+export const AT_A_SHOP: ReadonlySet<EventKind> = new Set(["purchase", "cash_withdrawal", "refund"]);
 
 /** What became of one line of a statement. */
 export interface LineResult {
@@ -310,6 +311,7 @@ function statementRow(
     foreignCurrency: line.foreignCurrency,
     statementName: line.name,
     possibleDuplicate: entry.options.length > 0,
+    addedMinor: null,
   };
 }
 
@@ -394,6 +396,7 @@ export function reconcile(
   derived: DeriveOutput,
   statements: Statement[],
   timezone: string,
+  explained?: ExplainedGaps,
 ): Reconciled {
   const results: Reconciled["results"] = new Map();
   if (statements.length === 0) return { output: derived, results };
@@ -490,7 +493,7 @@ export function reconcile(
     merged.push(tx);
   }
   merged.push(...added.slice(next));
-  markInternal(merged, (id) => accounts.get(id)?.kind === "credit_card", spans);
+  markInternal(merged, (id) => accounts.get(id)?.kind === "credit_card", explained, spans);
 
   return {
     output: {

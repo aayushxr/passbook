@@ -17,6 +17,24 @@ struct Pictures {
         }
         model.showTransactions(picked: model.overview?.recent.first?.id)
         try await shoot("transactions-detail", MainWindow(), model)
+        let gaps: TransactionPage = try await model.client.call("transactions", TransactionFilter(show: .gaps).params)
+        if let gap = gaps.transactions.first {
+            model.showTransactions(picked: gap.id)
+            try await shoot("transactions-gap", MainWindow(), model)
+            // The inspector stays empty in a picture of the window.
+            try await shoot("gap-detail", TransactionDetail(id: gap.id), model, width: 300, height: 760)
+            await model.nameGap(gap, kind: "purchase", name: "Corner Shop", date: gap.occurredAt)
+            try await shoot("transactions-gap-named", MainWindow(), model)
+            try await shoot("gap-detail-named", TransactionDetail(id: gap.id), model, width: 300, height: 480)
+            await model.forgetGap(gap)
+            let found: GapPurchases = try await model.client.call("gap.purchases", ["id": .string(gap.id)])
+            if let purchase = found.purchases.first {
+                await model.addGap(gap, to: purchase)
+                try await shoot("transactions-gap-added", MainWindow(), model)
+                try await shoot("gap-detail-added", TransactionDetail(id: purchase.id), model, width: 300, height: 600)
+                await model.forgetGap(purchase)
+            }
+        }
         model.picked = nil
         model.page = .overview
         try await shoot("overview-narrow", MainWindow(), model, width: 760)

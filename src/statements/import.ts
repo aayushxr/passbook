@@ -45,7 +45,7 @@ const LOCK_TRIES = 60;
 const LOCK_WAIT_MS = 500;
 
 /** Runs `use` on the writable, migrated ledger while no collector run can start. */
-async function withLedger<T>(paths: Paths, use: (db: Database) => T): Promise<T> {
+export async function withLedger<T>(paths: Paths, use: (db: Database) => T): Promise<T> {
   if (!existsSync(paths.ledgerDb)) {
     throw new StatementError("there is no ledger yet. Run `passbook setup` first");
   }

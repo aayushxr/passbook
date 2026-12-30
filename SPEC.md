@@ -308,8 +308,8 @@ one.
 
 ### 8.1 Tables
 
-`messages` is the ingest log. It and the imported statements (section 18.1) are the source of
-truth. Everything else is derived from them and from config, and the collector rebuilds the derived tables on every run.
+`messages` is the ingest log. It, the imported statements (section 18.1) and what the
+user said about gaps (section 20) are the source of truth. Everything else is derived from them and from config, and the collector rebuilds the derived tables on every run.
 
 ```
 meta(key, value)
@@ -317,6 +317,9 @@ meta(key, value)
   packs           -- JSON list of { id, name, templates }, templates being a count
   skipped_packs   -- JSON list of { dir, error }, local packs that did not load
   known_packs     -- JSON list of { id, currency, labels, dir }, every pack that ever loaded
+
+gap_notes(gap_id PK, amount_minor, kind, name, happened_on, purchase_id, created_at)
+                  -- what the user said about gaps, section 20
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -337,10 +340,11 @@ transactions(id, message_guid, bank, account_id, card_id,
              merchant, counterparty, balance_minor, balance_currency, reference,
              occurred_at, value_date, template_id, account_resolution, internal,
              window_start,
-             source,         -- text | statement | both
+             source,         -- text | statement | both | manual
              posted_on, text_amount_minor, text_currency,
              foreign_amount_minor, foreign_currency,
              statement_name, possible_duplicate,
+             added_minor,    -- the part that came from gaps, section 20
              position)       -- order of derivation, which breaks ties in time
 ```
 
@@ -929,6 +933,7 @@ Methods that change something run one after the other. The rest do not wait.
 | `state` | whether there is a ledger, whether Messages can be read, which program the collector, the server, the `passbook` command and Claude Code run and whether it is the app's own, and what is shared |
 | `overview` | the facts of `get_status`, the accounts, this month's spending by merchant, that of the same days of the month before, the five newest rows, and the months with gaps that a statement would close |
 | `transactions`, `transaction` | as `list_transactions` and `get_transaction`. The text of the message is always there, because `include_message_text` is about assistants |
+| `gap.purchases`, `gap.name`, `gap.add`, `gap.forget` | section 20 |
 | `unmatched` | the messages no template matched, by sender |
 | `collect` | one collector run |
 | `setup`, `uninstall` | as the commands. `setup` answers with the name of the run's error and does not open System Settings, which the app does itself |
@@ -1004,3 +1009,31 @@ with the hardened runtime and none.
 ticket stapled, as `passbook-<version>.zip`, and the Homebrew cask from `scripts/cask.rb`. It is for
 Apple silicon only. The cask is called `passbook`, which is how the app knows that Homebrew
 installed it. Upgrading never touches the background jobs, and removing keeps the ledger.
+
+## 20. Saying what a gap was
+
+A statement fills a gap in. Until there is one, the user can say what it was, in the Mac app.
+There are two answers, kept in `gap_notes` and laid over the rows at the end of every rebuild:
+
+- **It was something of its own.** The gap row gets the kind, the name and the day the user gives.
+  Its status becomes `posted` and its source `manual`, so it counts as spending by the rule of
+  section 10.4. Money out can be `purchase`, `cash_withdrawal`, `transfer_out`, `fee` or
+  `card_payment`, and money in `refund`, `transfer_in`, `salary`, `credit` or `card_payment`. The
+  day has to be within the gap's window. The row keeps its id and `window_start`.
+- **It was part of a purchase**, such as a tip or a final price. The purchase's amount grows by the
+  gap, or shrinks when money came back, `added_minor` says by how much, and the gap row goes. The
+  purchase has to count as spending, be on the same account or one that shares its limit, be in the
+  same currency, keep an amount above zero, and have its amount from a text only. The app offers
+  those from 14 days before the gap to the day it ends.
+
+A gap the user explained is not paired by section 10.3, so a card payment passbook worked out can
+be corrected in the same way.
+
+A note is tied to the gap's id and amount. It does nothing when the gap is gone, because a late text
+or a statement accounts for the money, or when the amount is another one, or when a statement has
+settled the purchase. If there is still a gap then, it shows as one. The note stays, so undoing an
+import brings the answer back.
+
+`gap.name` and `gap.add` save a note and rebuild in one transaction, and refuse one that would
+change nothing. `gap.forget` takes the id of a named row or of a purchase and removes what was said.
+The MCP server and the API only read, as with everything else.

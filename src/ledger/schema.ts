@@ -152,6 +152,23 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE transactions ADD COLUMN statement_name TEXT;
   ALTER TABLE transactions ADD COLUMN possible_duplicate INTEGER NOT NULL DEFAULT 0;
   `,
+  // 4: what the user said about gaps (SPEC 20). A source of truth, like the statements.
+  `
+  CREATE TABLE gap_notes (
+    gap_id       TEXT PRIMARY KEY NOT NULL,
+    -- The note holds only while the gap has this amount.
+    amount_minor INTEGER NOT NULL,
+    kind         TEXT,
+    name         TEXT,
+    happened_on  TEXT,
+    purchase_id  TEXT,
+    created_at   TEXT NOT NULL,
+    -- A gap is named, or it is part of a purchase.
+    CHECK ((kind IS NULL) = (purchase_id IS NOT NULL))
+  ) WITHOUT ROWID;
+
+  ALTER TABLE transactions ADD COLUMN added_minor INTEGER;
+  `,
 ];
 
 /** The schema this build reads and writes. */

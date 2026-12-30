@@ -264,6 +264,7 @@ struct TransactionDetail: View {
     @Environment(AppModel.self) private var model
     let id: String
     @State private var row: Transaction?
+    @State private var corrects = false
     @State private var error: String?
 
     var body: some View {
@@ -278,7 +279,7 @@ struct TransactionDetail: View {
                     }
                     .textSelection(.enabled)
                 }
-                if row.status == "inferred" { gap(row) } else { facts(row) }
+                if row.status == "inferred" || row.source == "manual" { gap(row) } else { facts(row) }
                 if let text = row.messageText, !model.hideAmounts {
                     Section {
                         DisclosureGroup("Original text") {
@@ -301,15 +302,32 @@ struct TransactionDetail: View {
         }
     }
 
-    private func gap(_ row: Transaction) -> some View {
+    @ViewBuilder private func gap(_ row: Transaction) -> some View {
         Section {
-            if let start = row.windowStart { LabeledContent("After", value: time(start)) }
-            LabeledContent("Before", value: time(row.occurredAt))
-            Text(row.kind == "card_payment"
-                ? "No text said so, but the same amount left your account and reached your credit card."
-                : "Money moved between these two texts and no text said why. A statement would.")
-                .font(.callout).foregroundStyle(.secondary)
+            if row.source == "manual" {
+                LabeledContent("Day", value: row.occurredAt.formatted(
+                    Date.FormatStyle(timeZone: model.timezone).day().month(.abbreviated).year()))
+                if let account = model.accountName(row.accountId) { LabeledContent("Account", value: account) }
+            } else {
+                if let start = row.windowStart { LabeledContent("After", value: time(start)) }
+                LabeledContent("Before", value: time(row.occurredAt))
+            }
+            Text(explanation(row)).font(.callout).foregroundStyle(.secondary)
+            if row.source == "manual" {
+                Button("Make it a gap again") { Task { await model.forgetGap(row) } }
+            } else if row.kind == "card_payment", !corrects {
+                Button("It was something else") { corrects = true }
+            }
         }
+        if row.status == "inferred", row.kind == "gap" || corrects { GapForm(gap: row) }
+    }
+
+    private func explanation(_ row: Transaction) -> LocalizedStringResource {
+        if row.source == "manual" { return "No text told of this. You said what it was." }
+        if row.kind == "card_payment" {
+            return "No text said so, but the same amount left your account and reached your credit card."
+        }
+        return "Money moved between these two texts and no text said why."
     }
 
     @ViewBuilder private func facts(_ row: Transaction) -> some View {
@@ -325,6 +343,13 @@ struct TransactionDetail: View {
                 if row.source == "text", let reference = row.reference {
                     LabeledContent("Reference") { Text(reference).textSelection(.enabled) }
                 }
+            }
+        }
+        if let added = row.addedAmount {
+            Section("Added by you") {
+                LabeledContent("From a gap", value: model.money(added, row.currency, signed: true))
+                LabeledContent("Amount now", value: model.money(row.amount, row.currency))
+                Button("Take it out again") { Task { await model.forgetGap(row) } }
             }
         }
         if row.source != "text" {
@@ -347,7 +372,7 @@ struct TransactionDetail: View {
 
     private func textAmount(_ row: Transaction) -> String {
         if let currency = row.textCurrency { return model.money(row.textAmount, currency) }
-        return model.money(row.amount, row.currency)
+        return model.money(row.amount.map { $0 - (row.addedAmount ?? 0) }, row.currency)
     }
 
     private func summary(_ row: Transaction) -> String {

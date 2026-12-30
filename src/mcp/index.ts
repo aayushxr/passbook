@@ -35,7 +35,9 @@ const GAP_RULE =
   "row holds the difference. It happened some time between `window_start` and `occurred_at` " +
   "and has no merchant. A `card_payment` with status `inferred` was found the same way: the " +
   "same amount left the user's account and reached their credit card, so it is known to be a " +
-  "payment of that card.";
+  "payment of that card. The user can say what a gap was. A gap they named is an ordinary row " +
+  "with `source` `manual`. One they added to a purchase is part of that purchase's `amount`, " +
+  "and `added_amount` says how much of it.";
 
 const STATEMENT_RULE =
   "The user can also import the bank's own statements. `source` says where a row is from: " +

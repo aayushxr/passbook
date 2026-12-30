@@ -94,7 +94,7 @@ In Settings, click **Check for updates**. Then download the new version and repl
 | passbook has not checked for new texts lately | In System Settings, General, Login Items, allow passbook in the background. Then click **Check now** |
 | The last check failed | Click **Check now**. If it keeps failing, restart the Mac |
 | A text is missing | Check that Messages on this Mac has it. Then look on the Health page under texts passbook did not recognise. The bank may have new wording, and [a pack fix](writing-a-pack.md) is welcome |
-| A gap | Money moved and no text said why. Import that month's statement |
+| A gap | Money moved and no text said why. Click it to say what it was or to add it to a purchase, or import that month's statement |
 
 ## Remove it
 

@@ -100,6 +100,7 @@ export function makeTransaction(guid: string, over: Partial<Transaction> = {}): 
     foreignCurrency: null,
     statementName: null,
     possibleDuplicate: false,
+    addedMinor: null,
     ...over,
   };
 }

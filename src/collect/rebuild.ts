@@ -3,6 +3,7 @@
 
 import type { Database } from "bun:sqlite";
 import { derive } from "../derive/index.ts";
+import { explainGaps, listNotes } from "../gaps/index.ts";
 import { listMatched } from "../ledger/index.ts";
 import { type Reconciled, reconcile } from "../statements/reconcile.ts";
 import { startOfDayUtc } from "../time.ts";
@@ -20,7 +21,10 @@ export function sinceFilter(
     Date.parse(receivedAt) >= (starts.get(packId ?? "") ?? Number.NEGATIVE_INFINITY);
 }
 
-/** Reads the matched messages and lays the statements over what they give. Writes nothing. */
+/**
+ * Reads the matched messages, lays the statements over what they give, and then what the user
+ * said about gaps. Writes nothing.
+ */
 export function rebuild(
   db: Database,
   config: Config,
@@ -28,5 +32,9 @@ export function rebuild(
   statements: Statement[],
 ): Reconciled {
   const messages = listMatched(db).filter(sinceFilter(config));
-  return reconcile(derive({ messages, packs, config }), statements, config.timezone);
+  const notes = listNotes(db);
+  const explained = new Map(notes.map(({ gapId, amountMinor }) => [gapId, amountMinor]));
+  const derived = derive({ messages, packs, config, explained });
+  const { output, results } = reconcile(derived, statements, config.timezone, explained);
+  return { output: explainGaps(output, notes, config.timezone), results };
 }

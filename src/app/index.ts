@@ -7,6 +7,7 @@ import packageJson from "../../package.json";
 import { collect } from "../collect/index.ts";
 import { loadConfig } from "../config.ts";
 import { saveSetting } from "../config-edit.ts";
+import { GAP_KINDS } from "../gaps/index.ts";
 import { listMessages } from "../ledger/index.ts";
 import { createTools, getTransactionInput, listTransactionsInput } from "../mcp/tools.ts";
 import { parseHostname } from "../serve/cloudflare.ts";
@@ -17,7 +18,8 @@ import { CollectorRunError, setup, uninstall } from "../setup/index.ts";
 import { readLedger, readLedgerAsync } from "../setup/read-ledger.ts";
 import { unmatchedBySender } from "../setup/unmatched.ts";
 import { undoImport } from "../statements/import.ts";
-import { localDate } from "../time.ts";
+import { isIsoDate, localDate } from "../time.ts";
+import { explainGap, forgetGap, gapPurchases } from "./gaps.ts";
 import type { Handler } from "./protocol.ts";
 import {
   type AppDeps,
@@ -33,6 +35,13 @@ const picks = z.record(z.string().regex(/^\d+$/), z.string().nullable()).default
 const statement = z.strictObject({ id: z.string(), account_id: z.string(), picks });
 const accountId = z.string().regex(/^[^:\s]+:\S+$/);
 const label = z.string().trim().min(1);
+const one = z.strictObject({ id: z.string().min(1) });
+const naming = z.strictObject({
+  id: z.string().min(1),
+  kind: z.enum([...GAP_KINDS.debit, ...GAP_KINDS.credit]),
+  name: label.max(100).nullable(),
+  date: z.string().refine(isIsoDate).nullable(),
+});
 
 /** The settings the app can change, and no others. */
 const setting = z.discriminatedUnion("name", [
@@ -120,6 +129,20 @@ export function createApp(deps: AppDeps): Handler {
       withTools((tools) => tools.listTransactions(listTransactionsInput.parse(params))),
     transaction: (params) =>
       withTools((tools) => tools.getTransaction(getTransactionInput.parse(params))),
+
+    "gap.purchases": (params) => gapPurchases(one.parse(params).id, paths),
+    "gap.name"(params) {
+      const { id, kind, name, date } = naming.parse(params);
+      return inTurn(() => explainGap(id, { kind, name, happenedOn: date }, paths, now()));
+    },
+    "gap.add"(params) {
+      const { id, purchase_id } = one.extend({ purchase_id: z.string().min(1) }).parse(params);
+      return inTurn(() => explainGap(id, { purchaseId: purchase_id }, paths, now()));
+    },
+    "gap.forget"(params) {
+      const { id } = one.parse(params);
+      return inTurn(() => forgetGap(id, paths));
+    },
 
     unmatched(params) {
       none.parse(params);

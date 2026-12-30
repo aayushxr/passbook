@@ -106,11 +106,13 @@ public struct Transaction: Decodable, Sendable, Equatable, Identifiable {
     public let windowStart: Date?
     public let spending: Bool
     public let reference: String?
-    /// `text`, `statement` or `both`.
+    /// `text`, `statement`, `both`, or `manual` for a gap the user named.
     public let source: String
     public let postedOn: String?
     public let statementName: String?
     public let possibleDuplicate: Bool
+    /// The part of `amount` that came from gaps the user added.
+    public let addedAmount: Decimal?
     public let textAmount: Decimal?
     public let textCurrency: String?
     public let foreignAmount: Decimal?
@@ -120,6 +122,11 @@ public struct Transaction: Decodable, Sendable, Equatable, Identifiable {
     /// Below zero for money out.
     public var signedAmount: Decimal? { amount.map { direction == "debit" ? -$0 : $0 } }
     public var isMoneyIn: Bool { direction == "credit" }
+}
+
+/// The purchases a gap could be part of.
+public struct GapPurchases: Decodable, Sendable {
+    public let purchases: [Transaction]
 }
 
 public struct TransactionPage: Decodable, Sendable {

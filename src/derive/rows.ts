@@ -91,6 +91,7 @@ export function readRows({ messages, packs }: DeriveInput): Row[] {
         foreignCurrency: null,
         statementName: null,
         possibleDuplicate: false,
+        addedMinor: null,
       },
     };
   });

@@ -322,3 +322,97 @@ test("the command answers over its standard input and output", async () => {
   });
   expect(await ran.exited).toBe(0);
 });
+
+describe("saying what a gap was", () => {
+  // 40.00 left between the texts of 5 and 9 March.
+  const gapOf = async (call: (method: string, params?: unknown) => Json) =>
+    (await call("transactions", { kinds: ["gap"] })).transactions[0];
+  const rows = async (call: (method: string, params?: unknown) => Json) =>
+    (await call("transactions", { sort_order: "asc" })).transactions as Json[];
+  const spent = async (call: (method: string, params?: unknown) => Json) =>
+    (await call("overview")).spending[0].total;
+
+  test("a named gap is a purchase that counts, until it is forgotten", async () => {
+    const { call } = app();
+    const before = contents();
+    const { id } = await gapOf(call);
+    await call("gap.name", { id, kind: "purchase", name: " Corner Shop ", date: "2026-03-07" });
+    expect((await rows(call))[1]).toMatchObject({
+      id,
+      kind: "purchase",
+      status: "posted",
+      source: "manual",
+      merchant: "Corner Shop",
+      amount: 40,
+      spending: true,
+      occurred_at: "2026-03-07T00:00:00+03:00",
+    });
+    expect(await spent(call)).toBe(77);
+    expect((await call("overview")).missing).toEqual([]);
+
+    // Every collector run works the rows out again.
+    const named = contents();
+    await collect({ paths, rebuild: true });
+    expect(contents().transactions).toEqual(named.transactions);
+
+    await call("gap.forget", { id });
+    expect(contents()).toEqual(before);
+  });
+
+  test("the day stays inside the gap", async () => {
+    const { call } = app();
+    const { id } = await gapOf(call);
+    const name = (date: string) => call("gap.name", { id, kind: "purchase", name: null, date });
+    await expect(name("2026-03-04")).rejects.toThrow("between the two texts");
+    await expect(name("2026-03-10")).rejects.toThrow("between the two texts");
+    // The gap opens at noon on the 5th.
+    await name("2026-03-05");
+    expect((await call("transaction", { id })).occurred_at).toBe("2026-03-05T12:00:00+03:00");
+  });
+
+  test("a gap added to a purchase raises it and goes, until it is forgotten", async () => {
+    const { call } = app();
+    const before = contents();
+    const { id } = await gapOf(call);
+    const { purchases } = await call("gap.purchases", { id });
+    expect(purchases.map((tx: Json) => tx.merchant)).toEqual(["Ghost Shop", "Zebra Cafe"]);
+    const purchase = purchases[1].id;
+    await call("gap.add", { id, purchase_id: purchase });
+    expect(await rows(call)).toHaveLength(3);
+    expect(await call("transaction", { id: purchase })).toMatchObject({
+      amount: 50,
+      added_amount: 40,
+      source: "text",
+    });
+    expect(await spent(call)).toBe(77);
+    await call("gap.forget", { id: purchase });
+    expect(contents()).toEqual(before);
+  });
+
+  test("refuses what does not fit and changes nothing", async () => {
+    const { call } = app();
+    const before = contents();
+    const { id } = await gapOf(call);
+    const [zebra] = await rows(call);
+    const name = { kind: "purchase", name: "X", date: null };
+    await expect(call("gap.name", { id, ...name, kind: "salary" })).rejects.toThrow("cannot be");
+    await expect(call("gap.name", { ...name, id: zebra.id })).rejects.toThrow("no longer there");
+    await expect(call("gap.add", { id, purchase_id: "tx_0" })).rejects.toThrow("cannot be added");
+    await expect(call("gap.add", { id, purchase_id: id })).rejects.toThrow("cannot be added");
+    await expect(call("gap.forget", { id })).rejects.toThrow("nothing was said");
+    expect(contents()).toEqual(before);
+  });
+
+  test("a statement that covers the gap takes its place", async () => {
+    const { call } = app();
+    const { id } = await gapOf(call);
+    await call("gap.name", { id, kind: "purchase", name: "Corner Shop", date: null });
+    const { id: draft } = await call("import.open", { file: file(), password: PASSWORD });
+    await call("import.save", { id: draft, account_id: "qnb:SAVPLUS1" });
+    const names = (await rows(call)).map((tx) => tx.merchant ?? tx.counterparty);
+    expect(names).toContain("SAMPLE PERSON");
+    expect(names).not.toContain("Corner Shop");
+    await call("import.undo", { id: draft });
+    expect((await rows(call)).map((tx) => tx.merchant)).toContain("Corner Shop");
+  });
+});

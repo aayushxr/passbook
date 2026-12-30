@@ -194,6 +194,41 @@ public final class AppModel {
         await refresh()
     }
 
+    // MARK: Gaps
+
+    func nameGap(_ gap: Transaction, kind: String, name: String, date: Date) async {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let day = date.formatted(Date.ISO8601FormatStyle(timeZone: timezone).year().month().day())
+        await attempt {
+            try await self.client.run("gap.name", [
+                "id": .string(gap.id), "kind": .string(kind),
+                "name": name.isEmpty ? nil : .string(name), "date": .string(day),
+            ])
+        }
+        await refreshRows()
+    }
+
+    /// The gap's own row goes, so the purchase is shown in its place.
+    func addGap(_ gap: Transaction, to purchase: Transaction) async {
+        let saved = await attempt {
+            try await self.client.run("gap.add", ["id": .string(gap.id), "purchase_id": .string(purchase.id)])
+        }
+        if saved, picked == gap.id { picked = purchase.id }
+        await refreshRows()
+    }
+
+    /// Makes a named row a gap again, or takes the added gaps out of a purchase.
+    func forgetGap(_ row: Transaction) async {
+        await attempt { try await self.client.run("gap.forget", ["id": .string(row.id)]) }
+        await refreshRows()
+    }
+
+    /// A row from an earlier month can change and leave the overview as it was.
+    private func refreshRows() async {
+        await refresh()
+        revision += 1
+    }
+
     // MARK: What answers
 
     /// The server on this Mac, which has both the API and an MCP endpoint.

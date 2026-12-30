@@ -132,6 +132,7 @@ describe("the whole derivation", () => {
         foreignCurrency: null,
         statementName: null,
         possibleDuplicate: false,
+        addedMinor: null,
       },
     ]);
   });

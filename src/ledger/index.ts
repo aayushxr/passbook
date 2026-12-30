@@ -369,9 +369,9 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         currency, approximate, merchant, counterparty, balance_minor, balance_currency,
         reference, occurred_at, value_date, template_id, account_resolution, internal,
         window_start, source, posted_on, text_amount_minor, text_currency, foreign_amount_minor,
-        foreign_currency, statement_name, possible_duplicate, position)
+        foreign_currency, statement_name, possible_duplicate, added_minor, position)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-             ?, ?, ?, ?)`,
+             ?, ?, ?, ?, ?)`,
   );
   db.transaction(() => {
     db.run("DELETE FROM transactions");
@@ -428,6 +428,7 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         t.foreignCurrency,
         t.statementName,
         t.possibleDuplicate ? 1 : 0,
+        t.addedMinor,
         position,
       );
     }

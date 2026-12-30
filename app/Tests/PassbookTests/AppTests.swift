@@ -60,6 +60,39 @@ import Testing
         #expect(model.alert != nil)
     }
 
+    @Test func namesAGapAndAddsItToAPurchase() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        func gaps() async throws -> [Transaction] {
+            let page: TransactionPage = try await model.client.call("transactions", TransactionFilter(show: .gaps).params)
+            return page.transactions
+        }
+        let before = try await gaps()
+        let gap = try #require(before.first { !$0.isMoneyIn })
+
+        await model.nameGap(gap, kind: "purchase", name: " Corner Shop ", date: gap.occurredAt)
+        #expect(model.alert == nil)
+        let named: Transaction = try await model.client.call("transaction", ["id": .string(gap.id)])
+        #expect(named.title == "Corner Shop")
+        #expect(named.spending && named.source == "manual" && !named.hasTime)
+        await model.forgetGap(named)
+        #expect(try await gaps() == before)
+
+        let found: GapPurchases = try await model.client.call("gap.purchases", ["id": .string(gap.id)])
+        let purchase = try #require(found.purchases.first)
+        model.picked = gap.id
+        await model.addGap(gap, to: purchase)
+        #expect(model.picked == purchase.id)
+        let larger: Transaction = try await model.client.call("transaction", ["id": .string(purchase.id)])
+        #expect(larger.addedAmount == gap.amount)
+        #expect(larger.amount == (purchase.amount ?? 0) + (gap.amount ?? 0))
+        await model.forgetGap(larger)
+        #expect(try await gaps() == before)
+
+        await model.addGap(gap, to: gap)
+        #expect(model.alert != nil)
+    }
+
     @Test func importsAStatementAndTakesItOut() async throws {
         let demo = try Demo()
         let model = try await demo.model()

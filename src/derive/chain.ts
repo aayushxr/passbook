@@ -153,6 +153,7 @@ export class Chain {
       foreignCurrency: null,
       statementName: null,
       possibleDuplicate: false,
+      addedMinor: null,
     };
   }
 }

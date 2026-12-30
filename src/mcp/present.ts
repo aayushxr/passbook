@@ -85,6 +85,10 @@ export function presentTransaction(t: Transaction, timezone: string) {
     posted_on: t.postedOn,
     statement_name: t.statementName,
     possible_duplicate: t.possibleDuplicate,
+    ...(t.addedMinor !== null && {
+      added_amount: toMajor(t.addedMinor, t.currency),
+      added_amount_minor: t.addedMinor,
+    }),
     ...(t.textCurrency !== null && {
       text_amount: toMajorOrNull(t.textAmountMinor, t.textCurrency),
       text_amount_minor: t.textAmountMinor,

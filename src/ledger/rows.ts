@@ -127,6 +127,7 @@ export interface TransactionRecord {
   foreign_currency: string | null;
   statement_name: string | null;
   possible_duplicate: number;
+  added_minor: number | null;
   position: number;
 }
 
@@ -136,7 +137,7 @@ export const TRANSACTION_COLUMNS =
   "currency, approximate, merchant, counterparty, balance_minor, balance_currency, " +
   "reference, occurred_at, value_date, template_id, account_resolution, internal, window_start, " +
   "source, posted_on, text_amount_minor, text_currency, foreign_amount_minor, foreign_currency, " +
-  "statement_name, possible_duplicate, position";
+  "statement_name, possible_duplicate, added_minor, position";
 
 export function transactionFromRecord(r: TransactionRecord): Transaction {
   return {
@@ -170,6 +171,7 @@ export function transactionFromRecord(r: TransactionRecord): Transaction {
     foreignCurrency: r.foreign_currency,
     statementName: r.statement_name,
     possibleDuplicate: r.possible_duplicate !== 0,
+    addedMinor: r.added_minor,
   };
 }
 

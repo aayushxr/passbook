@@ -112,6 +112,7 @@ extension Transaction {
 
     var note: LocalizedStringResource? {
         if possibleDuplicate { return "Maybe twice" }
+        if source == "manual" { return "Named by you" }
         return switch status {
         case "pending": "Pending"
         case "declined": "Declined"
@@ -124,7 +125,7 @@ extension Transaction {
     /// Money that did not move after all.
     var isVoid: Bool { status == "declined" || status == "not_on_statement" }
     /// A statement line with no time is kept at the start of its day.
-    var hasTime: Bool { source != "statement" && status != "inferred" }
+    var hasTime: Bool { source != "statement" && source != "manual" && status != "inferred" }
 }
 
 extension AccountGroup {

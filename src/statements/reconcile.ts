@@ -319,6 +319,7 @@ function statementRow(
     categorySource: null,
     shop: null,
     note: null,
+    excluded: false,
   };
 }
 

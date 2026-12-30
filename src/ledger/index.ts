@@ -391,9 +391,9 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         reference, occurred_at, value_date, template_id, account_resolution, internal,
         window_start, source, posted_on, text_amount_minor, text_currency, foreign_amount_minor,
         foreign_currency, statement_name, possible_duplicate, added_minor,
-        fee_id, fee_minor, fee_of, category_id, category_source, shop, note, position)
+        fee_id, fee_minor, fee_of, category_id, category_source, shop, note, excluded, position)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   db.transaction(() => {
     const before = storedTransactions(db);
@@ -459,6 +459,7 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         t.categorySource,
         t.shop,
         t.note,
+        t.excluded ? 1 : 0,
         position,
       );
     }

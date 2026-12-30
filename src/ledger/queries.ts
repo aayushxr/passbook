@@ -70,13 +70,13 @@ export const DEFAULT_STATUSES: readonly TransactionStatus[] = [
   "not_on_statement",
 ];
 
-/** The spending rule of SPEC 10.4, for a row already in hand. */
-export function isSpending(
-  t: Pick<
-    Transaction,
-    "direction" | "status" | "kind" | "internal" | "possibleDuplicate" | "source"
-  >,
-): boolean {
+type SpendingRow = Pick<
+  Transaction,
+  "direction" | "status" | "kind" | "internal" | "possibleDuplicate" | "source" | "excluded"
+>;
+
+/** A gap can still belong to a purchase the user left out of reports. */
+export function isExternalDebit(t: SpendingRow): boolean {
   return (
     t.direction === "debit" &&
     SPENDING_STATUSES.includes(t.status) &&
@@ -86,20 +86,24 @@ export function isSpending(
   );
 }
 
+/** The spending rule of SPEC 10.4, for a row already in hand. */
+export function isSpending(t: SpendingRow): boolean {
+  return !t.excluded && isExternalDebit(t);
+}
+
 const quoted = (values: readonly string[]): string => values.map((v) => `'${v}'`).join(", ");
 
-/** The same rule in SQL. Built from the constants above, so the two cannot drift. */
-const SPENDING_SQL =
-  `direction = 'debit' AND status IN (${quoted(SPENDING_STATUSES)}) ` +
-  `AND kind IN (${quoted(SPENDING_KINDS)}) AND internal = 0 ` +
+/** Both sides of cash flow and their transaction lists respect the same exclusions. */
+const REPORTED_SQL =
+  `excluded = 0 AND status IN (${quoted(SPENDING_STATUSES)}) AND internal = 0 ` +
   "AND (possible_duplicate = 0 OR source = 'statement')";
+const DEBIT_SQL = `direction = 'debit' AND kind IN (${quoted(SPENDING_KINDS)})`;
+const SPENDING_SQL = `${REPORTED_SQL} AND ${DEBIT_SQL}`;
 
-// Keep the report and its transaction list on the same rule. Refunds are money in.
-// A card payment and a transfer between the person's own accounts are not income.
+// Refunds are money in. A card payment is not income.
 const CASH_FLOW_SQL =
-  `((${SPENDING_SQL}) OR (direction = 'credit' AND amount_minor IS NOT NULL ` +
-  `AND status IN (${quoted(SPENDING_STATUSES)}) AND internal = 0 AND kind NOT IN ('card_payment', 'gap') ` +
-  "AND (possible_duplicate = 0 OR source = 'statement')))";
+  `${REPORTED_SQL} AND ((${DEBIT_SQL}) OR (direction = 'credit' AND amount_minor IS NOT NULL ` +
+  "AND kind NOT IN ('card_payment', 'gap')))";
 
 /** Names the rows without a category in a filter. No category has this id. */
 export const NO_CATEGORY = "none";

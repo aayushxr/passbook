@@ -84,6 +84,11 @@ const statement = (accountId: string, id = "aaaaaaaa") => ({
 
 describe("removing an account", () => {
   test("leaves the others exactly as they were, with no gap in its place", async () => {
+    const [id] = column("SELECT id FROM transactions WHERE merchant = 'Secret Kiosk'") as [string];
+    await updateTransaction(id, { excluded: true }, context());
+    expect(column("SELECT excluded FROM transactions WHERE merchant = 'Secret Kiosk'")).toEqual([
+      1,
+    ]);
     const before = contents();
     await removeFromLedger("one:CC2", context());
     expect(accounts()).toEqual(["one:CC1", "one:SAV1", "two:SAV7"]);
@@ -120,7 +125,7 @@ describe("removing an account", () => {
 describe("removing a bank", () => {
   test("deletes everything of it, and nothing of another", async () => {
     const [id] = column("SELECT id FROM transactions WHERE merchant = 'Secret Kiosk'") as [string];
-    await updateTransaction(id, { note: "hush hush" }, context());
+    await updateTransaction(id, { note: "hush hush", excluded: true }, context());
     await withLedger(home.paths, (db) => insertStatement(db, statement("one:SAV1")));
     // A card that went first has a note no row shows.
     await removeFromLedger("one:CC2", context());

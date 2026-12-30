@@ -13,7 +13,7 @@ Once it is connected, you can ask things like:
 - "What subscriptions am I still paying for?"
 - "Where did my money go last week?"
 
-An assistant or app only reads, unless you [let it change](#let-something-make-changes) categories and notes.
+An assistant or app can only read unless you [let it make changes](#let-something-make-changes).
 
 You run your own copy on your own Mac. There is no hosted service and no account to create.
 
@@ -139,7 +139,7 @@ passbook device list
 passbook device remove <id>
 ```
 
-The laptop can only read. The phone can also change categories and notes. `list` shows when each was last here, and a device you removed is refused from its next request on.
+The laptop can only read. The phone can also [make changes](#let-something-make-changes). `list` shows when each was last here, and a device you removed is refused from its next request on.
 
 `add` prints the token once. passbook keeps only a hash of it, so if you lose the token, remove the device and add it again. Treat a token like a password: whoever has it can read your balances and transactions.
 
@@ -168,7 +168,7 @@ If a client gets a Cloudflare page instead of an answer, a bot protection settin
 
 These connect from Anthropic's servers, so they need `passbook expose funnel` or `passbook expose cloudflare`.
 
-1. Run one of those, then `passbook device add Claude`. Add `--allow-changes` if Claude may change categories and notes.
+1. Run one of those, then `passbook device add Claude`. Add `--allow-changes` if Claude may [make changes](#let-something-make-changes).
 2. In Claude, add a custom connector named `passbook` with the address that ends in `/mcp`.
 3. Choose a request header for authentication, pick `Authorization: Bearer`, and paste the token that `device add` printed.
 
@@ -176,7 +176,7 @@ To end its access, run `passbook device remove` with the id that `passbook devic
 
 ## Let something make changes
 
-Nothing can change your ledger through MCP or the API until you allow it. Then it can change what you say about a transaction: its category, a rule for a shop, a note, and what a gap was. It can never change an amount, a text, a statement, a setting or who has access.
+Nothing can change your ledger through MCP or the API until you allow it. Then it can change categories, rules for shops, notes and explanations of gaps. It can also exclude a transaction from spending and cash flow or undo the exclusion. It can never change an amount, a text, a statement, a setting or who has access.
 
 - **An assistant on this Mac**, over `passbook mcp`: put `allow_changes = true` at the top of `~/.config/passbook/config.toml` and restart the assistant.
 - **Another device or claude.ai:** give it a token with `passbook device add <name> --allow-changes`. In the Mac app you can change this later.
@@ -222,11 +222,13 @@ These three are offered only to a client that [may make changes](#let-something-
 
 | Tool | Changes |
 |---|---|
-| `update_transaction` | The category or the note of one transaction |
+| `update_transaction` | A transaction's category, note or exclusion from spending and cash flow |
 | `set_category_rule` | The category of everything from a shop or person, past and future |
 | `explain_gap` | What a gap was, or which purchase it was part of |
 
 Spending covers purchases, cash withdrawals, outgoing transfers, fees and other debits. It leaves out declined transactions, moves between your own accounts, credit card payments, gap rows and texts a statement shows were never charged. Refunds are not subtracted.
+
+If you exclude a transaction, it stays in your history and drops out of spending and cash flow. This works for money in and money out. Balances and net worth stay the same. You can undo it at any time.
 
 ### Categories
 
@@ -267,7 +269,7 @@ Settings live in `~/.config/passbook/config.toml`. Every key is optional.
 
 ```toml
 include_message_text = true     # false keeps the text of messages from the assistant
-allow_changes = false           # true lets an assistant on this Mac change categories and notes
+allow_changes = false           # true lets an assistant on this Mac make changes
 
 [server]
 port = 7277                     # for `passbook serve`, which also uses the next port up

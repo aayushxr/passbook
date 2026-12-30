@@ -2,7 +2,7 @@
 // are a source of truth: a rebuild reads them, and only the user changes them.
 
 import type { Database } from "bun:sqlite";
-import { isSpending, listTransactions } from "../ledger/queries.ts";
+import { isExternalDebit, listTransactions } from "../ledger/queries.ts";
 import { AT_A_SHOP } from "../statements/reconcile.ts";
 import { localDate, startOfDayUtc } from "../time.ts";
 import type {
@@ -89,7 +89,7 @@ export function canTake(
   const limit = accounts.get(gap.accountId)?.limitId ?? null;
   return (
     purchase.kind === "purchase" &&
-    isSpending(purchase) &&
+    isExternalDebit(purchase) &&
     purchase.source === "text" &&
     purchase.currency === gap.currency &&
     purchase.amountMinor !== null &&
@@ -156,7 +156,7 @@ export function purchasesFor(
       timezone,
       startDate: date(gap.windowStart ?? gap.occurredAt, -LINK_DAYS),
       endDate: date(gap.occurredAt, 1),
-      spendingOnly: true,
+      kinds: ["purchase"],
       limit: 100,
       cursor,
     });

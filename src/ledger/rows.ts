@@ -136,6 +136,7 @@ export interface TransactionRecord {
   category_source: CategorySource | null;
   shop: string | null;
   note: string | null;
+  excluded: number;
   position: number;
 }
 
@@ -146,7 +147,7 @@ export const TRANSACTION_COLUMNS =
   "reference, occurred_at, value_date, template_id, account_resolution, internal, window_start, " +
   "source, posted_on, text_amount_minor, text_currency, foreign_amount_minor, foreign_currency, " +
   "statement_name, possible_duplicate, added_minor, fee_id, fee_minor, fee_of, category_id, " +
-  "category_source, shop, note, position";
+  "category_source, shop, note, excluded, position";
 
 export function transactionFromRecord(r: TransactionRecord): Transaction {
   return {
@@ -188,6 +189,7 @@ export function transactionFromRecord(r: TransactionRecord): Transaction {
     categorySource: r.category_source,
     shop: r.shop,
     note: r.note,
+    excluded: r.excluded !== 0,
   };
 }
 

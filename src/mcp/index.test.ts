@@ -235,6 +235,7 @@ describe("list_transactions", () => {
       window_start: null,
       internal: false,
       spending: true,
+      excluded: false,
       account_resolution: "card_link",
       template_id: "debit-card-purchase",
       reference: null,

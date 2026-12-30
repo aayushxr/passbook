@@ -126,6 +126,41 @@ describe("deciding", () => {
   });
 });
 
+test("the exclusion is independent of the note and category, even when a category goes", () => {
+  const row = () =>
+    categorise(db, {
+      accounts: [],
+      cards: [],
+      transactions: [makeTransaction("m1")],
+    }).transactions[0];
+  const categoryId = addCategory(db, "Pets", NOW);
+  noteTransaction(db, id, { category: { id: categoryId }, note: "For the cat" }, NOW);
+  noteTransaction(db, id, { excluded: true }, NOW);
+  expect(row()).toMatchObject({ categoryId, note: "For the cat", excluded: true });
+  noteTransaction(db, id, { excluded: false }, NOW);
+  expect(row()).toMatchObject({ categoryId, note: "For the cat", excluded: false });
+  noteTransaction(db, id, { excluded: true }, NOW);
+  noteTransaction(db, id, { note: null }, NOW);
+  deleteCategory(db, categoryId);
+  expect(row()).toMatchObject({ categoryId: null, note: null, excluded: true });
+  noteTransaction(db, id, { excluded: false }, NOW);
+  expect(row()?.excluded).toBe(false);
+  expect(db.query("SELECT * FROM transaction_notes").all()).toEqual([]);
+});
+
+test("rows that cannot take a category can still be excluded", () => {
+  const transactions = [
+    makeTransaction("gap", { kind: "gap", status: "inferred" }),
+    makeTransaction("declined", { status: "declined" }),
+    makeTransaction("internal", { kind: "transfer_out", internal: true }),
+    makeTransaction("payment", { kind: "card_payment" }),
+  ];
+  for (const tx of transactions) noteTransaction(db, tx.id, { excluded: true }, NOW);
+  expect(categorise(db, { accounts: [], cards: [], transactions }).transactions).toEqual(
+    transactions.map((tx) => ({ ...tx, excluded: true })),
+  );
+});
+
 test("a rule starts from the shop, or from the whole name", () => {
   const match = (merchant: string) => matchFor(makeTransaction("m1", { merchant }));
   expect(match("CARREFOUR CITY 12")).toBe("carrefour");

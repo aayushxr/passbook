@@ -3,6 +3,7 @@ import type { DeriveOutput, Transaction } from "../types.ts";
 import { finishRun, openLedger, replaceDerived, startRun, upsertMessages } from "./index.ts";
 import {
   balanceHistory,
+  cashFlow,
   getTransaction,
   isSpending,
   type ListTransactionsParams,
@@ -661,6 +662,107 @@ describe("getTransaction", () => {
     expect(getTransaction(ledger.db, txId("g-g"), { includeText: false })?.status).toBe("declined");
     expect(getTransaction(ledger.db, "tx_ffffffffffffffff", { includeText: true })).toBeNull();
     expect(getTransaction(ledger.db, "", { includeText: false })).toBeNull();
+  });
+});
+
+describe("cashFlow", () => {
+  test("separates currencies and puts refunds on the incoming side in local months", () => {
+    const result = cashFlow(ledger.db, { timezone: TZ });
+    expect(result).toEqual([
+      {
+        currency: "QAR",
+        months: [
+          {
+            month: "2025-03",
+            incomingMinor: 300000,
+            incomingCount: 1,
+            outgoingMinor: 94200,
+            outgoingCount: 5,
+          },
+          {
+            month: "2025-04",
+            incomingMinor: 4500,
+            incomingCount: 1,
+            outgoingMinor: 8000,
+            outgoingCount: 3,
+          },
+        ],
+      },
+      {
+        currency: "USD",
+        months: [
+          {
+            month: "2025-03",
+            incomingMinor: 0,
+            incomingCount: 0,
+            outgoingMinor: 2500,
+            outgoingCount: 1,
+          },
+        ],
+      },
+    ]);
+    expect(cashFlow(ledger.db, { timezone: TZ, accountIds: ["missing"] })).toEqual([]);
+    const range = {
+      timezone: TZ,
+      startDate: "2025-03-12",
+      endDate: "2025-03-13",
+      accountIds: [SAV],
+    };
+    expect(cashFlow(ledger.db, range)[0]?.months[0]).toMatchObject({
+      incomingMinor: 300000,
+      outgoingMinor: 0,
+    });
+    expect(() => cashFlow(ledger.db, { ...range, endDate: range.startDate })).toThrow(QueryError);
+  });
+
+  test("the transaction filters produce exactly the rows behind a total", () => {
+    const filter = { timezone: TZ, cashFlowOnly: true, currency: "QAR" };
+    const rows = listTransactions(ledger.db, filter).transactions;
+    expect(
+      rows
+        .map((t) => NAME_OF.get(t.id))
+        .sort()
+        .join(""),
+    ).toBe("abcdeflmnp");
+    const dollars = listTransactions(ledger.db, { ...filter, currency: "USD" }).transactions;
+    expect(dollars.map((t) => NAME_OF.get(t.id))).toEqual(["k"]);
+    expect(
+      listTransactions(ledger.db, { ...filter, type: "credit" }).transactions.map((t) =>
+        NAME_OF.get(t.id),
+      ),
+    ).toEqual(["n", "e"]);
+  });
+
+  test("ignores unconfirmed, missing, own and duplicate credits", () => {
+    const own = tempLedger();
+    try {
+      const credit = { kind: "credit", direction: "credit", amountMinor: 1600 } as const;
+      replaceDerived(own.db, {
+        accounts: [],
+        cards: [],
+        transactions: [
+          makeTransaction("pending", { ...credit, status: "pending" }),
+          makeTransaction("missing", { ...credit, amountMinor: null }),
+          makeTransaction("declined", { ...credit, status: "declined" }),
+          makeTransaction("ignored", { ...credit, status: "not_on_statement" }),
+          makeTransaction("own", { ...credit, internal: true }),
+          makeTransaction("card", { ...credit, kind: "card_payment" }),
+          makeTransaction("duplicate", { ...credit, possibleDuplicate: true }),
+          makeTransaction("original", { ...credit, possibleDuplicate: true, source: "statement" }),
+        ],
+      });
+      expect(cashFlow(own.db, { timezone: TZ })[0]?.months).toEqual([
+        {
+          month: "2025-01",
+          incomingMinor: 3200,
+          incomingCount: 2,
+          outgoingMinor: 0,
+          outgoingCount: 0,
+        },
+      ]);
+    } finally {
+      own.cleanup();
+    }
   });
 });
 

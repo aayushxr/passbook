@@ -150,6 +150,9 @@ const listTransactionsDescription = (timezone: string): string =>
       "marked `internal`.",
     GAP_RULE,
     FEE_RULE,
+    "Use `currency` for the currency of the amount. `cash_flow_only` keeps spending and " +
+      "external posted or pending credits of known amount, including refunds. It skips internal " +
+      "moves, card payments, gaps and duplicate texts where the statement counts.",
     `\`spending_only\` keeps only rows that count as spending. ${SPENDING_RULE}`,
   ].join("\n\n");
 

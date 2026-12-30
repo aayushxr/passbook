@@ -652,7 +652,7 @@ and end exclusive.
 | Tool | Input | Output |
 |---|---|---|
 | `list_accounts` | none | Per account: id, bank, label, kind, nickname, currency, balance, balance time, linked cards, last activity. Credit cards add available credit, and credit limit and outstanding when a limit is configured, and the accounts that share the limit |
-| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant, counterparty, the statement's name for them, shop or note), `categories` (ids, and `none` for rows without one), `spending_only`, `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
+| `list_transactions` | `limit` 1 to 100 (default 25), `cursor`, `type` (`debit` or `credit`), `start_date`, `end_date`, `account_ids`, `banks`, `kinds`, `statuses`, `min_amount`, `max_amount`, `amount`, `query` (text in merchant, counterparty, the statement's name for them, shop or note), `categories` (ids, and `none` for rows without one), `spending_only`, `cash_flow_only`, `currency` (of the amount), `sort_by` (`date` or `amount`), `sort_order` | `transactions`, `count`, `next_cursor` |
 | `get_transaction` | `id` | The full row, including the original message text unless `include_message_text` is false |
 | `get_spending_summary` | `start_date`, `end_date`, `group_by` (`merchant`, `shop`, `category`, `account`, `day`, `month` or `kind`), `account_ids` | Total and groups per currency, each with amount and count, following section 10.4 |
 | `get_balance_history` | `account_id`, `start_date`, `end_date` | Time and balance for each transaction that carried a balance in the account's currency |
@@ -840,10 +840,18 @@ parameter is an error. The other methods change something, for a caller with per
 | `/api/v1/transactions` | `list_transactions` |
 | `/api/v1/transactions/{id}` | `get_transaction` |
 | `/api/v1/spending` | `get_spending_summary` |
+| `/api/v1/cash-flow` | none, see below |
 | `/api/v1/categories` | `list_categories` |
 | `/api/v1/changes` | none, see section 21.7 |
 | `/api/v1/status` | `get_status` |
 | `/api/v1/transactions/{id}/gap` | none, see section 21.5 |
+
+Cash flow shows money in, money out and the difference for each active month in the configured
+time zone, separately for each currency. Money out follows section 10.4. Money in includes refunds
+and other posted or pending credits of known amount. It skips card payments, gaps, internal moves
+and duplicate texts by the same rule as spending. The date range can cut a month short.
+`cash_flow_only=true` on transactions lists the same rows. Use `type` to pick one direction and
+`currency` to match a total.
 
 The changes are in section 21.5, and `POST /api/v1/pair` is in section 21.6.
 

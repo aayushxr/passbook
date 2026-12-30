@@ -8,6 +8,7 @@ import {
   type createTools,
   explainGapInput,
   getBalanceHistoryInput,
+  getCashFlowInput,
   getSpendingSummaryInput,
   listChangesInput,
   listTransactionsInput,
@@ -102,6 +103,10 @@ export const ROUTES: readonly Route[] = [
     get: (t, { query }) => t.listChanges(parseQuery(listChangesInput, query)),
   },
   {
+    route: "/api/v1/cash-flow",
+    get: (t, { query }) => t.getCashFlow(parseQuery(getCashFlowInput, query)),
+  },
+  {
     route: "/api/v1/spending",
     get: (t, { query }) => t.getSpendingSummary(parseQuery(getSpendingSummaryInput, query)),
   },
@@ -185,7 +190,7 @@ function decode(part: string): string {
 
 const LISTS = new Set(["account_ids", "banks", "kinds", "statuses", "categories"]);
 const NUMBERS = new Set(["limit", "min_amount", "max_amount", "amount"]);
-const FLAGS = new Set(["spending_only"]);
+const FLAGS = new Set(["spending_only", "cash_flow_only"]);
 
 /** Reads a query string as a tool's input. A list is repeated, or separated by commas. */
 function parseQuery<T extends z.ZodType>(schema: T, query: URLSearchParams): z.output<T> {

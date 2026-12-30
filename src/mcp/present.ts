@@ -5,6 +5,7 @@ import type { RecordedPacks } from "../ledger/index.ts";
 import {
   type AccountSummary,
   type BalanceHistory,
+  type CashFlowMonth,
   type ChangesPage,
   isSpending,
   type LedgerStatus,
@@ -158,6 +159,28 @@ export function presentSpending(
         amount_minor: group.amountMinor,
         count: group.count,
       })),
+    })),
+  };
+}
+
+export function presentCashFlow(currencies: { currency: string; months: CashFlowMonth[] }[]) {
+  return {
+    currencies: currencies.map(({ currency, months }) => ({
+      currency,
+      months: months.map((row) => {
+        const net = row.incomingMinor - row.outgoingMinor;
+        return {
+          month: row.month,
+          incoming: toMajor(row.incomingMinor, currency),
+          incoming_minor: row.incomingMinor,
+          incoming_count: row.incomingCount,
+          outgoing: toMajor(row.outgoingMinor, currency),
+          outgoing_minor: row.outgoingMinor,
+          outgoing_count: row.outgoingCount,
+          net: toMajor(net, currency),
+          net_minor: net,
+        };
+      }),
     })),
   };
 }

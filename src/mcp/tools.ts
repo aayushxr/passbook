@@ -20,6 +20,7 @@ import { GAP_KINDS, purchasesFor } from "../gaps/index.ts";
 import { recordedPacks } from "../ledger/index.ts";
 import {
   balanceHistory,
+  cashFlow,
   getTransaction,
   ledgerStatus,
   listAccounts,
@@ -36,6 +37,7 @@ import type { Config } from "../types.ts";
 import {
   presentAccount,
   presentBalanceHistory,
+  presentCashFlow,
   presentChanges,
   presentDetail,
   presentPage,
@@ -152,6 +154,15 @@ export const listTransactionsInput = z.strictObject({
       "Keep only these categories, by id from list_categories, like `groceries`. `none` keeps " +
         "rows without a category",
     ),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional()
+    .describe("Currency of the amount, like QAR"),
+  cash_flow_only: z
+    .boolean()
+    .optional()
+    .describe("True keeps spending and external credits, including refunds"),
   spending_only: z.boolean().optional().describe("True keeps only rows that count as spending"),
   sort_by: z
     .enum(["date", "amount"])
@@ -179,6 +190,8 @@ export const getSpendingSummaryInput = z.strictObject({
     .describe("How to split each currency's total. Default `merchant`"),
   account_ids: accountIdsInput,
 });
+
+export const getCashFlowInput = getSpendingSummaryInput.omit({ group_by: true });
 
 export const getBalanceHistoryInput = z.strictObject({
   account_id: z.string().min(1).describe("An account id from list_accounts, like `qnb:SAVPLUS1`"),
@@ -297,6 +310,8 @@ export function createTools({ db, config, mayChange = false, paths }: ServerDeps
         amount: input.amount,
         query: input.query,
         spendingOnly: input.spending_only,
+        cashFlowOnly: input.cash_flow_only,
+        currency: input.currency,
         categories: input.categories,
         sortBy: input.sort_by,
         sortOrder: input.sort_order,
@@ -323,6 +338,17 @@ export function createTools({ db, config, mayChange = false, paths }: ServerDeps
         accountIds: input.account_ids,
       });
       return presentSpending(summary, range);
+    },
+
+    getCashFlow(input: z.infer<typeof getCashFlowInput>) {
+      return presentCashFlow(
+        cashFlow(db, {
+          timezone,
+          startDate: input.start_date,
+          endDate: input.end_date,
+          accountIds: input.account_ids,
+        }),
+      );
     },
 
     getBalanceHistory(input: z.infer<typeof getBalanceHistoryInput>) {

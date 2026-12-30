@@ -615,6 +615,60 @@ paths:
         "500": { $ref: "#/components/responses/Failed" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /api/v1/net-worth:
+    get:
+      operationId: getNetWorth
+      summary: Deposit balances less credit card debt, by currency
+      description: |
+        Each account contributes its last reported balance. Card debt is the configured limit
+        less available credit. A shared limit counts once and a card in credit has negative debt.
+        A missing balance or limit makes its subtotal and net worth null, with no history.
+        A currency with no deposits or no credit cards has zero for that subtotal.
+      responses:
+        "200":
+          description: Latest figures and daily history in each account currency
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currencies]
+                properties:
+                  currencies:
+                    type: array
+                    description: Most recently reported currency first. Empty for a ledger without accounts
+                    items:
+                      type: object
+                      required: [currency, as_of, balances, balances_minor, card_debt, card_debt_minor, net_worth, net_worth_minor, history]
+                      properties:
+                        currency: { $ref: "#/components/schemas/Currency" }
+                        as_of:
+                          description: Time of the newest balance report. Other balances can be older
+                          $ref: "#/components/schemas/TimeOrNull"
+                        balances: { type: [number, "null"] }
+                        balances_minor: { type: [integer, "null"] }
+                        card_debt: { type: [number, "null"] }
+                        card_debt_minor: { type: [integer, "null"] }
+                        net_worth: { type: [number, "null"] }
+                        net_worth_minor: { type: [integer, "null"] }
+                        history:
+                          type: array
+                          description: |
+                            Last value per day with a report, oldest first, in the ledger time zone.
+                            Starts once all current accounts and limits have reported. Carries each
+                            balance forward and uses the current credit limits for the whole series.
+                          items:
+                            type: object
+                            required: [at, net_worth, net_worth_minor]
+                            properties:
+                              at: { $ref: "#/components/schemas/Time" }
+                              net_worth: { type: number }
+                              net_worth_minor: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/Failed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /api/v1/cash-flow:
     get:
       operationId: getCashFlow

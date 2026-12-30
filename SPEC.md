@@ -840,11 +840,19 @@ parameter is an error. The other methods change something, for a caller with per
 | `/api/v1/transactions` | `list_transactions` |
 | `/api/v1/transactions/{id}` | `get_transaction` |
 | `/api/v1/spending` | `get_spending_summary` |
+| `/api/v1/net-worth` | none, see below |
 | `/api/v1/cash-flow` | none, see below |
 | `/api/v1/categories` | `list_categories` |
 | `/api/v1/changes` | none, see section 21.7 |
 | `/api/v1/status` | `get_status` |
 | `/api/v1/transactions/{id}/gap` | none, see section 21.5 |
+
+Net worth is the sum of deposit balances less outstanding credit card debt, separately for each
+currency. Each credit limit counts once. A card in credit has negative debt. Each balance comes
+from its latest report. A missing balance or limit leaves its subtotal and net worth unknown.
+History starts when all current accounts and limits have a reported balance. It carries the last
+known balance forward and gives the last figure on each day with a report in the configured time
+zone. It uses today's configured limits throughout, as passbook has no history of limit changes.
 
 Cash flow shows money in, money out and the difference for each active month in the configured
 time zone, separately for each currency. Money out follows section 10.4. Money in includes refunds

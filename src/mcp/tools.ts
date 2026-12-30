@@ -28,6 +28,7 @@ import {
   listTransactions,
   MAX_CHANGES,
   NotFoundError,
+  netWorth,
   QueryError,
   spendingSummary,
 } from "../ledger/queries.ts";
@@ -40,6 +41,7 @@ import {
   presentCashFlow,
   presentChanges,
   presentDetail,
+  presentNetWorth,
   presentPage,
   presentSpending,
   presentStatus,
@@ -339,6 +341,8 @@ export function createTools({ db, config, mayChange = false, paths }: ServerDeps
       });
       return presentSpending(summary, range);
     },
+
+    getNetWorth: () => presentNetWorth(netWorth(db, timezone), timezone),
 
     getCashFlow(input: z.infer<typeof getCashFlowInput>) {
       return presentCashFlow(

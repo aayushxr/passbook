@@ -324,7 +324,9 @@ one.
 ### 8.1 Tables
 
 `messages` is the ingest log. It, the imported statements (section 18.1) and what the
-user said about gaps, categories and notes (sections 20 and 21.4) are the source of truth. Everything else is derived from them and from config, and the collector rebuilds the derived tables on every run.
+user said about gaps, categories, notes and exclusions (sections 20 and 21.4) are the source of truth.
+Everything else is derived from them and from config, and the collector rebuilds the derived tables
+on every run.
 
 ```
 meta(key, value)
@@ -367,7 +369,7 @@ transactions(id, message_guid, bank, account_id, card_id,
              statement_name, possible_duplicate,
              added_minor,    -- the part that came from gaps, section 20
              fee_id, fee_minor, fee_of,   -- a transfer and its fee, section 10.5
-             category_id, category_source, shop, note,   -- section 21
+             category_id, category_source, shop, note, excluded,   -- section 21
              position)       -- order of derivation, which breaks ties in time
 ```
 
@@ -420,7 +422,7 @@ the HTTP server, so no query logic lives in `src/mcp`.
    text, event and template, because nothing could bring the transaction back.
 6. Rebuild `accounts`, `cards` and `transactions` from the matched rows and the config
    (section 10), with the imported statements laid over them (section 18), then what the user said
-   about gaps (section 20), then the categories and notes (section 21), in one transaction.
+   about gaps (section 20), then the categories, notes and exclusions (section 21), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
 8. If step 1 brought an older ledger up to date, restart the server of section 17 when it is
    running. It is still the build from before the upgrade, and cannot read the ledger any more.
@@ -578,9 +580,9 @@ gap again before the pairing.
 
 A transaction counts as spending when its direction is debit, its status is `posted` or
 `pending`, its kind is `purchase`, `cash_withdrawal`, `transfer_out`, `debit` or `fee`,
-and `internal` is 0. Declined rows, gap rows and credits never count, nor does a text that is
-`not_on_statement`. When a text and a statement row are marked `possible_duplicate`, only the
-statement's counts.
+and both `internal` and `excluded` are 0. Declined rows, gap rows and credits never count, nor
+does a text that is `not_on_statement`. When a text and a statement row are marked
+`possible_duplicate`, only the statement row counts.
 
 ### 10.5 Fees of a transfer
 
@@ -592,7 +594,8 @@ currency. A row that is declined, `not_on_statement`, a possible duplicate or `i
 Nearer pairs come first, and each row is in one pair.
 
 The fee gets the kind `fee` and the transfer's id in `fee_of`. The transfer gets `fee_id` and
-`fee_minor`, and its own amount stays as it is. Both rows stay, because the bank lists both, and each counts as spending.
+`fee_minor`, and its own amount stays as it is. Both rows stay, because the bank lists both.
+Each counts as spending unless the user excludes it.
 
 ## 11. Config
 
@@ -663,7 +666,7 @@ The three below are left out for a caller that may not change anything.
 
 | Tool | Input | Output |
 |---|---|---|
-| `update_transaction` | `id`, `category` or `reset_category`, `note` | The changed `transaction` |
+| `update_transaction` | `id`, `category` or `reset_category`, `note`, `excluded` | The changed `transaction` |
 | `set_category_rule` | `match`, and `category` or `remove` | The folded `match` and how many rows `changed` |
 | `explain_gap` | `id`, and `kind` with `name` and `date`, or `purchase_id`, or `forget` | The changed `transaction` |
 
@@ -856,8 +859,8 @@ zone. It uses today's configured limits throughout, as passbook has no history o
 
 Cash flow shows money in, money out and the difference for each active month in the configured
 time zone, separately for each currency. Money out follows section 10.4. Money in includes refunds
-and other posted or pending credits of known amount. It skips card payments, gaps, internal moves
-and duplicate texts by the same rule as spending. The date range can cut a month short.
+and other posted or pending credits of known amount. It skips card payments, gaps, internal moves,
+excluded rows and duplicate texts by the same rule as spending. The date range can cut a month short.
 `cash_flow_only=true` on transactions lists the same rows. Use `type` to pick one direction and
 `currency` to match a total.
 
@@ -1120,9 +1123,10 @@ There are two answers, kept in `gap_notes` and laid over the rows at the end of 
   day has to be within the gap's window. The row keeps its id and `window_start`.
 - **It was part of a purchase**, such as a tip or a final price. The purchase's amount grows by the
   gap, or shrinks when money came back, `added_minor` says by how much, and the gap row goes. The
-  purchase has to count as spending, be on the same account or one that shares its limit, be in the
-  same currency, keep an amount above zero, and have its amount from a text only. The app and
-  the API offer those from 14 days before the gap to the day it ends.
+  purchase has to meet the spending rule of section 10.4 apart from any exclusion, be on the
+  same account or one that shares its limit, be in the same currency, keep an amount above zero,
+  and have its amount from a text only. The app and the API offer those from 14 days before the
+  gap to the day it ends.
 
 A gap the user explained is not paired by section 10.3, so a card payment passbook worked out can
 be corrected in the same way.
@@ -1216,27 +1220,32 @@ two entries that match alike. `name` gives a shop with many branches one name to
 ```
 categories(id PK, name, hidden)      -- built-in ones appear once changed
 category_rules(match PK, category_id, created_at)
-transaction_notes(transaction_id PK, category_id, sets_category, note, created_at)
-transactions += category_id, category_source, shop, note
+transaction_notes(transaction_id PK, category_id, sets_category, note, excluded, created_at)
+transactions += category_id, category_source, shop, note, excluded
 ```
 
 The first three are a source of truth, like `gap_notes`. The columns on `transactions` are derived on
 every rebuild, after section 20, so a change to the shared list reaches old transactions.
 
 `list_transactions` has the filter `categories`, where `none` asks for rows without one.
-`get_spending_summary` has the groups `category` and `shop`, and every transaction `category`, `category_source`, `shop` and `note`. `list_categories` and `GET
-/api/v1/categories` give the list. Spending with no category is a group of its own with a null
-key, so that a total always adds up.
+`get_spending_summary` has the groups `category` and `shop`, and every transaction has `category`,
+`category_source`, `shop`, `note` and `excluded`. `list_categories` and `GET /api/v1/categories` give
+the list. Spending with no category is a group of its own with a null key, so that a total always
+adds up.
 
 ### 21.5 Changes from outside
 
-The API and MCP can change what the user says about the ledger, and nothing else: a category, a rule,
-a note, and what a gap was (section 20). No request can change an amount the bank gave, a text, a
-statement, the config or who has access.
+The API and MCP can change a category, a rule, a note, an exclusion and what a gap was (section 20).
+No request can change an amount the bank gave, a text, a statement, the config or who has access.
+
+Any transaction can have `excluded` set to true to leave it out of spending and cash flow, including
+the lists filtered by `spending_only` or `cash_flow_only`. False is the default and restores the
+usual rules. The row stays in history and sync. Its exclusion has no effect on balances, net worth,
+reconciliation or any other transaction.
 
 | Address | Tool | Body |
 |---|---|---|
-| `PATCH /api/v1/transactions/{id}` | `update_transaction` | `category` (an id, or null for "no category") for this one alone, or `reset_category: true` to forget what was said about this one; `note` (text or null) |
+| `PATCH /api/v1/transactions/{id}` | `update_transaction` | `category` (an id, or null for "no category") for this one alone, or `reset_category: true` to forget what was said about this one, `note` (text or null), `excluded` (boolean) |
 | `PUT /api/v1/rules/{match}` | `set_category_rule` | `category` (an id or null) |
 | `DELETE /api/v1/rules/{match}` | `set_category_rule` with `remove: true` | none |
 | `POST /api/v1/categories` | none | `name` |

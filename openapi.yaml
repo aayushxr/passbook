@@ -278,6 +278,7 @@ paths:
       description: |
         A list is separated by commas, or the parameter is repeated. Any other parameter may be given
         only once. Rows with the status `declined` are left out unless `statuses` names it.
+        Excluded rows stay in the list unless `spending_only` or `cash_flow_only` is true.
       parameters:
         - name: limit
           in: query
@@ -411,12 +412,13 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     patch:
       operationId: updateTransaction
-      summary: Change the category or the note of one transaction
+      summary: Change a transaction's category, note or exclusion from spending and cash flow
       description: |
         Needs permission. A field that is left out stays as it was, and at least one has to be there.
         The category is for this transaction alone. For everything from a shop or person, past and
         future, use `PUT /api/v1/rules/{match}`. A gap, a declined row, a card payment and a move
-        between the person's own accounts take no category, but they do take a note.
+        between the person's own accounts take no category. All transactions accept a note
+        and an `excluded` flag.
       security:
         - device: [may_change]
       requestBody:
@@ -441,10 +443,17 @@ paths:
                   minLength: 1
                   maxLength: 500
                   description: Null removes the note. Spaces at both ends are taken off
+                excluded:
+                  type: boolean
+                  description: |
+                    True leaves the row out of spending and both sides of cash flow.
+                    False restores the usual rules. Neither changes balances or removes the row.
             examples:
               category: { value: { category: groceries } }
               note: { value: { note: Lunch } }
               reset: { value: { reset_category: true } }
+              exclude: { value: { excluded: true } }
+              restore: { value: { excluded: false } }
       responses:
         "200": { $ref: "#/components/responses/ChangedTransaction" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -676,8 +685,8 @@ paths:
       description: |
         Outgoing follows the spending report. Incoming includes refunds and other posted or
         pending credits of known amount. It leaves out moves between your own accounts, card
-        payments, gaps and duplicate texts when the statement counts. Net is incoming minus
-        outgoing. For the underlying transactions use cash_flow_only=true with the same filters.
+        payments, gaps, excluded rows and duplicate texts when the statement counts. Net is incoming
+        minus outgoing. For the underlying transactions use cash_flow_only=true with the same filters.
       parameters:
         - $ref: "#/components/parameters/StartDate"
         - $ref: "#/components/parameters/EndDate"
@@ -726,7 +735,7 @@ paths:
       operationId: getSpendingSummary
       summary: What was spent in a period, in groups
       description: |
-        Adds up the rows with `spending` true. Refunds are not taken off, and gaps are not in it.
+        Adds up the rows with `spending` true. It skips gaps and excluded rows. Refunds are not deducted.
       parameters:
         - $ref: "#/components/parameters/StartDate"
         - $ref: "#/components/parameters/EndDate"
@@ -1176,6 +1185,7 @@ components:
         - window_start
         - internal
         - spending
+        - excluded
         - account_resolution
         - template_id
         - reference
@@ -1247,6 +1257,11 @@ components:
         spending:
           type: boolean
           description: Whether it counts in `GET /api/v1/spending`
+        excluded:
+          type: boolean
+          description: |
+            True when the person left this transaction out of spending and cash flow. The row
+            stays in history and sync, with its balance intact. False by default.
         account_resolution:
           type: string
           enum: [label, card_link, chain, default, sole, statement, none]
@@ -1299,7 +1314,7 @@ components:
           type: number
           description: |
             Only on a transfer whose fee has a row of its own, `fee_id`. `amount` does not include it,
-            and that row counts as spending by itself
+            and the fee has its own `spending` and `excluded` flags
         fee_amount_minor:
           type: integer
         fee_id:
@@ -1346,6 +1361,7 @@ components:
           window_start: null
           internal: false
           spending: true
+          excluded: false
           account_resolution: card_link
           template_id: debit-card-purchase
           reference: null

@@ -14,6 +14,7 @@ import {
   reachedBy,
   saveCategory,
   saveRule,
+  type TransactionEdit,
 } from "../categories/index.ts";
 import { foldName, isShop } from "../categories/match.ts";
 import { getTransaction, NotFoundError, QueryError, transactionNames } from "../ledger/queries.ts";
@@ -117,12 +118,11 @@ export async function categoriseShop(
 }
 
 /**
- * Changes what is said about one transaction alone: its category, or to forget that, and its
- * note. A field that is left out stays as it was.
+ * Changes one transaction's category, note or inclusion in reports. Omitted fields stay as they were.
  */
 export async function updateTransaction(
   id: string,
-  change: { category?: { id: string | null } | "forget"; note?: string | null },
+  change: TransactionEdit,
   context: EditContext,
 ): Promise<void> {
   await changeLedger(context, (db) => {

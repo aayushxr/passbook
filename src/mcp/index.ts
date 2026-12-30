@@ -31,7 +31,8 @@ const SPENDING_RULE =
   "is `purchase`, `cash_withdrawal`, `transfer_out`, `debit` or `fee`, and it is not a move " +
   "between the user's own accounts. Declined rows, gap rows, rows with status " +
   "`not_on_statement` and credits never count, and of a possible duplicate only the " +
-  "statement's row does.";
+  "statement's row does. Rows marked `excluded` remain in transaction history and leave " +
+  "balances unchanged. Neither spending nor cash flow counts them.";
 
 const GAP_RULE =
   "A row of kind `gap` (status `inferred`) is not a transaction the bank reported. It is money " +
@@ -46,7 +47,7 @@ const GAP_RULE =
 const FEE_RULE =
   "A bank can charge for a transfer apart from it. Such a fee is a row of its own of kind `fee`, " +
   "and `fee_of` is the id of its transfer. The transfer has `fee_amount`, which its `amount` does " +
-  "not include. Both rows count as spending, so do not add `fee_amount` to a total.";
+  "not include. The fee has its own `spending` flag, so do not add `fee_amount` to a total.";
 
 const CATEGORY_RULE =
   "`category` is an id from list_categories, which has the names the user sees. " +
@@ -94,7 +95,7 @@ const instructions = (timezone: string, mayChange: boolean): string =>
     "Call get_status to see how recent the data is before treating a period as complete.",
     ...(mayChange
       ? [
-          "You can change what the user says about the ledger: a category, a rule, a note and " +
+          "You can change a category, a rule, a note, whether to exclude a transaction, and " +
             `what a gap was. Nothing changes what the bank said. ${CHANGE_RULE}`,
         ]
       : []),
@@ -152,7 +153,7 @@ const listTransactionsDescription = (timezone: string): string =>
     FEE_RULE,
     "Use `currency` for the currency of the amount. `cash_flow_only` keeps spending and " +
       "external posted or pending credits of known amount, including refunds. It skips internal " +
-      "moves, card payments, gaps and duplicate texts where the statement counts.",
+      "moves, card payments, gaps, excluded rows and duplicate texts where the statement counts.",
     `\`spending_only\` keeps only rows that count as spending. ${SPENDING_RULE}`,
   ].join("\n\n");
 
@@ -211,8 +212,10 @@ const LIST_CATEGORIES_DESCRIPTION =
   "`category` (an id, or null for no category).";
 
 const UPDATE_TRANSACTION_DESCRIPTION = [
-  "Changes what the user says about one transaction: its category, its note, or both. A field " +
-    "that is left out stays as it was. Returns the changed row as `transaction`.",
+  "Changes a transaction's category, note or `excluded` flag. Omitted fields stay as they " +
+    "were. Returns the changed row as `transaction`.",
+  "Set `excluded` to true to omit this transaction from spending and cash flow, or false to " +
+    "restore the usual rules. This keeps the row in history and does not change balances.",
   "The category is for this transaction alone. For every transaction of a shop or person, past " +
     "and future, use set_category_rule. A gap, a declined row, a card payment and a move between " +
     "the user's own accounts have no category.",

@@ -319,6 +319,14 @@ describe("over MCP", () => {
 
     const noted = await call("update_transaction", { id, note: "Lunch", category: "gifts" });
     expect(noted.transaction).toMatchObject({ note: "Lunch", category: "gifts" });
+    const excluded = await call("update_transaction", { id, excluded: true });
+    expect(excluded.transaction).toMatchObject({ note: "Lunch", excluded: true, spending: false });
+    const restored = await call("update_transaction", { id, excluded: false });
+    expect(restored.transaction).toMatchObject({
+      category: "gifts",
+      excluded: false,
+      spending: true,
+    });
     await call("update_transaction", { id, note: null, reset_category: true });
 
     const rule = { match: "zebra", changed: 2 };

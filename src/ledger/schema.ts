@@ -249,6 +249,11 @@ export const MIGRATIONS: readonly string[] = [
     removed_at TEXT NOT NULL
   ) WITHOUT ROWID;
   `,
+  // 9: keep the user's choice on rebuild and copy it alongside the other derived fields (SPEC 21).
+  `
+  ALTER TABLE transaction_notes ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE transactions ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** The schema this build reads and writes. */

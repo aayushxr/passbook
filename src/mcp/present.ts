@@ -81,6 +81,7 @@ export function presentTransaction(t: Transaction, timezone: string) {
     window_start: localTimeOrNull(t.windowStart, timezone),
     internal: t.internal,
     spending: isSpending(t),
+    excluded: t.excluded,
     account_resolution: t.accountResolution,
     template_id: t.templateId,
     reference: t.reference,

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { derive } from "../derive/index.ts";
 import { config, type Entry, history, inferredOf, PACKS, run } from "../derive/testing.ts";
+import { replaceDerived } from "../ledger/index.ts";
+import { tempLedger } from "../ledger/testing.ts";
 import type { GapNote, Transaction } from "../types.ts";
-import { explainGaps } from "./index.ts";
+import { explainGaps, purchasesFor } from "./index.ts";
 
 const row = (at: string, amountMinor: number, balanceMinor: number, over = {}): Entry => ({
   at,
@@ -41,6 +43,21 @@ describe("adding a gap to a purchase", () => {
       { amountMinor: 30_00, addedMinor: -20_00 },
       { amountMinor: 1_00, addedMinor: null },
     ]);
+  });
+
+  test("a purchase left out of reports is still offered for a gap", () => {
+    const out = run([row("09:00", 50_00, 100_00), row("10:00", 1_00, 119_00)]);
+    const [gap] = inferredOf(out);
+    const [purchase] = out.transactions;
+    if (!gap || !purchase) throw new Error("a purchase and a gap expected");
+    purchase.excluded = true;
+    const ledger = tempLedger();
+    try {
+      replaceDerived(ledger.db, out);
+      expect(purchasesFor(ledger.db, gap, out.accounts, "Asia/Qatar")).toEqual([purchase]);
+    } finally {
+      ledger.cleanup();
+    }
   });
 
   test("never to nothing or less", () => {

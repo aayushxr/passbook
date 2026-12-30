@@ -84,6 +84,7 @@ describe("the balance chain", () => {
         categorySource: null,
         shop: null,
         note: null,
+        excluded: false,
       },
     ]);
     // The gap row sits between the two events it separates.

@@ -138,6 +138,30 @@ describe("migrate", () => {
     db.close();
   });
 
+  test("existing transactions and notes start included in reports", () => {
+    const db = openLedger(join(ledger.dir, "previous", "ledger.db"));
+    try {
+      for (const sql of MIGRATIONS.slice(0, 8)) db.run(sql);
+      setMeta(db, "schema_version", "8");
+      db.run(`INSERT INTO transaction_notes (transaction_id, sets_category, note, created_at)
+              VALUES ('x', 0, 'For the cat', '2025-01-01')`);
+      db.run(`INSERT INTO transactions (id, bank, kind, direction, status, currency, approximate,
+                  occurred_at, account_resolution, internal, position, note)
+              VALUES ('x', 'sample', 'purchase', 'debit', 'posted', 'QAR', 0,
+                  '2025-01-01T00:00:00.000Z', 'none', 0, 0, 'For the cat')`);
+      migrate(db);
+      expect(db.query("SELECT excluded, note FROM transaction_notes").get()).toEqual({
+        excluded: 0,
+        note: "For the cat",
+      });
+      expect(
+        listTransactions(db, { timezone: "UTC", spendingOnly: true }).transactions,
+      ).toMatchObject([{ id: "x", note: "For the cat", excluded: false }]);
+    } finally {
+      db.close();
+    }
+  });
+
   test("refuses a ledger from a newer passbook", () => {
     setMeta(ledger.db, "schema_version", String(SCHEMA_VERSION + 1));
     expect(() => migrate(ledger.db)).toThrow(LedgerTooNewError);

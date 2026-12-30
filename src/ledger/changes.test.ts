@@ -47,6 +47,17 @@ describe("changes", () => {
     expect(changes(cursor)).toMatchObject({ transactions: [noted, c], gone: [a.id], more: false });
   });
 
+  test("send an exclusion and its reversal as updates to the same transaction", () => {
+    store(a, b);
+    const { cursor } = changes();
+    const excluded = { ...a, excluded: true };
+    store(excluded, b);
+    const page = changes(cursor);
+    expect(page).toMatchObject({ transactions: [excluded], gone: [] });
+    store(a, b);
+    expect(changes(page.cursor)).toMatchObject({ transactions: [a], gone: [] });
+  });
+
   test("leave gone ids out without a cursor", () => {
     store(a, b);
     store(b);

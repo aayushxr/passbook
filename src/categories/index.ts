@@ -27,6 +27,13 @@ export interface TransactionNote {
   /** Undefined when nothing was said about the category. Null is "no category". */
   categoryId: string | null | undefined;
   note: string | null;
+  excluded: boolean;
+}
+
+export interface TransactionEdit {
+  category?: { id: string | null } | "forget";
+  note?: string | null;
+  excluded?: boolean;
 }
 
 /** Kinds that have a category without anyone saying so. */
@@ -77,14 +84,16 @@ function listTransactionNotes(db: Database): TransactionNote[] {
         category_id: string | null;
         sets_category: number;
         note: string | null;
+        excluded: number;
       },
       []
-    >("SELECT transaction_id, category_id, sets_category, note FROM transaction_notes")
+    >("SELECT transaction_id, category_id, sets_category, note, excluded FROM transaction_notes")
     .all()
     .map((r) => ({
       transactionId: r.transaction_id,
       categoryId: r.sets_category === 0 ? undefined : r.category_id,
       note: r.note,
+      excluded: r.excluded !== 0,
     }));
 }
 
@@ -109,7 +118,7 @@ export function deleteCategory(db: Database, id: string): void {
   db.query(
     "UPDATE transaction_notes SET category_id = NULL, sets_category = 0 WHERE category_id = ?",
   ).run(id);
-  db.run("DELETE FROM transaction_notes WHERE sets_category = 0 AND note IS NULL");
+  db.run("DELETE FROM transaction_notes WHERE sets_category = 0 AND note IS NULL AND excluded = 0");
   db.query("DELETE FROM categories WHERE id = ?").run(id);
 }
 
@@ -128,10 +137,11 @@ export function deleteRule(db: Database, match: string): boolean {
 export function noteTransaction(
   db: Database,
   id: string,
-  change: { category?: { id: string | null } | "forget"; note?: string | null },
+  change: TransactionEdit,
   now: Date,
 ): void {
   const old = listTransactionNotes(db).find(({ transactionId }) => transactionId === id);
+  const excluded = change.excluded ?? old?.excluded ?? false;
   const note = change.note === undefined ? (old?.note ?? null) : change.note;
   const categoryId =
     change.category === undefined
@@ -140,11 +150,18 @@ export function noteTransaction(
         ? undefined
         : change.category.id;
   db.query("DELETE FROM transaction_notes WHERE transaction_id = ?").run(id);
-  if (note === null && categoryId === undefined) return;
+  if (note === null && categoryId === undefined && !excluded) return;
   db.query(
-    `INSERT INTO transaction_notes (transaction_id, category_id, sets_category, note, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-  ).run(id, categoryId ?? null, categoryId === undefined ? 0 : 1, note, now.toISOString());
+    `INSERT INTO transaction_notes (transaction_id, category_id, sets_category, note, excluded, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    categoryId ?? null,
+    categoryId === undefined ? 0 : 1,
+    note,
+    excluded ? 1 : 0,
+    now.toISOString(),
+  );
 }
 
 // ---------------------------------------------------------------- deciding
@@ -186,7 +203,12 @@ export function categorise(db: Database, out: DeriveOutput): DeriveOutput {
     const said = notes.get(tx.id);
     const name = nameOf(tx);
     const shop = name !== null && AT_A_SHOP.has(tx.kind) ? findShop(SHOPS, name) : undefined;
-    const row = { ...tx, shop: shop?.name ?? null, note: said?.note ?? null };
+    const row = {
+      ...tx,
+      shop: shop?.name ?? null,
+      note: said?.note ?? null,
+      excluded: said?.excluded ?? false,
+    };
     const decided = (categoryId: string | null, source: Transaction["categorySource"]) => ({
       ...row,
       categoryId,

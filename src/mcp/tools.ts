@@ -164,7 +164,7 @@ export const listTransactionsInput = z.strictObject({
   cash_flow_only: z
     .boolean()
     .optional()
-    .describe("True keeps spending and external credits, including refunds"),
+    .describe("True keeps spending and external credits, including refunds, unless excluded"),
   spending_only: z.boolean().optional().describe("True keeps only rows that count as spending"),
   sort_by: z
     .enum(["date", "amount"])
@@ -227,6 +227,10 @@ export const updateTransactionInput = z.strictObject({
         "Not together with `category`",
     ),
   note: text(500).nullable().optional().describe("The user's note about it, or null for none"),
+  excluded: z
+    .boolean()
+    .optional()
+    .describe("True leaves this row out of spending and cash flow. False restores the usual rules"),
 });
 
 export const setCategoryRuleInput = z.strictObject({
@@ -398,15 +402,15 @@ export function createTools({ db, config, mayChange = false, paths }: ServerDeps
 
     async updateTransaction(input: z.infer<typeof updateTransactionInput>) {
       const by = context();
-      const { id, category, reset_category: reset, note } = input;
+      const { id, category, reset_category: reset, note, excluded } = input;
       if (reset && category !== undefined) {
         throw new QueryError("reset_category cannot be combined with category");
       }
-      if (!reset && category === undefined && note === undefined) {
-        throw new QueryError("nothing to change. Give category, reset_category or note");
+      if (!reset && category === undefined && note === undefined && excluded === undefined) {
+        throw new QueryError("nothing to change. Give category, reset_category, note or excluded");
       }
       const said = category === undefined ? undefined : { id: category };
-      await updateTransaction(id, { category: reset ? "forget" : said, note }, by);
+      await updateTransaction(id, { category: reset ? "forget" : said, note, excluded }, by);
       return changedRow(id);
     },
 

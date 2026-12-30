@@ -99,6 +99,7 @@ export function readRows({ messages, packs }: DeriveInput): Row[] {
         categorySource: null,
         shop: null,
         note: null,
+        excluded: false,
       },
     };
   });

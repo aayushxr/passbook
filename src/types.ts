@@ -354,6 +354,8 @@ export interface Transaction {
   shop: string | null;
   /** What the user wrote about it. */
   note: string | null;
+  /** Left out of spending and cash flow at the user's request. */
+  excluded: boolean;
 }
 
 /** `list` is the shared list of shops, and `kind` the kind of the transaction (SPEC 21.2). */

@@ -150,6 +150,13 @@ beforeAll(async () => {
 
   plain.home.writeConfig('[cards."qnb:MDEBIT1"]\naccount = "qnb:SAVPLUS1"\n');
   createMessagesDb(plain.paths.messagesDb, [
+    {
+      sender: "QNB",
+      receivedAt: new Date("2026-03-02T09:00:00Z"),
+      text:
+        "Your salary is credited to your account: \n\nAccount number: SAVPLUS1\n" +
+        "Salary amount: QAR 130\nValue Date: 02-03-2026\nAvailable Balance: 1000.00\n\nThank you,",
+    },
     text("10.00", "Zebra Cafe", "990.00", 5),
     // 40.00 left between these two without a text.
     text("7.00", "Ghost Shop", "943.00", 9),
@@ -320,9 +327,45 @@ test("every operation answers as the file says, with every field it names", asyn
   await follow();
 
   const [row] = (await send("GET", "/transactions?query=ghost")).transactions;
-  await send("PATCH", `/transactions/${row.id}`, { category: "gifts", note: "Lunch" });
+  const [salary] = (await send("GET", "/transactions?type=credit")).transactions;
+  const beforeSpending = await send("GET", "/spending");
+  const beforeFlow = await send("GET", "/cash-flow");
+  const beforeWorth = await send("GET", "/net-worth");
+  expect(beforeSpending.currencies[0].total_minor).toBe(3700);
+  expect(beforeFlow.currencies[0].months[0]).toMatchObject({
+    incoming_minor: 13000,
+    outgoing_minor: 3700,
+  });
+
+  const edit = { category: "gifts", note: "Lunch", excluded: true };
+  const changed = await send("PATCH", `/transactions/${row.id}`, edit);
+  expect(changed.transaction).toMatchObject({ ...edit, spending: false });
   await send("PATCH", `/transactions/${row.id}`, { category: null, note: null });
-  await send("PATCH", `/transactions/${row.id}`, { reset_category: true });
+  await send("PATCH", `/transactions/${salary.id}`, { excluded: true });
+  await follow();
+  expect(copy.get(row.id)).toMatchObject({ excluded: true, spending: false, note: null });
+  expect(copy.get(salary.id)).toMatchObject({ excluded: true });
+  expect((await send("GET", `/transactions/${row.id}`)).excluded).toBe(true);
+  expect(await send("GET", "/net-worth")).toEqual(beforeWorth);
+  expect((await send("GET", "/spending")).currencies[0].total_minor).toBe(3000);
+  expect((await send("GET", "/cash-flow")).currencies[0].months[0]).toMatchObject({
+    incoming_minor: 0,
+    outgoing_minor: 3000,
+    net_minor: -3000,
+  });
+  for (const filter of ["spending_only", "cash_flow_only"]) {
+    const page = await send("GET", `/transactions?${filter}=true`);
+    expect(page.transactions.map((t: Json) => t.amount_minor)).toEqual([2000, 1000]);
+  }
+
+  await send("PATCH", `/transactions/${row.id}`, { reset_category: true, excluded: false });
+  await send("PATCH", `/transactions/${salary.id}`, { excluded: false });
+  await follow();
+  expect(copy.get(row.id)).toEqual(row);
+  expect(copy.get(salary.id)).toEqual(salary);
+  expect(await send("GET", "/spending")).toEqual(beforeSpending);
+  expect(await send("GET", "/cash-flow")).toEqual(beforeFlow);
+
   await send("PUT", "/rules/zebra%20cafe", { category: "home" });
   expect((await send("GET", "/categories")).rules).toHaveLength(1);
   await follow();
@@ -364,6 +407,8 @@ describe("errors", () => {
       [400, "GET", "/changes?since=nonsense"],
       [400, "POST", "/pair", { code: 5 }],
       [400, "PATCH", `/transactions/${row.id}`, {}],
+      [400, "PATCH", `/transactions/${row.id}`, { excluded: null }],
+      [400, "PATCH", `/transactions/${row.id}`, { excluded: "true" }],
       [400, "PUT", `/transactions/${row.id}/gap`, { kind: "purchase" }],
       [400, "PUT", "/rules/nothing", { category: "home" }],
       [400, "POST", "/categories", { name: "Groceries" }],
@@ -392,6 +437,14 @@ describe("errors", () => {
     }
 
     await setMayChange(device, false, paths, new Date());
+    const denied = await ask(paths, "PATCH", `/transactions/${row.id}`, {
+      token,
+      body: { excluded: true },
+    });
+    expect(denied.status).toBe(403);
+    expect((await ask(paths, "GET", `/transactions/${row.id}`, { token })).body.excluded).toBe(
+      false,
+    );
     expect((await ask(paths, "DELETE", "/rules/zebra", { token })).status).toBe(403);
     const db = new Database(paths.ledgerDb);
     db.query("DELETE FROM devices WHERE id = ?").run(device);

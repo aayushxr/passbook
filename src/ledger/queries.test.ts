@@ -767,6 +767,63 @@ describe("cashFlow", () => {
   });
 });
 
+test("exclusions affect spending and both sides of cash flow, leaving history and balances intact", () => {
+  const own = tempLedger();
+  try {
+    const credit = { direction: "credit", kind: "salary", accountId: SAV } as const;
+    const purchase = makeTransaction("purchase", { accountId: SAV, balanceMinor: 400 });
+    const salary = makeTransaction("salary", { ...credit, balanceMinor: 1400 });
+    const other = makeTransaction("other", { accountId: SAV, amountMinor: 100 });
+    const refund = makeTransaction("refund", { ...credit, kind: "refund", amountMinor: 250 });
+    const save = (excluded: boolean) =>
+      replaceDerived(own.db, {
+        accounts: [makeAccount({ id: SAV, balanceMinor: 1400 })],
+        cards: [],
+        transactions: [{ ...purchase, excluded }, { ...salary, excluded }, other, refund],
+      });
+    const params = { timezone: TZ };
+    const history = () => balanceHistory(own.db, { ...params, accountId: SAV });
+    const report = () => ({
+      spending: spendingSummary(own.db, params).currencies,
+      flow: cashFlow(own.db, params),
+    });
+    save(false);
+    const before = report();
+    const balances = history();
+    const worth = netWorth(own.db, TZ);
+    save(true);
+    expect(isSpending({ ...purchase, excluded: true })).toBe(false);
+    expect(listTransactions(own.db, params).transactions).toEqual([
+      refund,
+      other,
+      { ...salary, excluded: true },
+      { ...purchase, excluded: true },
+    ]);
+    expect(history()).toEqual(balances);
+    expect(netWorth(own.db, TZ)).toEqual(worth);
+    expect(listTransactions(own.db, { ...params, spendingOnly: true }).transactions).toEqual([
+      other,
+    ]);
+    expect(listTransactions(own.db, { ...params, cashFlowOnly: true }).transactions).toEqual([
+      refund,
+      other,
+    ]);
+    expect(report()).toMatchObject({
+      spending: [{ currency: "QAR", totalMinor: 100, count: 1 }],
+      flow: [
+        {
+          currency: "QAR",
+          months: [{ incomingMinor: 250, incomingCount: 1, outgoingMinor: 100, outgoingCount: 1 }],
+        },
+      ],
+    });
+    save(false);
+    expect(report()).toEqual(before);
+  } finally {
+    own.cleanup();
+  }
+});
+
 describe("spendingSummary", () => {
   const summary = (params: Omit<Parameters<typeof spendingSummary>[1], "timezone"> = {}) =>
     spendingSummary(ledger.db, { timezone: TZ, ...params });

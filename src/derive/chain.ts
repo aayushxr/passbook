@@ -161,6 +161,7 @@ export class Chain {
       categorySource: null,
       shop: null,
       note: null,
+      excluded: false,
     };
   }
 }

@@ -109,6 +109,7 @@ src/messages/               Messages database reader
 src/ledger/                 schema, migrations, writes, queries
 src/derive/                 account resolution, balance chain, gaps, internal transfers
 src/categories/             the shared list of shops, matching names, categories and notes
+src/edits/                  changes to what the user said, for the app, the API and MCP
 src/collect/                one collector run, end to end, and the rebuild it ends in
 src/statements/             PDF reader, statement layout, matching, import and its preview
 src/mcp/                    the tools, the MCP server and stdio

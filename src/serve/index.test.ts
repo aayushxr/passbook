@@ -221,6 +221,46 @@ describe("the JSON API", () => {
     }
     expect((await call("local", "/mcp")).status).toBe(405);
   });
+
+  test.each(["local", "tailscale", "funnel", "cloudflare"] as const)(
+    "%s changes nothing without permission",
+    async (as) => {
+      logged.length = 0;
+      const init = (method: string) => ({
+        method,
+        body: method === "DELETE" ? undefined : '{"note":"PRIVATE"}',
+      });
+      for (const [method, path, route] of [
+        ["PATCH", `/api/v1/transactions/${id("a")}`, "/api/v1/transactions/{id}"],
+        ["PUT", `/api/v1/transactions/${GAP_ID}/gap`, "/api/v1/transactions/{id}/gap"],
+        ["DELETE", `/api/v1/transactions/${GAP_ID}/gap`, "/api/v1/transactions/{id}/gap"],
+        ["PUT", "/api/v1/rules/noor", "/api/v1/rules/{match}"],
+        ["DELETE", "/api/v1/rules/noor", "/api/v1/rules/{match}"],
+        ["POST", "/api/v1/categories", "/api/v1/categories"],
+        ["PATCH", "/api/v1/categories/home", "/api/v1/categories/{id}"],
+        ["DELETE", "/api/v1/categories/home", "/api/v1/categories/{id}"],
+      ] as const) {
+        const answer = await call(as, path, GOOD[as], init(method));
+        expect(answer.status).toBe(403);
+        expect(Object.keys(answer.body)).toEqual(["error"]);
+        expect(logged.pop()).toBe(as === "local" ? undefined : `remote ${method} ${route} 403`);
+      }
+      expect((await call(as, "/api/v1/status")).body.may_change).toBe(false);
+    },
+  );
+
+  test("names the methods an address takes", async () => {
+    const answer = await call("local", "/api/v1/rules/noor");
+    expect(answer.status).toBe(405);
+    expect(answer.headers.get("allow")).toBe("PUT, DELETE");
+  });
+
+  test("lists the purchases a gap could be part of", async () => {
+    const gap = await call("local", `/api/v1/transactions/${GAP_ID}/gap`);
+    expect(gap.status).toBe(200);
+    expect(gap.body.purchases.map((tx: { id: string }) => tx.id)).toEqual([id("b"), id("a")]);
+    expect((await call("local", "/api/v1/transactions/tx_none/gap")).status).toBe(404);
+  });
 });
 
 describe("message text", () => {

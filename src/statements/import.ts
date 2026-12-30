@@ -20,7 +20,7 @@ import type { Paths } from "../paths.ts";
 import { count, sha256 } from "../text.ts";
 import { localDate } from "../time.ts";
 import type { Account, Config, KnownPack, Statement } from "../types.ts";
-import { StatementError } from "./errors.ts";
+import { LedgerBusyError, StatementError } from "./errors.ts";
 import { PdfPasswordError, readPdf } from "./pdf.ts";
 import { type Choice, choicesFor, formatDate, previewText } from "./preview.ts";
 import { type ReadStatement, readStatement } from "./read.ts";
@@ -41,20 +41,24 @@ export interface ImportOptions {
 }
 
 const PASSWORD_TRIES = 3;
-const LOCK_TRIES = 60;
-const LOCK_WAIT_MS = 500;
+const LOCK_WAIT_MS = 30_000;
+const LOCK_RETRY_MS = 500;
 
 /** Runs `use` on the writable, migrated ledger while no collector run can start. */
-export async function withLedger<T>(paths: Paths, use: (db: Database) => T): Promise<T> {
+export async function withLedger<T>(
+  paths: Paths,
+  use: (db: Database) => T,
+  lockWaitMs = LOCK_WAIT_MS,
+): Promise<T> {
   if (!existsSync(paths.ledgerDb)) {
     throw new StatementError("there is no ledger yet. Run `passbook setup` first");
   }
   let release = takeLock(join(paths.dataDir, "collect.lock"));
-  for (let tries = 1; release === null; tries++) {
-    if (tries >= LOCK_TRIES) {
-      throw new StatementError("a collector run is still in progress. Try again in a minute");
+  for (let waited = 0; release === null; waited += LOCK_RETRY_MS) {
+    if (waited >= lockWaitMs) {
+      throw new LedgerBusyError("a collector run is still in progress. Try again in a minute");
     }
-    await Bun.sleep(LOCK_WAIT_MS);
+    await Bun.sleep(LOCK_RETRY_MS);
     release = takeLock(join(paths.dataDir, "collect.lock"));
   }
   try {

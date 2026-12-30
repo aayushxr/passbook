@@ -1,21 +1,31 @@
-// The read-only JSON API (SPEC 17.3): the tools of src/mcp/tools.ts as GET requests.
+// The JSON API (SPEC 17.3, 21.5): the tools of src/mcp/tools.ts as GET requests, and the changes
+// a caller with permission can make.
 
 import { z } from "zod";
-import { QueryError } from "../ledger/queries.ts";
+import { NotFoundError, QueryError } from "../ledger/queries.ts";
 import {
+  createCategoryInput,
   type createTools,
+  explainGapInput,
   getBalanceHistoryInput,
   getSpendingSummaryInput,
   listTransactionsInput,
-  NotFoundError,
+  NotAllowedError,
+  setCategoryRuleInput,
+  updateCategoryInput,
+  updateTransactionInput,
 } from "../mcp/tools.ts";
+import { LedgerBusyError } from "../statements/errors.ts";
 
 type Tools = ReturnType<typeof createTools>;
 
 export interface ApiCall {
   /** The path with its ids left out, for the log. */
   route: string;
-  run(tools: Tools): unknown;
+  /** Answers GET. Left out at an address that only takes changes. */
+  run?(tools: Tools): unknown;
+  /** The changes this address takes, by method. `body` is what the caller sent. */
+  changes?: Record<string, (tools: Tools, body: string) => Promise<unknown>>;
 }
 
 /** The call a URL stands for, or null when there is none. */
@@ -23,19 +33,25 @@ export function apiCall(url: URL): ApiCall | null {
   const path = url.pathname;
   const query = url.searchParams;
   /** Refuses parameters on a call that takes none, so a filter is never ignored. */
-  const plain = (run: ApiCall["run"]): ApiCall["run"] => {
-    return (tools) => {
+  const plain =
+    <T>(run: (tools: Tools, body: string) => T) =>
+    (tools: Tools, body = ""): T => {
       parseQuery(z.strictObject({}), query);
-      return run(tools);
+      return run(tools, body);
     };
-  };
   switch (path) {
     case "/api/v1/status":
       return { route: path, run: plain((t) => t.getStatus()) };
     case "/api/v1/accounts":
       return { route: path, run: plain((t) => t.listAccounts()) };
     case "/api/v1/categories":
-      return { route: path, run: plain((t) => t.listCategories()) };
+      return {
+        route: path,
+        run: plain((t) => t.listCategories()),
+        changes: {
+          POST: plain((t, body) => t.createCategory(parseBody(createCategoryInput, body))),
+        },
+      };
     case "/api/v1/transactions":
       return {
         route: path,
@@ -52,6 +68,62 @@ export function apiCall(url: URL): ApiCall | null {
     return {
       route: "/api/v1/transactions/{id}",
       run: plain((t) => t.getTransaction({ id: decode(transaction) })),
+      changes: {
+        PATCH: plain((t, body) => {
+          const change = parseBody(updateTransactionInput.omit({ id: true }), body);
+          return t.updateTransaction({ ...change, id: decode(transaction) });
+        }),
+      },
+    };
+  }
+  const gap = /^\/api\/v1\/transactions\/([^/]+)\/gap$/.exec(path)?.[1];
+  if (gap !== undefined) {
+    return {
+      route: "/api/v1/transactions/{id}/gap",
+      run: plain((t) => t.gapPurchases({ id: decode(gap) })),
+      changes: {
+        PUT: plain((t, body) => {
+          const said = parseBody(explainGapInput.omit({ id: true, forget: true }), body);
+          return t.explainGap({ ...said, id: decode(gap) });
+        }),
+        DELETE: plain((t, body) => {
+          noBody(body);
+          return t.explainGap({ id: decode(gap), forget: true });
+        }),
+      },
+    };
+  }
+  const rule = /^\/api\/v1\/rules\/([^/]+)$/.exec(path)?.[1];
+  if (rule !== undefined) {
+    const match = () => parse(setCategoryRuleInput.pick({ match: true }), { match: decode(rule) });
+    return {
+      route: "/api/v1/rules/{match}",
+      changes: {
+        PUT: plain((t, body) => {
+          const { category } = parseBody(setCategoryRuleInput.pick({ category: true }), body);
+          return t.setCategoryRule({ ...match(), category });
+        }),
+        DELETE: plain((t, body) => {
+          noBody(body);
+          return t.setCategoryRule({ ...match(), remove: true });
+        }),
+      },
+    };
+  }
+  const category = /^\/api\/v1\/categories\/([^/]+)$/.exec(path)?.[1];
+  if (category !== undefined) {
+    return {
+      route: "/api/v1/categories/{id}",
+      changes: {
+        PATCH: plain((t, body) => {
+          const change = parseBody(updateCategoryInput.omit({ id: true }), body);
+          return t.updateCategory({ ...change, id: decode(category) });
+        }),
+        DELETE: plain((t, body) => {
+          noBody(body);
+          return t.removeCategory({ id: decode(category) });
+        }),
+      },
     };
   }
   const account = /^\/api\/v1\/accounts\/([^/]+)\/balances$/.exec(path)?.[1];
@@ -65,8 +137,10 @@ export function apiCall(url: URL): ApiCall | null {
   return null;
 }
 
-/** The answer for an error that is the caller's doing, or null for any other. */
+/** The answer for an error the caller can do something about, or null for any other. */
 export function callerError(error: unknown): { status: number; error: string } | null {
+  if (error instanceof NotAllowedError) return { status: 403, error: error.message };
+  if (error instanceof LedgerBusyError) return { status: 503, error: error.message };
   if (error instanceof NotFoundError) return { status: 404, error: error.message };
   if (error instanceof QueryError) return { status: 400, error: error.message };
   return null;
@@ -102,7 +176,25 @@ function parseQuery<T extends z.ZodType>(schema: T, query: URLSearchParams): z.o
     else if (FLAGS.has(name) && /^(true|false)$/.test(value)) input.set(name, value === "true");
     else input.set(name, value);
   }
-  const result = schema.safeParse(Object.fromEntries(input));
+  return parse(schema, Object.fromEntries(input));
+}
+
+function parseBody<T extends z.ZodType>(schema: T, body: string): z.output<T> {
+  let input: unknown;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    throw new QueryError("the body is not valid JSON");
+  }
+  return parse(schema, input);
+}
+
+function noBody(body: string): void {
+  if (body !== "") throw new QueryError("this request takes no body");
+}
+
+function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
+  const result = schema.safeParse(input);
   if (result.success) return result.data;
   const [issue] = result.error.issues;
   const at = issue?.path.join(".");

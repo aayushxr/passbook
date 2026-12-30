@@ -175,7 +175,7 @@ export function reachedBy<T extends Named>(match: string, transactions: T[]): T[
 }
 
 /** Money that has no category: nobody knows what it was, or it went nowhere. */
-const hasNone = (tx: Transaction) =>
+export const hasNoCategory = (tx: Transaction) =>
   tx.status === "inferred" || tx.status === "declined" || tx.internal || tx.kind === "card_payment";
 
 /** Lays the categories and notes over the rows. */
@@ -192,7 +192,7 @@ export function categorise(db: Database, out: DeriveOutput): DeriveOutput {
       categoryId,
       categorySource: source,
     });
-    if (hasNone(tx)) return decided(null, null);
+    if (hasNoCategory(tx)) return decided(null, null);
     if (said?.categoryId !== undefined) return decided(said.categoryId, "user");
     const rule = name === null ? undefined : findShop(rules, name);
     if (rule) return decided(rule.categoryId, "rule");

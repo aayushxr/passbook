@@ -35,6 +35,11 @@ export class QueryError extends Error {
   override name = "QueryError";
 }
 
+/** The caller named something that is not in the ledger. */
+export class NotFoundError extends QueryError {
+  override name = "NotFoundError";
+}
+
 type Binding = string | number;
 
 // ---------------------------------------------------------------- shared rules
@@ -460,13 +465,18 @@ export function getTransaction(
   });
 }
 
-/** The names on every transaction, for counting what a category rule reaches. */
-export function transactionNames(
-  db: Database,
-): Pick<Transaction, "merchant" | "counterparty" | "statementName">[] {
+type NamedRow = Pick<
+  Transaction,
+  "id" | "merchant" | "counterparty" | "statementName" | "categoryId" | "categorySource"
+>;
+
+/** The names on every transaction and its category, for counting what a rule reaches. */
+export function transactionNames(db: Database): NamedRow[] {
   return db
-    .query<Pick<Transaction, "merchant" | "counterparty" | "statementName">, []>(
-      `SELECT merchant, counterparty, statement_name AS statementName FROM transactions
+    .query<NamedRow, []>(
+      `SELECT id, merchant, counterparty, statement_name AS statementName,
+         category_id AS categoryId, category_source AS categorySource
+       FROM transactions
        WHERE internal = 0 AND status NOT IN ('inferred', 'declined')`,
     )
     .all();

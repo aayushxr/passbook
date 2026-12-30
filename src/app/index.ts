@@ -7,6 +7,16 @@ import packageJson from "../../package.json";
 import { collect } from "../collect/index.ts";
 import { loadConfig } from "../config.ts";
 import { saveSetting } from "../config-edit.ts";
+import {
+  categoriseShop,
+  createCategory,
+  removeCategory,
+  removeRule,
+  rulePreview,
+  updateCategory,
+  updateTransaction,
+} from "../edits/categories.ts";
+import { explainGap, forgetGap } from "../edits/gaps.ts";
 import { GAP_KINDS } from "../gaps/index.ts";
 import { listMessages } from "../ledger/index.ts";
 import { createTools, getTransactionInput, listTransactionsInput } from "../mcp/tools.ts";
@@ -19,17 +29,6 @@ import { readLedger, readLedgerAsync } from "../setup/read-ledger.ts";
 import { unmatchedBySender } from "../setup/unmatched.ts";
 import { undoImport } from "../statements/import.ts";
 import { isIsoDate, localDate } from "../time.ts";
-import {
-  categoriseTransaction,
-  categoryList,
-  removeCategory,
-  removeRule,
-  rulePreview,
-  setCategory,
-  setNote,
-  uncategoriseTransaction,
-} from "./categories.ts";
-import { explainGap, forgetGap, gapPurchases } from "./gaps.ts";
 import type { Handler } from "./protocol.ts";
 import {
   type AppDeps,
@@ -96,6 +95,8 @@ export function createApp(deps: AppDeps): Handler {
     return readLedger(paths.ledgerDb, (db) => use(createTools({ db, config }), db));
   };
 
+  const context = () => ({ paths, now: now() });
+
   // Changes wait for each other. Questions do not.
   let last: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(change: () => Promise<T>): Promise<T> => {
@@ -140,37 +141,43 @@ export function createApp(deps: AppDeps): Handler {
     transaction: (params) =>
       withTools((tools) => tools.getTransaction(getTransactionInput.parse(params))),
 
-    "gap.purchases": (params) => gapPurchases(one.parse(params).id, paths),
+    "gap.purchases": (params) => withTools((tools) => tools.gapPurchases(one.parse(params))),
     "gap.name"(params) {
       const { id, kind, name, date } = naming.parse(params);
-      return inTurn(() => explainGap(id, { kind, name, happenedOn: date }, paths, now()));
+      return inTurn(() => explainGap(id, { kind, name, happenedOn: date }, context()));
     },
     "gap.add"(params) {
       const { id, purchase_id } = one.extend({ purchase_id: z.string().min(1) }).parse(params);
-      return inTurn(() => explainGap(id, { purchaseId: purchase_id }, paths, now()));
+      return inTurn(() => explainGap(id, { purchaseId: purchase_id }, context()));
     },
     "gap.forget"(params) {
       const { id } = one.parse(params);
-      return inTurn(() => forgetGap(id, paths));
+      return inTurn(() => forgetGap(id, context()));
     },
 
     categories(params) {
       none.parse(params);
-      return categoryList(paths);
+      return withTools((tools) => tools.listCategories());
     },
     "category.save"(params) {
-      const change = z
+      const { id, name, hidden } = z
         .strictObject({
           id: z.string().min(1).nullable(),
           name: label.max(40),
           hidden: z.boolean(),
         })
         .parse(params);
-      return inTurn(() => setCategory(change, paths, now()));
+      return inTurn(async () => {
+        const saved =
+          id === null
+            ? await createCategory(name, context())
+            : await updateCategory(id, { name, hidden }, context());
+        return { id: saved.id };
+      });
     },
     "category.delete"(params) {
       const { id } = one.parse(params);
-      return inTurn(() => removeCategory(id, paths));
+      return inTurn(async () => void (await removeCategory(id, context())));
     },
     "rule.preview"(params) {
       const { id, match } = one.extend({ match: z.string().max(100).nullable() }).parse(params);
@@ -178,24 +185,28 @@ export function createApp(deps: AppDeps): Handler {
     },
     "rule.delete"(params) {
       const { match } = z.strictObject({ match: z.string().min(1) }).parse(params);
-      return inTurn(() => removeRule(match, paths));
+      return inTurn(async () => void (await removeRule(match, context())));
     },
     "transaction.categorise"(params) {
-      const change = one
+      const { id, category, match } = one
         .extend({
           category: z.string().min(1).nullable(),
           match: z.string().min(1).max(100).nullable(),
         })
         .parse(params);
-      return inTurn(() => categoriseTransaction(change, paths, now()));
+      return inTurn(() =>
+        match === null
+          ? updateTransaction(id, { category: { id: category } }, context())
+          : categoriseShop({ id, category, match }, context()),
+      );
     },
     "transaction.uncategorise"(params) {
       const { id } = one.parse(params);
-      return inTurn(() => uncategoriseTransaction(id, paths, now()));
+      return inTurn(() => updateTransaction(id, { category: "forget" }, context()));
     },
     "transaction.note"(params) {
       const { id, note } = one.extend({ note: label.max(500).nullable() }).parse(params);
-      return inTurn(() => setNote(id, note, paths, now()));
+      return inTurn(() => updateTransaction(id, { note }, context()));
     },
 
     unmatched(params) {

@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import packageJson from "../../package.json" with { type: "json" };
 import { openLedger, recordPacks, replaceDerived } from "../ledger/index.ts";
 import { makeTransaction, type TempLedger, tempLedger } from "../ledger/testing.ts";
 import { createServer } from "./index.ts";
@@ -107,6 +108,7 @@ describe("the server", () => {
     expect(description("get_balance_history")).toContain("gap rows never do");
     expect(description("get_transaction")).toContain("`message_text`");
     expect(session.client.getInstructions()).toContain("money that moved without a text");
+    expect(session.client.getInstructions()).toContain("read-only ledger");
   });
 
   test("names every input of list_transactions and refuses any other", async () => {
@@ -707,6 +709,8 @@ describe("get_status", () => {
     const reply = await session.call("get_status");
     expect(reply.isError).toBe(false);
     expect(reply.data).toEqual({
+      version: packageJson.version,
+      may_change: false,
       timezone: "Asia/Qatar",
       last_message_at: "2025-03-17T20:30:00+03:00",
       last_run: {

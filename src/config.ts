@@ -37,6 +37,10 @@ export const EXAMPLE_CONFIG = `# passbook settings. Every key is optional, and a
 # false to keep the text on this Mac.
 #include_message_text = true
 
+# Whether an assistant on this Mac can change categories, rules and notes, and say what a gap
+# was, when you ask it to. Restart the assistant after changing it.
+#allow_changes = false
+
 # Where your own bank packs live. A pack here replaces a built-in pack with the same id.
 #[packs]
 #dir = "~/.config/passbook/packs"
@@ -79,6 +83,7 @@ type Path = readonly string[];
 const ROOT_KEYS = [
   "timezone",
   "include_message_text",
+  "allow_changes",
   "packs",
   "server",
   "banks",
@@ -105,6 +110,7 @@ export function parseConfig(tomlText: string | null, configDir: string): Config 
   const config: Config = {
     timezone: readTimezone(root.timezone),
     includeMessageText: optionalBoolean(root, ["include_message_text"]) ?? true,
+    allowChanges: optionalBoolean(root, ["allow_changes"]) ?? false,
     packsDir: dir === undefined ? resolve(configDir, "packs") : expandDir(dir, configDir),
     serverPort: readPort(server.port),
     banks: section(root, "banks", ["since", "default_account"], (entry, path) => {

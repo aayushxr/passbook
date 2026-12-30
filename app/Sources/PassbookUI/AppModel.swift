@@ -60,6 +60,8 @@ public final class AppModel {
     private(set) var settings: LedgerSettings?
     private(set) var categories: [Category] = []
     private(set) var rules: [CategoryList.Rule] = []
+    /// Nil until the sharing page has loaded them.
+    private(set) var devices: [Device]?
     /// Why the last load failed, in words for the user.
     private(set) var loadError: String?
     /// Goes up when the ledger may have changed, for views that load their own rows.
@@ -277,6 +279,46 @@ public final class AppModel {
     private func refreshRows() async {
         await refresh()
         revision += 1
+    }
+
+    // MARK: Devices
+
+    // A token and a pairing address go to the caller and are not kept here.
+
+    @discardableResult
+    func loadDevices() async throws -> [Device] {
+        let list: DeviceList = try await client.call("devices")
+        if list.devices != devices { devices = list.devices }
+        return list.devices
+    }
+
+    func addDevice(name: String, mayChange: Bool) async throws -> AddedDevice {
+        let added: AddedDevice = try await client.call(
+            "device.add", ["name": .string(name), "may_change": .bool(mayChange)])
+        // The token must be shown, whatever happens to the list.
+        _ = try? await loadDevices()
+        return added
+    }
+
+    func pairDevice(name: String, mayChange: Bool) async throws -> Pairing {
+        try await client.call("device.pair", ["name": .string(name), "may_change": .bool(mayChange)])
+    }
+
+    /// The device that a code has added, once it is there.
+    func newDevice(named name: String, besides known: Set<String>) async -> Device? {
+        try? await loadDevices().first { $0.name == name && !known.contains($0.id) }
+    }
+
+    func allowDevice(_ device: Device, _ mayChange: Bool) async {
+        await attempt {
+            try await self.client.run("device.allow", ["id": .string(device.id), "may_change": .bool(mayChange)])
+        }
+        _ = try? await loadDevices()
+    }
+
+    func removeDevice(_ device: Device) async {
+        await attempt { try await self.client.run("device.remove", ["id": .string(device.id)]) }
+        _ = try? await loadDevices()
     }
 
     // MARK: What answers

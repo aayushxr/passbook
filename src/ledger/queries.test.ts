@@ -10,6 +10,7 @@ import {
   ledgerStatus,
   listAccounts,
   listTransactions,
+  netWorth,
   QueryError,
   spendingSummary,
   type TransactionPage,
@@ -1053,6 +1054,129 @@ describe("listAccounts", () => {
   });
 });
 
+describe("netWorth", () => {
+  function report(accounts: DeriveOutput["accounts"], transactions: Transaction[] = []) {
+    const own = tempLedger();
+    try {
+      replaceDerived(own.db, { accounts, transactions, cards: [] });
+      return netWorth(own.db, TZ);
+    } finally {
+      own.cleanup();
+    }
+  }
+
+  test("carries each balance forward and counts a shared limit once across both cards", () => {
+    const second = "qnb:VISA3";
+    const beforeMidnight = "2025-03-09T20:59:59.000Z";
+    const midnight = "2025-03-09T21:00:00.000Z";
+    const last = "2025-03-11T09:00:00.000Z";
+    const card = {
+      kind: "credit_card",
+      limitId: VISA,
+      creditLimitMinor: 5000,
+      balanceMinor: 4000,
+      balanceAt: last,
+    } as const;
+    const accounts = [
+      makeAccount({ id: SAV, balanceMinor: 11000, balanceAt: midnight }),
+      makeAccount({ id: "qnb:SAV2", balanceMinor: -500, balanceAt: "2025-03-09T08:00:00.000Z" }),
+      makeAccount({ id: VISA, ...card }),
+      makeAccount({ id: second, ...card }),
+    ];
+    const transactions = [
+      makeTransaction("savings", { accountId: SAV, balanceMinor: 12000 }),
+      makeTransaction("first", { accountId: VISA, balanceMinor: 1000 }),
+      makeTransaction("a", { accountId: VISA, balanceMinor: 2500, occurredAt: beforeMidnight }),
+      makeTransaction("b", {
+        accountId: second,
+        balanceMinor: 3000,
+        occurredAt: beforeMidnight,
+        status: "pending",
+      }),
+      makeTransaction("declined", {
+        accountId: VISA,
+        balanceMinor: 1,
+        occurredAt: midnight,
+        status: "declined",
+      }),
+      makeTransaction("foreign", {
+        accountId: second,
+        balanceMinor: 2,
+        occurredAt: midnight,
+        balanceCurrency: "USD",
+      }),
+    ];
+    expect(report(accounts, transactions)).toEqual([
+      {
+        currency: "QAR",
+        balancesMinor: 10500,
+        cardDebtMinor: 1000,
+        netWorthMinor: 9500,
+        asOf: last,
+        history: [
+          { at: beforeMidnight, netWorthMinor: 9500 },
+          { at: midnight, netWorthMinor: 8500 },
+          { at: last, netWorthMinor: 9500 },
+        ],
+      },
+    ]);
+  });
+
+  test("keeps currencies separate, includes overpayments and sorts by latest report", () => {
+    const early = "2025-01-01T00:00:00.000Z";
+    const late = "2025-01-02T00:00:00.000Z";
+    const card = { kind: "credit_card", creditLimitMinor: 1000 } as const;
+    const accounts = [
+      makeAccount({ id: VISA, ...card, balanceAt: early, balanceMinor: 500 }),
+      makeAccount({ id: "qnb:VISA3", ...card, balanceAt: early, balanceMinor: 1100 }),
+      makeAccount({ id: SAV, currency: "USD", balanceAt: late, balanceMinor: 0 }),
+    ];
+    expect(report(accounts)).toEqual([
+      {
+        currency: "USD",
+        balancesMinor: 0,
+        cardDebtMinor: 0,
+        netWorthMinor: 0,
+        asOf: late,
+        history: [{ at: late, netWorthMinor: 0 }],
+      },
+      {
+        currency: "QAR",
+        balancesMinor: 0,
+        cardDebtMinor: 400,
+        netWorthMinor: -400,
+        asOf: early,
+        history: [{ at: early, netWorthMinor: -400 }],
+      },
+    ]);
+  });
+
+  test("a missing limit or balance leaves the affected component and total unknown", () => {
+    expect(report([])).toEqual([]);
+    const deposit = makeAccount({
+      id: SAV,
+      balanceMinor: 2000,
+      balanceAt: "2025-01-02T00:00:00.000Z",
+    });
+    for (const card of [{ balanceMinor: 200 }, { creditLimitMinor: 500 }]) {
+      expect(
+        report([deposit, makeAccount({ id: VISA, kind: "credit_card", ...card })])[0],
+      ).toMatchObject({
+        balancesMinor: 2000,
+        cardDebtMinor: null,
+        netWorthMinor: null,
+        history: [],
+      });
+    }
+    expect(report([makeAccount({ id: "qnb:SAV2" }), deposit])[0]).toMatchObject({
+      balancesMinor: null,
+      cardDebtMinor: 0,
+      netWorthMinor: null,
+      history: [],
+    });
+  });
+});
+
 describe("ledgerStatus", () => {
   test("an empty ledger reports nothing", () => {
     const empty = tempLedger();
@@ -1174,6 +1298,7 @@ test("every query runs on a read-only connection, as the MCP server opens it", (
   const reader = openLedger(ledger.path, { readonly: true });
   try {
     expect(listAccounts(reader)).toEqual(listAccounts(ledger.db));
+    expect(netWorth(reader, TZ)).toEqual(netWorth(ledger.db, TZ));
     expect(listTransactions(reader, { timezone: TZ, limit: 3 })).toEqual(list({ limit: 3 }));
     expect(getTransaction(reader, txId("g-a"), { includeText: true })?.rawText).toBe(
       "made-up text of g-a",

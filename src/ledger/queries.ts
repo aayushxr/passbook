@@ -872,6 +872,85 @@ export function balanceHistory(db: Database, params: BalanceHistoryParams): Bala
   });
 }
 
+// ---------------------------------------------------------------- net worth
+
+export interface NetWorth {
+  currency: string;
+  balancesMinor: number | null;
+  cardDebtMinor: number | null;
+  netWorthMinor: number | null;
+  /** The newest balance in the report, in UTC. */
+  asOf: string | null;
+  /** The last report on each local day, oldest first. */
+  history: { at: string; netWorthMinor: number }[];
+}
+
+/** Count each credit limit once, including when its holder has been removed. */
+export function netWorth(db: Database, timezone: string): NetWorth[] {
+  return snapshot(db, () => {
+    const reports: NetWorth[] = [];
+    for (const [currency, accounts] of Map.groupBy(listAccounts(db), (a) => a.currency)) {
+      const sources = new Map(accounts.map((a) => [a.limitId ?? a.id, a]));
+      let balancesMinor: number | null = 0;
+      let cardDebtMinor: number | null = 0;
+      let asOf: string | null = null;
+      for (const a of sources.values()) {
+        if (a.balanceAt && (!asOf || a.balanceAt > asOf)) asOf = a.balanceAt;
+        if (a.kind === "deposit") {
+          if (a.balanceMinor === null) balancesMinor = null;
+          else if (balancesMinor !== null) balancesMinor += a.balanceMinor;
+        } else {
+          if (a.outstandingMinor === null) cardDebtMinor = null;
+          else if (cardDebtMinor !== null) cardDebtMinor += a.outstandingMinor;
+        }
+      }
+      const netWorthMinor =
+        balancesMinor === null || cardDebtMinor === null ? null : balancesMinor - cardDebtMinor;
+      reports.push({
+        currency,
+        balancesMinor,
+        cardDebtMinor,
+        netWorthMinor,
+        asOf,
+        history: netWorthMinor === null ? [] : worthHistory(db, timezone, currency, sources.size),
+      });
+    }
+    return reports.sort(
+      (a, b) => (b.asOf ?? "").localeCompare(a.asOf ?? "") || a.currency.localeCompare(b.currency),
+    );
+  });
+}
+
+function worthHistory(db: Database, timezone: string, currency: string, sourceCount: number) {
+  // Use the account itself for the final report. The card that supplied that
+  // balance might no longer have its transactions in the ledger (SPEC 22).
+  // Only the current credit limit is known, so apply it throughout.
+  const rows = db.query<{ source: string; at: string; value: number }, [string]>(
+    `WITH sources AS (
+       SELECT id, COALESCE(limit_id, id) AS source, currency, balance_at, balance_minor,
+              CASE WHEN kind = 'credit_card' THEN credit_limit_minor ELSE 0 END AS ceiling
+       FROM accounts WHERE currency = ?
+     )
+     SELECT a.source, t.occurred_at AS at, t.balance_minor - a.ceiling AS value, t.position
+     FROM transactions t JOIN sources a ON t.account_id = a.id
+     WHERE t.balance_currency = a.currency AND t.balance_minor IS NOT NULL
+       AND t.status != 'declined' AND t.occurred_at < a.balance_at
+     UNION ALL
+     SELECT DISTINCT source, balance_at, balance_minor - ceiling, 0
+     FROM sources WHERE balance_at IS NOT NULL
+     ORDER BY at, position`,
+  );
+  const latest = new Map<string, number>();
+  const days = new Map<string, { at: string; netWorthMinor: number }>();
+  let netWorthMinor = 0;
+  for (const { source, at, value } of rows.iterate(currency)) {
+    netWorthMinor += value - (latest.get(source) ?? 0);
+    latest.set(source, value);
+    if (latest.size === sourceCount) days.set(localDay(at, timezone), { at, netWorthMinor });
+  }
+  return [...days.values()];
+}
+
 // ---------------------------------------------------------------- get_status
 
 export interface RunRow {

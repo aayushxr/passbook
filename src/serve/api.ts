@@ -66,6 +66,7 @@ const matchIn = (asked: Asked) =>
 export const ROUTES: readonly Route[] = [
   { route: "/api/v1/status", get: plain((t) => t.getStatus()) },
   { route: "/api/v1/accounts", get: plain((t) => t.listAccounts()) },
+  { route: "/api/v1/net-worth", get: plain((t) => t.getNetWorth()) },
   {
     route: "/api/v1/accounts/{id}/balances",
     get(t, { part, query }) {

@@ -9,6 +9,7 @@ import {
   type ChangesPage,
   isSpending,
   type LedgerStatus,
+  type NetWorth,
   type SpendingSummary,
   type TransactionDetail,
   type TransactionPage,
@@ -160,6 +161,28 @@ export function presentSpending(
         count: group.count,
       })),
     })),
+  };
+}
+
+export function presentNetWorth(reports: NetWorth[], timezone: string) {
+  return {
+    currencies: reports.map(
+      ({ currency, balancesMinor, cardDebtMinor, netWorthMinor, asOf, history }) => ({
+        currency,
+        as_of: localTimeOrNull(asOf, timezone),
+        balances: toMajorOrNull(balancesMinor, currency),
+        balances_minor: balancesMinor,
+        card_debt: toMajorOrNull(cardDebtMinor, currency),
+        card_debt_minor: cardDebtMinor,
+        net_worth: toMajorOrNull(netWorthMinor, currency),
+        net_worth_minor: netWorthMinor,
+        history: history.map((point) => ({
+          at: localTime(point.at, timezone),
+          net_worth: toMajor(point.netWorthMinor, currency),
+          net_worth_minor: point.netWorthMinor,
+        })),
+      }),
+    ),
   };
 }
 

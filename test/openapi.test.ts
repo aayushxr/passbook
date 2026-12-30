@@ -122,7 +122,11 @@ beforeAll(async () => {
        category_id = 'groceries', category_source = 'user', shop = 'Noor', note = 'Lunch'
      WHERE id = ?`,
   ).run(id("a"));
-  db.query("UPDATE accounts SET limit_id = ? WHERE kind = 'credit_card'").run(VISA);
+  // Both cards on the shared line have the same available credit and limit.
+  db.query(`UPDATE accounts SET limit_id = ?1,
+    (balance_minor, balance_at, credit_limit_minor) =
+      (SELECT balance_minor, balance_at, credit_limit_minor FROM accounts WHERE id = ?1)
+    WHERE kind = 'credit_card'`).run(VISA);
   setMeta(db, "packs", JSON.stringify([{ id: "qnb", name: "Sample bank", templates: 3 }]));
   setMeta(db, "skipped_packs", JSON.stringify([{ dir: "sample", error: "made-up error" }]));
   insertStatement(db, {
@@ -247,6 +251,23 @@ test("every operation answers as the file says, with every field it names", asyn
   const account = encodeURIComponent(SAV);
   await read("/status");
   await read("/accounts");
+  const worth = await read("/net-worth");
+  expect(worth.currencies).toHaveLength(1);
+  expect(worth.currencies[0]).toMatchObject({
+    currency: "QAR",
+    balances: 11059,
+    balances_minor: 1105900,
+    card_debt: 4045,
+    card_debt_minor: 404500,
+    net_worth: 7014,
+    net_worth_minor: 701400,
+    as_of: "2025-03-14T15:00:00+03:00",
+  });
+  expect(worth.currencies[0].history.at(-1)).toEqual({
+    at: "2025-03-14T15:00:00+03:00",
+    net_worth: 7014,
+    net_worth_minor: 701400,
+  });
   await read(`/accounts/${account}/balances?start_date=2025-03-10&end_date=2025-04-01`);
   const page = await read("/transactions?limit=2&sort_by=amount&spending_only=true");
   await read(`/transactions?limit=2&cursor=${encodeURIComponent(page.next_cursor)}`);

@@ -998,6 +998,8 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
 - The app holds no rules about money. A figure on screen comes from an answer. The app only
   formats it, and subtracts last month's spending from this month's.
 - It loads `state`, `overview`, `settings` and `categories` when it opens, after each change and once a minute.
+  The Sharing page loads `devices` as often, and every two seconds while a QR code is on screen, to say
+  when the device has paired.
 - With no ledger it shows the setup, which waits for permission, runs `setup` and offers
   `command.link` and `claude.connect`. With a ledger and a collector that is not the app's own, it
   offers to take over.
@@ -1016,7 +1018,8 @@ answers with, `PassbookUI` every window, and `Passbook` only starts it.
   or no run for an hour while the Mac was awake. A notification holds no amount.
 - Hiding amounts also hides the text of a message. The lock is a cover for the windows and does
   not encrypt anything.
-- A password is dropped from the interface as soon as it is sent.
+- A password is dropped from the interface as soon as it is sent. A token or a pairing address is held
+  by the sheet that shows it, and is gone when the sheet closes or the lock comes on.
 - The only request it makes itself is to GitHub for the newest release, on a click or once a day
   if the user turned that on.
 - Text on screen goes through Swift's localisation, in English for now.

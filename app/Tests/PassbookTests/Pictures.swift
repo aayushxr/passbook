@@ -31,6 +31,7 @@ struct Pictures {
             await model.categorise(cafe, as: "eating_out", match: "corner cafe")
             await model.saveCategory(nil, name: "Coffee")
         }
+        try await shootDevices(model)
         let gaps: TransactionPage = try await model.client.call("transactions", TransactionFilter(show: .gaps).params)
         if let gap = gaps.transactions.first {
             model.showTransactions(picked: gap.id)
@@ -82,6 +83,31 @@ struct Pictures {
         model.hideAmounts = true
         model.page = .overview
         try await shoot("overview-hidden", MainWindow(), model)
+    }
+
+    private func shootDevices(_ model: AppModel) async throws {
+        let first = Device(id: "first", name: "First token", mayChange: false, createdAt: nil, lastSeenAt: nil)
+        let phone = Device(
+            id: "a", name: "My phone", mayChange: true, createdAt: .now, lastSeenAt: .now.addingTimeInterval(-7200))
+        for mode in [SharingMode.off, .tailscale, .cloudflare] {
+            let new = Device(id: "b", name: "Claude", mayChange: false, createdAt: .now, lastSeenAt: nil)
+            let section = DevicesSection(
+                mode: mode, devices: [first, phone, new], isWorking: false, add: {}, replaceFirst: {})
+            try await shoot(
+                "devices-\(mode.rawValue)", Form { section }.formStyle(.grouped), model, width: 640, height: 370)
+        }
+        _ = try await model.addDevice(name: "My phone", mayChange: true)
+        model.page = .sharing
+        try await shoot("sharing-devices", MainWindow(), model, height: 820)
+        try await shoot("device-1-add", AddDevice(), model, width: 420, height: 290)
+        let token = try await model.addDevice(name: "Claude", mayChange: false).token
+        try await shoot(
+            "device-2-token", AddDevice(step: .token(token, name: "Claude")), model, width: 420, height: 230)
+        let pairing = try await model.pairDevice(name: "Tablet", mayChange: false)
+        try await shoot("device-2-code", AddDevice(step: .pairing(pairing)), model, width: 420, height: 400)
+        let ended = Pairing(address: pairing.address, expiresAt: .now)
+        try await shoot("device-3-ended", AddDevice(step: .pairing(ended)), model, width: 420, height: 380)
+        try await shoot("device-3-paired", AddDevice(step: .paired(name: "Tablet")), model, width: 420, height: 340)
     }
 
     private func shoot(

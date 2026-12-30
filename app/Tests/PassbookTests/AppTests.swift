@@ -133,6 +133,37 @@ import Testing
         #expect(model.alert != nil)
     }
 
+    @Test func addsAndRemovesDevices() async throws {
+        let demo = try Demo()
+        let model = try await demo.model()
+        #expect(try await model.loadDevices().isEmpty)
+
+        let phone = try await model.addDevice(name: "Phone", mayChange: false)
+        #expect(phone.token.hasPrefix("pb_"))
+        #expect(model.devices == [phone.device])
+        #expect(!phone.device.mayChange && !phone.device.isFirst && phone.device.lastSeenAt == nil)
+        await model.allowDevice(phone.device, true)
+        #expect(model.devices?.first?.mayChange == true)
+
+        let pairing = try await model.pairDevice(name: "Tablet", mayChange: false)
+        let address = try #require(URLComponents(string: pairing.address))
+        #expect(address.scheme == "passbook" && address.host == "pair")
+        #expect(address.queryItems?.first { $0.name == "address" }?.value == "https://passbook.example.com")
+        #expect(address.queryItems?.first { $0.name == "code" }?.value?.isEmpty == false)
+        #expect(pairing.expiresAt > .now && pairing.expiresAt < .now.addingTimeInterval(301))
+        // The code alone adds nothing. The device is noticed once it is there.
+        let known = Set([phone.device.id])
+        #expect(await model.newDevice(named: "Tablet", besides: known) == nil)
+        let tablet = try await model.addDevice(name: "Tablet", mayChange: false)
+        #expect(await model.newDevice(named: "Tablet", besides: known) == tablet.device)
+
+        await model.removeDevice(phone.device)
+        #expect(model.alert == nil && model.devices == [tablet.device])
+        await model.removeDevice(phone.device)
+        #expect(model.alert != nil)
+        await #expect(throws: PassbookError.self) { try await model.addDevice(name: "", mayChange: false) }
+    }
+
     @Test func importsAStatementAndTakesItOut() async throws {
         let demo = try Demo()
         let model = try await demo.model()

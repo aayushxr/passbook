@@ -29,112 +29,137 @@ export interface ApiCall {
   changes?: Record<string, (tools: Tools, body: string) => Promise<unknown>>;
 }
 
+interface Asked {
+  /** What stands in the path for the part in braces. Throws when it cannot be decoded. */
+  part(): string;
+  query: URLSearchParams;
+  body: string;
+}
+
+interface Route {
+  /** The path, with a part that differs in braces. */
+  route: string;
+  get?(tools: Tools, asked: Asked): unknown;
+  changes?: Record<string, (tools: Tools, asked: Asked) => Promise<unknown>>;
+}
+
+/** Refuses parameters on a call that takes none, so a filter is never ignored. */
+const plain =
+  <T>(run: (tools: Tools, asked: Asked) => T) =>
+  (tools: Tools, asked: Asked): T => {
+    parseQuery(z.strictObject({}), asked.query);
+    return run(tools, asked);
+  };
+
+/** The same for a change that takes no body either. */
+const bare = <T>(run: (tools: Tools, asked: Asked) => T) =>
+  plain((tools, asked): T => {
+    if (asked.body !== "") throw new QueryError("this request takes no body");
+    return run(tools, asked);
+  });
+
+const matchIn = (asked: Asked) =>
+  parse(setCategoryRuleInput.pick({ match: true }), { match: asked.part() });
+
+/** Every address but the one for pairing. openapi.yaml describes each, and a test compares them. */
+export const ROUTES: readonly Route[] = [
+  { route: "/api/v1/status", get: plain((t) => t.getStatus()) },
+  { route: "/api/v1/accounts", get: plain((t) => t.listAccounts()) },
+  {
+    route: "/api/v1/accounts/{id}/balances",
+    get(t, { part, query }) {
+      const input = parseQuery(getBalanceHistoryInput.omit({ account_id: true }), query);
+      return t.getBalanceHistory({ ...input, account_id: part() });
+    },
+  },
+  {
+    route: "/api/v1/transactions",
+    get: (t, { query }) => t.listTransactions(parseQuery(listTransactionsInput, query)),
+  },
+  {
+    route: "/api/v1/transactions/{id}",
+    get: plain((t, { part }) => t.getTransaction({ id: part() })),
+    changes: {
+      PATCH: plain((t, { part, body }) => {
+        const change = parseBody(updateTransactionInput.omit({ id: true }), body);
+        return t.updateTransaction({ ...change, id: part() });
+      }),
+    },
+  },
+  {
+    route: "/api/v1/transactions/{id}/gap",
+    get: plain((t, { part }) => t.gapPurchases({ id: part() })),
+    changes: {
+      PUT: plain((t, { part, body }) => {
+        const said = parseBody(explainGapInput.omit({ id: true, forget: true }), body);
+        return t.explainGap({ ...said, id: part() });
+      }),
+      DELETE: bare((t, { part }) => t.explainGap({ id: part(), forget: true })),
+    },
+  },
+  {
+    route: "/api/v1/changes",
+    get: (t, { query }) => t.listChanges(parseQuery(listChangesInput, query)),
+  },
+  {
+    route: "/api/v1/spending",
+    get: (t, { query }) => t.getSpendingSummary(parseQuery(getSpendingSummaryInput, query)),
+  },
+  {
+    route: "/api/v1/categories",
+    get: plain((t) => t.listCategories()),
+    changes: {
+      POST: plain((t, { body }) => t.createCategory(parseBody(createCategoryInput, body))),
+    },
+  },
+  {
+    route: "/api/v1/categories/{id}",
+    changes: {
+      PATCH: plain((t, { part, body }) => {
+        const change = parseBody(updateCategoryInput.omit({ id: true }), body);
+        return t.updateCategory({ ...change, id: part() });
+      }),
+      DELETE: bare((t, { part }) => t.removeCategory({ id: part() })),
+    },
+  },
+  {
+    route: "/api/v1/rules/{match}",
+    changes: {
+      PUT: plain((t, asked) => {
+        const { category } = parseBody(setCategoryRuleInput.pick({ category: true }), asked.body);
+        return t.setCategoryRule({ ...matchIn(asked), category });
+      }),
+      DELETE: bare((t, asked) => t.setCategoryRule({ ...matchIn(asked), remove: true })),
+    },
+  },
+];
+
+const PATTERNS = ROUTES.map((route) => ({
+  ...route,
+  pattern: new RegExp(`^${route.route.replace(/\{\w+\}/, "([^/]+)")}$`),
+}));
+
 /** The call a URL stands for, or null when there is none. */
 export function apiCall(url: URL): ApiCall | null {
-  const path = url.pathname;
-  const query = url.searchParams;
-  /** Refuses parameters on a call that takes none, so a filter is never ignored. */
-  const plain =
-    <T>(run: (tools: Tools, body: string) => T) =>
-    (tools: Tools, body = ""): T => {
-      parseQuery(z.strictObject({}), query);
-      return run(tools, body);
-    };
-  switch (path) {
-    case "/api/v1/status":
-      return { route: path, run: plain((t) => t.getStatus()) };
-    case "/api/v1/accounts":
-      return { route: path, run: plain((t) => t.listAccounts()) };
-    case "/api/v1/categories":
-      return {
-        route: path,
-        run: plain((t) => t.listCategories()),
-        changes: {
-          POST: plain((t, body) => t.createCategory(parseBody(createCategoryInput, body))),
-        },
-      };
-    case "/api/v1/transactions":
-      return {
-        route: path,
-        run: (t) => t.listTransactions(parseQuery(listTransactionsInput, query)),
-      };
-    case "/api/v1/changes":
-      return { route: path, run: (t) => t.listChanges(parseQuery(listChangesInput, query)) };
-    case "/api/v1/spending":
-      return {
-        route: path,
-        run: (t) => t.getSpendingSummary(parseQuery(getSpendingSummaryInput, query)),
-      };
-  }
-  const transaction = /^\/api\/v1\/transactions\/([^/]+)$/.exec(path)?.[1];
-  if (transaction !== undefined) {
+  for (const { route, pattern, get, changes } of PATTERNS) {
+    const found = pattern.exec(url.pathname);
+    if (!found) continue;
+    const asked = (body: string): Asked => ({
+      part: () => decode(found[1] ?? ""),
+      query: url.searchParams,
+      body,
+    });
     return {
-      route: "/api/v1/transactions/{id}",
-      run: plain((t) => t.getTransaction({ id: decode(transaction) })),
-      changes: {
-        PATCH: plain((t, body) => {
-          const change = parseBody(updateTransactionInput.omit({ id: true }), body);
-          return t.updateTransaction({ ...change, id: decode(transaction) });
-        }),
-      },
-    };
-  }
-  const gap = /^\/api\/v1\/transactions\/([^/]+)\/gap$/.exec(path)?.[1];
-  if (gap !== undefined) {
-    return {
-      route: "/api/v1/transactions/{id}/gap",
-      run: plain((t) => t.gapPurchases({ id: decode(gap) })),
-      changes: {
-        PUT: plain((t, body) => {
-          const said = parseBody(explainGapInput.omit({ id: true, forget: true }), body);
-          return t.explainGap({ ...said, id: decode(gap) });
-        }),
-        DELETE: plain((t, body) => {
-          noBody(body);
-          return t.explainGap({ id: decode(gap), forget: true });
-        }),
-      },
-    };
-  }
-  const rule = /^\/api\/v1\/rules\/([^/]+)$/.exec(path)?.[1];
-  if (rule !== undefined) {
-    const match = () => parse(setCategoryRuleInput.pick({ match: true }), { match: decode(rule) });
-    return {
-      route: "/api/v1/rules/{match}",
-      changes: {
-        PUT: plain((t, body) => {
-          const { category } = parseBody(setCategoryRuleInput.pick({ category: true }), body);
-          return t.setCategoryRule({ ...match(), category });
-        }),
-        DELETE: plain((t, body) => {
-          noBody(body);
-          return t.setCategoryRule({ ...match(), remove: true });
-        }),
-      },
-    };
-  }
-  const category = /^\/api\/v1\/categories\/([^/]+)$/.exec(path)?.[1];
-  if (category !== undefined) {
-    return {
-      route: "/api/v1/categories/{id}",
-      changes: {
-        PATCH: plain((t, body) => {
-          const change = parseBody(updateCategoryInput.omit({ id: true }), body);
-          return t.updateCategory({ ...change, id: decode(category) });
-        }),
-        DELETE: plain((t, body) => {
-          noBody(body);
-          return t.removeCategory({ id: decode(category) });
-        }),
-      },
-    };
-  }
-  const account = /^\/api\/v1\/accounts\/([^/]+)\/balances$/.exec(path)?.[1];
-  if (account !== undefined) {
-    const input = getBalanceHistoryInput.omit({ account_id: true });
-    return {
-      route: "/api/v1/accounts/{id}/balances",
-      run: (t) => t.getBalanceHistory({ ...parseQuery(input, query), account_id: decode(account) }),
+      route,
+      ...(get && { run: (tools: Tools) => get(tools, asked("")) }),
+      ...(changes && {
+        changes: Object.fromEntries(
+          Object.entries(changes).map(([method, change]) => [
+            method,
+            (tools: Tools, body: string) => change(tools, asked(body)),
+          ]),
+        ),
+      }),
     };
   }
   return null;
@@ -191,10 +216,6 @@ function parseBody<T extends z.ZodType>(schema: T, body: string): z.output<T> {
     throw new QueryError("the body is not valid JSON");
   }
   return parse(schema, input);
-}
-
-function noBody(body: string): void {
-  if (body !== "") throw new QueryError("this request takes no body");
 }
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {

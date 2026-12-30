@@ -119,7 +119,7 @@ struct AccountSettings: View {
                 } header: {
                     Text("Removed")
                 } footer: {
-                    Text("passbook skips new texts about these.")
+                    Text("New transactions on these are not shown either.")
                 }
             }
         }

@@ -53,7 +53,7 @@ Settings, Categories is where you rename, hide and add categories, and see the n
 
 ### Remove a bank or a card
 
-Settings, Accounts is where you remove a bank, an account or a credit card, for example one you closed. It disappears from the app, the API and your assistant, and passbook leaves out new texts about it.
+Settings, Accounts is where you remove a bank, an account or a credit card, for example one you closed. It disappears from the app, the API and your assistant, and so does anything new on it.
 
 - **A bank:** passbook deletes its texts, statements, notes and transactions. You can add it back, but only texts that are still in Messages return.
 - **An account or card:** its texts stay in the ledger file, because passbook works out your other balances with them. Adding it back restores everything.

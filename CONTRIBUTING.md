@@ -46,6 +46,8 @@ Tests build their own databases in temporary directories and never touch your re
 
 If your change makes the spec or the docs wrong, update them in the same pull request.
 
+[openapi.yaml](openapi.yaml) describes the JSON API for people who build apps on it. A new address, input or field goes in there too, and `bun test` fails until it does. Never remove or rename a field, or give one another meaning, because apps that people have installed depend on it.
+
 ## The Mac app
 
 The app is in `app/`, a Swift package that needs macOS 26 and Xcode 27. It asks the `passbook` program for everything, so a new figure starts in `src/app/`. [SPEC.md](SPEC.md) section 19 describes both.

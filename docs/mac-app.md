@@ -36,7 +36,7 @@ Then choose **Use this app** for Claude Code and for the `passbook` command, so 
 | Overview | What you spent this month compared with the same days last month, your accounts, and the latest transactions |
 | Transactions | Everything passbook knows, with search and a filter. Click a row for its details |
 | Statements | Import a statement, undo an import, and see which months have gaps |
-| Sharing | Connect Claude, and let other devices read the ledger |
+| Sharing | Connect Claude, choose who can reach the ledger, and add or remove devices |
 | Health | Whether passbook works, and texts it did not recognise |
 
 The menu bar icon says whether the API and MCP are active, and quits passbook. It gets a dot when something is wrong. If you closed the window, open passbook again from Applications or Spotlight. passbook also sends one notification when it stops being able to read your texts.
@@ -71,15 +71,24 @@ What the assistant reads goes to the company that runs its model. See [Privacy](
 
 ### Share with other devices
 
-Choose who can reach passbook on the Sharing page:
+First choose who can reach passbook on the Sharing page. There are three ways:
 
-- **My Tailscale devices.** Only devices signed in to Tailscale as you.
-- **Anyone with the token, at my own domain.** Uses Cloudflare and needs a domain there.
-- **Anyone with the token, through Tailscale.** Uses Tailscale Funnel.
+- Your own Tailscale devices. Only devices signed in to Tailscale as you can connect.
+- Anyone who has the token of a device, at your own domain. This uses Cloudflare and needs a domain there.
+- Anyone who has the token of a device, through Tailscale. This uses Tailscale Funnel.
 
-Then copy the address, and the token if there is one, into the other app. The [README](../README.md#from-other-devices) says what each one needs. Other devices can only read, and never get the original texts.
+The [README](../README.md#from-other-devices) says what each one needs.
 
-If somebody else may have seen the token, click **Replace…**. Apps with the old token stop working until you give them the new one.
+Then add each device or service under Devices, on the same page. Give it a name and choose whether it may change categories and notes. There are two ways to connect it:
+
+- **Scan a QR code** with an app on your phone that supports it. The code works once and for five minutes. If it runs out, make a new one.
+- **Paste a token** into a service such as claude.ai, together with the address. The app shows the token only once. If you lose it, remove the device and add it again.
+
+The list shows each device and when it was last here. There you can change whether it may make changes, or remove it. A device you removed can no longer connect, but keeps what it already copied.
+
+A device never gets the original texts, and it can never change what the bank reported. [Privacy](privacy.md#what-a-device-may-do) has the details.
+
+If you shared passbook before there were devices, your token from then is in the list as `First token`. It keeps working and can only read. Remove it when nothing uses it any more.
 
 ## Keep it private
 

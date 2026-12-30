@@ -31,7 +31,7 @@ export type TransactionKind = EventKind | "gap";
 export type EventStatus = "posted" | "pending" | "declined";
 
 /**
- * `inferred` exists only on gap rows. `not_on_statement` is a text the bank's own statement
+ * `inferred` exists only on gap rows, and on the ones known to be a card payment. `not_on_statement` is a text the bank's own statement
  * should have shown and did not (SPEC 18.4).
  */
 export type TransactionStatus = EventStatus | "inferred" | "not_on_statement";

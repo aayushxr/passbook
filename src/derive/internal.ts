@@ -42,20 +42,26 @@ function isGap(side: Side): boolean {
  * a kind that can be such a move.
  *
  * A gap row's money moved somewhere between the events on each side of it, so its time
- * is that whole window and the other side may fall anywhere inside it. Two gap rows
- * never pair, since neither has an observed time.
+ * is that whole window and the other side may fall anywhere inside it. Two gap rows only
+ * pair as a card payment that sent no text at all, see `silentCardPayments`.
  *
  * Each row pairs once. Pairs of two real rows are taken before pairs with a gap row,
  * and nearer pairs before farther ones.
+ *
+ * A gap row that turns out to be one side of a card payment gets the kind `card_payment`.
+ * Its status stays `inferred`. Rows can be paired again after a statement is laid over
+ * them, so such a row starts as a gap each time.
  *
  * `spans` holds the rows whose time is only known roughly, each with the stretch it is in.
  */
 export function markInternal(
   transactions: Transaction[],
+  isCreditCard: (accountId: string) => boolean,
   spans: ReadonlyMap<Transaction, { start: number; end: number }> = new Map(),
 ): void {
   const groups = new Map<string, { debits: Side[]; credits: Side[] }>();
   transactions.forEach((tx, index) => {
+    if (tx.status === "inferred") tx.kind = "gap";
     if (!MOVES.has(tx.kind)) return;
     if (tx.accountId === null || tx.amountMinor === null) return;
     // A declined payment and one the statement does not have moved nothing. A possible
@@ -94,11 +100,51 @@ export function markInternal(
       a.credit.index - b.credit.index,
   );
 
+  const isCardPayment = (debit: Side, credit: Side) =>
+    !isCreditCard(debit.tx.accountId ?? "") && isCreditCard(credit.tx.accountId ?? "");
   const paired = new Set<Transaction>();
+  const pair = (debit: Side, credit: Side) => {
+    const named = isCardPayment(debit, credit);
+    for (const side of [debit, credit]) {
+      side.tx.internal = true;
+      if (named && isGap(side)) side.tx.kind = "card_payment";
+      paired.add(side.tx);
+    }
+  };
   for (const { debit, credit } of pairs) {
-    if (paired.has(debit.tx) || paired.has(credit.tx)) continue;
-    debit.tx.internal = true;
-    credit.tx.internal = true;
-    paired.add(debit.tx).add(credit.tx);
+    if (!paired.has(debit.tx) && !paired.has(credit.tx)) pair(debit, credit);
   }
+
+  for (const { debits, credits } of groups.values()) {
+    const left = (side: Side) => isGap(side) && !paired.has(side.tx);
+    for (const [debit, credit] of silentCardPayments(
+      debits.filter(left),
+      credits.filter(left),
+      isCardPayment,
+    )) {
+      pair(debit, credit);
+    }
+  }
+}
+
+/**
+ * Card payments that sent no text on either side: a gap out of a deposit account and a gap
+ * of the same amount into a credit card at the same bank, whose windows overlap. Equal
+ * amounts can be chance, so a gap with more than one possible other side is left alone.
+ */
+function silentCardPayments(
+  debits: Side[],
+  credits: Side[],
+  isCardPayment: (debit: Side, credit: Side) => boolean,
+): [Side, Side][] {
+  const fits = (debit: Side, credit: Side) =>
+    debit.tx.bank === credit.tx.bank &&
+    isCardPayment(debit, credit) &&
+    debit.start <= credit.end &&
+    credit.start <= debit.end;
+  return debits.flatMap((debit): [Side, Side][] => {
+    const [credit, ...others] = credits.filter((each) => fits(debit, each));
+    if (credit === undefined || others.length > 0) return [];
+    return debits.filter((each) => fits(each, credit)).length === 1 ? [[debit, credit]] : [];
+  });
 }

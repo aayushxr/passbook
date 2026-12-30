@@ -33,7 +33,9 @@ const GAP_RULE =
   "A row of kind `gap` (status `inferred`) is not a transaction the bank reported. It is money " +
   "that moved without a text: two balances in a row on the account did not add up, and the " +
   "row holds the difference. It happened some time between `window_start` and `occurred_at` " +
-  "and has no merchant.";
+  "and has no merchant. A `card_payment` with status `inferred` was found the same way: the " +
+  "same amount left the user's account and reached their credit card, so it is known to be a " +
+  "payment of that card.";
 
 const STATEMENT_RULE =
   "The user can also import the bank's own statements. `source` says where a row is from: " +

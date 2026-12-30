@@ -67,7 +67,7 @@ export function derive(input: DeriveInput): DeriveOutput {
     if (gap) transactions.push(gap);
     transactions.push(row.tx);
   }
-  markInternal(transactions);
+  markInternal(transactions, (id) => known.isCreditCardAccount(id));
 
   const shared = new Set(
     Object.values(config.accounts).flatMap(({ sharesLimitWith }) => sharesLimitWith ?? []),

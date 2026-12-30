@@ -287,7 +287,9 @@ describe("/api/v1/changes", () => {
   });
 
   test("answers 410 for another ledger's cursor and 400 for one it cannot read", async () => {
-    const other = Buffer.from(JSON.stringify([1, "another", 1])).toString("base64url");
+    const other = Buffer.from(JSON.stringify([1, "another", "Asia/Qatar", 1, "m", 1])).toString(
+      "base64url",
+    );
     for (const [query, status] of [
       [`since=${other}`, 410],
       ["since=nonsense", 400],

@@ -342,7 +342,7 @@ export function createTools({ db, config, mayChange = false, paths }: ServerDeps
 
     /** For the JSON API alone. There is no tool for it. */
     listChanges: (input: z.infer<typeof listChangesInput>) =>
-      presentChanges(listChanges(db, input), timezone),
+      presentChanges(listChanges(db, { ...input, timezone }), timezone),
 
     listCategories: () => ({
       categories: listCategories(db),

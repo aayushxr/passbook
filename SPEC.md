@@ -334,7 +334,7 @@ gap_notes(gap_id PK, amount_minor, kind, name, happened_on, purchase_id, created
 
 categories, category_rules, transaction_notes   -- section 21.4
 devices, pairings                               -- section 21.6
-changes                                         -- section 21.7
+changes, change_marks                           -- section 21.7
 
 messages(guid PK, rowid, sender, received_at, pack_id,
          outcome,        -- matched | ignored | unmatched | rejected
@@ -415,6 +415,8 @@ the HTTP server, so no query logic lives in `src/mcp`.
    (section 10), with the imported statements laid over them (section 18), then what the user said
    about gaps (section 20), then the categories and notes (section 21), in one transaction.
 7. Store the cursor and hashes, and finish the `runs` row with counts.
+8. If step 1 brought an older ledger up to date, restart the server of section 17 when it is
+   running. It is still the build from before the upgrade, and cannot read the ledger any more.
 
 While a local pack is skipped, step 5 leaves its stored rows as they are, whatever their
 outcome. The pack is recognised by the id its directory had when it last loaded, by the
@@ -1064,7 +1066,7 @@ with the hardened runtime and none.
 `scripts/release.sh` makes the download from it: signed with a Developer ID, notarised, with the
 ticket stapled, as `passbook-<version>.zip`, and the Homebrew cask from `scripts/cask.rb`. It is for
 Apple silicon only. The cask is called `passbook`, which is how the app knows that Homebrew
-installed it. Upgrading never touches the background jobs, and removing keeps the ledger.
+installed it. Upgrading leaves the background jobs in place, and removing keeps the ledger.
 
 ## 20. Saying what a gap was
 
@@ -1208,7 +1210,8 @@ statement, the config or who has access.
   the same transaction. The answer holds the changed row as `transaction` (the purchase, when a gap
   was added to one), the changed `category`, or for a rule its folded `match` and how many rows
   `changed`. `transaction` is null when a note about a gap was forgotten and its row is gone.
-- A field that is left out stays as it was. An unknown field, or a body that changes nothing, is 400.
+- A field that is left out stays as it was. An unknown field, or a body that asks for
+  no change, is 400. Saying the same thing again is fine, so a client can repeat a request.
 - `match` is folded by 21.3 before it is used. A rule that fits no transaction is refused, since it is
   most likely a typing error.
 - `list_categories` and `GET /api/v1/categories` also return the user's `rules`.
@@ -1271,9 +1274,10 @@ A rebuild replaces every row, so it compares old with new and writes the differe
 newest `seq`, so the table does not grow with each change. A rebuild that changes nothing writes
 nothing. The order rows were derived in is no difference.
 
-A ledger made anew has another `ledger_id`, kept in `meta`, which is part of the cursor. The cursor is
-opaque. One from another ledger is answered with 410, and the client starts over. One that cannot be
-read is 400.
+The cursor is opaque. It holds the last `seq`, the `ledger_id` of `meta`, the time zone the times were
+written in, and the newest of `change_marks`: a random value that each rebuild with a change adds. A
+ledger made anew, one put back from an older copy, or another time zone is therefore answered with
+410, and the client starts over. A cursor that cannot be read is 400.
 
 ### 21.8 The contract
 

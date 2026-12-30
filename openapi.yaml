@@ -63,7 +63,7 @@ info:
        same `id`, and delete each id in `gone`. Ignore a gone id you do not know.
     3. While `more` is true, ask again with `since` set to the new cursor.
     4. Later, start from the last cursor you saved. Keep the newest cursor even when a page was empty.
-    5. 410 means the cursor is from another ledger. Delete your copy and the cursor, and start over
+    5. 410 means the cursor is from another ledger, an older copy of it or another time zone. Delete your copy and the cursor, and start over
        without `since`.
 
     A transaction always comes whole. The same one can come again on a later page, and the later one
@@ -809,7 +809,9 @@ paths:
         required: true
         description: |
           The name of a shop or person, or its first whole words, percent-encoded as UTF-8, like
-          `corner%20shop`. Capitals, signs and a branch number at the end make no difference. At most
+          `corner%20shop`. passbook compares it with a transaction's `merchant`, or its `counterparty`
+          when that is null, or its `statement_name` when both are. Send one of those, in that order,
+          and never `shop`, which can be written another way. Capitals, signs and a branch number at the end make no difference. At most
           100 characters
         schema: { type: string, minLength: 1, maxLength: 100 }
     put:
@@ -939,7 +941,7 @@ components:
                   How many rows have another category now, or have it for another reason. `GET
                   /api/v1/changes` has them
     BadRequest:
-      description: Something in the request is not valid, or it would change nothing. Do not repeat it
+      description: Something in the request is not valid, or it asks for no change. Do not repeat it
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -1168,7 +1170,7 @@ components:
             chose
         shop:
           type: [string, "null"]
-          description: One name for every branch of a well-known shop. Better to show than `merchant`
+          description: One name for every branch of a well-known shop. Better to show than `merchant`, but not a name to make a rule with
         note:
           type: [string, "null"]
           description: What the person wrote about it

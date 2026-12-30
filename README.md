@@ -133,11 +133,13 @@ The first two need [Tailscale](https://tailscale.com). Only one is active at a t
 Each device or service has its own token:
 
 ```sh
-passbook device add "Laptop"                    # can only read
-passbook device add "Phone" --allow-changes     # can also change categories and notes
-passbook device list                            # with when each was last here
-passbook device remove <id>                     # ends its access at once
+passbook device add "Laptop"
+passbook device add "Phone" --allow-changes
+passbook device list
+passbook device remove <id>
 ```
+
+The laptop can only read. The phone can also change categories and notes. `list` shows when each was last here, and a device you removed is refused from its next request on.
 
 `add` prints the token once. passbook keeps only a hash of it, so if you lose the token, remove the device and add it again. Treat a token like a password: whoever has it can read your balances and transactions.
 

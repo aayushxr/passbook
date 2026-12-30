@@ -6,6 +6,7 @@ import { migrate, openLedger, replaceDerived, setMeta } from "./index.ts";
 import { CursorGoneError, getTransaction, listChanges, QueryError } from "./queries.ts";
 import { makeTransaction, type TempLedger, tempLedger, txId } from "./testing.ts";
 
+const TZ = "Asia/Qatar";
 let ledger: TempLedger;
 beforeEach(() => {
   ledger = tempLedger();
@@ -14,7 +15,8 @@ afterEach(() => ledger.cleanup());
 
 const store = (...transactions: Transaction[]) =>
   replaceDerived(ledger.db, { accounts: [], cards: [], transactions });
-const changes = (since?: string, limit?: number) => listChanges(ledger.db, { since, limit });
+const changes = (since?: string, limit?: number) =>
+  listChanges(ledger.db, { timezone: TZ, since, limit });
 const ids = (page: { transactions: Transaction[] }) => page.transactions.map((t) => t.id);
 const table = () => ledger.db.query("SELECT * FROM changes ORDER BY seq").all();
 
@@ -109,8 +111,19 @@ describe("a cursor", () => {
     const { cursor } = changes();
     const restored = openLedger(copy);
     migrate(restored);
-    expect(() => listChanges(restored, { since: cursor })).toThrow(CursorGoneError);
+    const after = () => listChanges(restored, { timezone: TZ, since: cursor });
+    expect(after).toThrow(CursorGoneError);
+    // Also once the copy has as many changes as the client has seen.
+    replaceDerived(restored, { accounts: [], cards: [], transactions: [a, c] });
+    expect(after).toThrow(CursorGoneError);
     restored.close();
+  });
+
+  test("is gone when times are written in another time zone", () => {
+    store(a);
+    const { cursor } = changes();
+    const elsewhere = { timezone: "Asia/Kolkata", since: cursor };
+    expect(() => listChanges(ledger.db, elsewhere)).toThrow(CursorGoneError);
   });
 
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -118,9 +131,9 @@ describe("a cursor", () => {
     "",
     "nonsense",
     encode([1, "x"]),
-    encode([1, "x", -1]),
-    encode([1, "x", 1.5]),
-    encode([2, "x", 1]),
+    encode([1, "x", TZ, 1, "m", -1]),
+    encode([1, "x", TZ, 1, "m", 1.5]),
+    encode([2, "x", TZ, 1, "m", 1]),
   ])("%p cannot be read", (since) => {
     let error: unknown;
     try {

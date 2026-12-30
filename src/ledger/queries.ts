@@ -4,6 +4,7 @@
 // filter is compared with rows in several currencies.
 
 import type { Database } from "bun:sqlite";
+import { z } from "zod";
 import { MAX_MINOR_UNIT_DIGITS, MINOR_UNIT_DIGITS, minorUnitDigits } from "../money.ts";
 import { isIsoDate, localDate, startOfDayUtc } from "../time.ts";
 import type {
@@ -491,6 +492,8 @@ export function transactionNames(db: Database): NamedRow[] {
 // ---------------------------------------------------------------- changes
 
 export interface ListChangesParams {
+  /** IANA zone the answer is written in. Another one makes a client start over. */
+  timezone: string;
   /** `cursor` of the answer before. Without one, every transaction there is. */
   since?: string;
   /** 1 to 1000. Default 500. */
@@ -511,30 +514,30 @@ const DEFAULT_CHANGES = 500;
 export const MAX_CHANGES = 1000;
 const CHANGES_CURSOR_VERSION = 1;
 
-function encodeChangesCursor(ledgerId: string, seq: number): string {
-  return Buffer.from(JSON.stringify([CHANGES_CURSOR_VERSION, ledgerId, seq])).toString("base64url");
-}
+/** Where a client is, and what has to be the same for that to mean anything. */
+const changesCursor = z.tuple([
+  z.literal(CHANGES_CURSOR_VERSION),
+  /** `ledger_id` */
+  z.string(),
+  /** The time zone the client's times are written in. */
+  z.string(),
+  /** The newest row of `change_marks`: its id and its mark. */
+  z.number().int(),
+  z.string(),
+  /** The last `seq` the client has seen. */
+  z.number().int().min(0),
+]);
+type ChangesCursor = z.infer<typeof changesCursor>;
 
-function decodeChangesCursor(text: string): { ledgerId: string; seq: number } {
-  let parsed: unknown;
+const encodeChangesCursor = (cursor: ChangesCursor): string =>
+  Buffer.from(JSON.stringify(cursor)).toString("base64url");
+
+function decodeChangesCursor(text: string): ChangesCursor {
   try {
-    parsed = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+    return changesCursor.parse(JSON.parse(Buffer.from(text, "base64url").toString("utf8")));
   } catch {
-    parsed = null;
+    throw new QueryError("since is not a cursor this server issued");
   }
-  if (Array.isArray(parsed) && parsed.length === 3) {
-    const [version, ledgerId, seq] = parsed as unknown[];
-    if (
-      version === CHANGES_CURSOR_VERSION &&
-      typeof ledgerId === "string" &&
-      typeof seq === "number" &&
-      Number.isSafeInteger(seq) &&
-      seq >= 0
-    ) {
-      return { ledgerId, seq };
-    }
-  }
-  throw new QueryError("since is not a cursor this server issued");
 }
 
 /**
@@ -552,9 +555,32 @@ export function listChanges(db: Database, params: ListChangesParams): ChangesPag
     if (ledgerId === null) throw new Error("the ledger has no ledger_id");
     const newest =
       db.query<{ seq: number | null }, []>("SELECT MAX(seq) AS seq FROM changes").get()?.seq ?? 0;
-    // A number this ledger has not reached is from before an older copy was put back.
-    if (since && (since.ledgerId !== ledgerId || since.seq > newest)) {
-      throw new CursorGoneError("since is from another ledger. Start over without it");
+    const head = db
+      .query<{ id: number; mark: string }, []>(
+        "SELECT * FROM change_marks ORDER BY id DESC LIMIT 1",
+      )
+      .get();
+    if (head === null) throw new Error("the ledger has no change mark");
+    const cursorAt = (seq: number) =>
+      encodeChangesCursor([
+        CHANGES_CURSOR_VERSION,
+        ledgerId,
+        params.timezone,
+        head.id,
+        head.mark,
+        seq,
+      ]);
+    if (since) {
+      const [, ledger, timezone, markId, mark] = since;
+      const known = db
+        .query("SELECT 1 FROM change_marks WHERE id = ? AND mark = ?")
+        .get(markId, mark);
+      if (ledger !== ledgerId || timezone !== params.timezone || known === null) {
+        throw new CursorGoneError(
+          "since is from another ledger, an older copy of it or another time zone. Start over " +
+            "without it",
+        );
+      }
     }
     // One row more than asked for shows whether there is more.
     const records = db
@@ -563,13 +589,13 @@ export function listChanges(db: Database, params: ListChangesParams): ChangesPag
          FROM changes LEFT JOIN transactions ON id = transaction_id
          WHERE seq > ?${since ? "" : " AND gone = 0"} ORDER BY seq LIMIT ?`,
       )
-      .all(since?.seq ?? 0, limit + 1);
+      .all(since?.[5] ?? 0, limit + 1);
     const page = records.slice(0, limit);
     const more = records.length > limit;
     return {
       transactions: page.filter((r) => r.gone === 0).map(transactionFromRecord),
       gone: page.filter((r) => r.gone !== 0).map((r) => r.transaction_id),
-      cursor: encodeChangesCursor(ledgerId, more ? (page.at(-1)?.seq ?? newest) : newest),
+      cursor: cursorAt(more ? (page.at(-1)?.seq ?? newest) : newest),
       more,
     };
   });

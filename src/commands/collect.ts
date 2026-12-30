@@ -2,14 +2,26 @@
 // prints to the collector log, so it holds counts and error names only (SPEC 2, rule 3).
 
 import { type CollectResult, collect } from "../collect/index.ts";
-import { resolvePaths } from "../paths.ts";
+import { awaitsUpgrade } from "../ledger/index.ts";
+import { type Paths, resolvePaths } from "../paths.ts";
+import { restartAgent, SERVER } from "../setup/agent.ts";
+import { realSystem, type System } from "../setup/system.ts";
 
-export async function run(args: string[]): Promise<number> {
+export async function run(
+  args: string[],
+  system: System = realSystem,
+  paths: Paths = resolvePaths(),
+): Promise<number> {
   if (args.some((arg) => arg !== "--rebuild")) {
     process.stderr.write("passbook: usage: passbook collect [--rebuild]\n");
     return 1;
   }
-  const result = await collect({ paths: resolvePaths(), rebuild: args.length > 0 });
+  const upgrades = awaitsUpgrade(paths.ledgerDb);
+  const result = await collect({ paths, rebuild: args.length > 0 });
+  // A server from before the upgrade cannot read the ledger any more.
+  if (upgrades && !awaitsUpgrade(paths.ledgerDb) && system.platform === "darwin") {
+    await restartAgent(system, SERVER);
+  }
   if (!result.ok) {
     process.stderr.write(`passbook: ${result.finishedAt} ${result.error}: ${result.problem}\n`);
     return 1;

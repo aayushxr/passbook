@@ -177,6 +177,13 @@ const domain = (system: System): string => `gui/${system.uid}`;
 export const agentTarget = (system: System, agent: Agent = COLLECTOR): string =>
   `${domain(system)}/${agent.label}`;
 
+/** Starts a running agent again, with whatever program its plist leads to now. */
+export async function restartAgent(system: System, agent: Agent): Promise<void> {
+  if (await isLoaded(system, agent)) {
+    await system.launchctl(["kickstart", "-k", agentTarget(system, agent)]);
+  }
+}
+
 async function isLoaded(system: System, agent: Agent): Promise<boolean> {
   return (await system.launchctl(["print", agentTarget(system, agent)])).code === 0;
 }

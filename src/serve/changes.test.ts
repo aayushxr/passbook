@@ -259,6 +259,20 @@ test("a collector run that holds the ledger is a 503, and nothing changed", asyn
   expect(contents()).toEqual(before);
 }, 15_000);
 
+test("a change that had to wait uses the settings of now, not those of when it came", async () => {
+  const [{ id, account_id }] = await rows();
+  const release = takeLock(join(paths.dataDir, "collect.lock"));
+  const change = api("PATCH", `/transactions/${id}`, { note: "Lunch" });
+  await Bun.sleep(50);
+  home.writeConfig(
+    '[cards."qnb:MDEBIT1"]\naccount = "qnb:SAVPLUS1"\n[accounts."qnb:SAVPLUS1"]\nnickname = "New name"\n',
+  );
+  release?.();
+  expect((await change).transaction.note).toBe("Lunch");
+  const { accounts } = await api("GET", "/accounts");
+  expect(accounts.find((account: Json) => account.id === account_id).nickname).toBe("New name");
+}, 15_000);
+
 test("a caller without permission is refused by the tools too", async () => {
   const [{ id }] = await rows();
   deps.mayChange = false;

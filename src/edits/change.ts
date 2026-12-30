@@ -25,11 +25,12 @@ export async function changeLedger<T>(
   change: (db: Database, config: Config) => T,
   check: (out: DeriveOutput) => void = () => {},
 ): Promise<T> {
-  const config = loadConfig(paths.configDir);
   return withLedger(
     paths,
-    (db) =>
-      db
+    (db) => {
+      // Read once nothing else runs. An older one would undo a setting saved during the wait.
+      const config = loadConfig(paths.configDir);
+      return db
         .transaction(() => {
           const result = change(db, config);
           const { output } = rebuild(db, config, recordedPacks(db).known, listStatements(db));
@@ -37,7 +38,8 @@ export async function changeLedger<T>(
           replaceDerived(db, output);
           return result;
         })
-        .immediate(),
+        .immediate();
+    },
     lockWaitMs,
   );
 }

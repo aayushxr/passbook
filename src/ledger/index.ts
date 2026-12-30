@@ -160,6 +160,21 @@ export function assertSchemaSupported(db: Database): void {
   if (found < SCHEMA_VERSION) throw new LedgerOutdatedError(found, SCHEMA_VERSION);
 }
 
+/** Whether there is a ledger that the next `migrate` would bring up to date. */
+export function awaitsUpgrade(path: string): boolean {
+  if (!existsSync(path)) return false;
+  try {
+    const db = openLedger(path, { readonly: true });
+    try {
+      return schemaVersion(db) < SCHEMA_VERSION;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** Applies the migrations the ledger lacks, in order, in one transaction. */
 export function migrate(db: Database): void {
   if (schemaVersion(db) === SCHEMA_VERSION) return;
@@ -464,8 +479,12 @@ function recordChanges(
   before: Map<string, string>,
   after: Map<string, string>,
 ): void {
+  const gone = [...before.keys()].filter((id) => !after.has(id));
+  const changed = [...after].filter(([id, seen]) => before.get(id) !== seen);
+  if (gone.length === 0 && changed.length === 0) return;
   // REPLACE deletes the row the transaction had, so the new one gets a number of its own.
   const record = db.query("INSERT OR REPLACE INTO changes (transaction_id, gone) VALUES (?, ?)");
-  for (const id of before.keys()) if (!after.has(id)) record.run(id, 1);
-  for (const [id, seen] of after) if (before.get(id) !== seen) record.run(id, 0);
+  for (const id of gone) record.run(id, 1);
+  for (const [id] of changed) record.run(id, 0);
+  db.run("INSERT INTO change_marks (mark) VALUES (lower(hex(randomblob(16))))");
 }

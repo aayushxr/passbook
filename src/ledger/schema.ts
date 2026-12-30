@@ -226,6 +226,14 @@ export const MIGRATIONS: readonly string[] = [
   );
   INSERT INTO changes (transaction_id, gone) SELECT id, 0 FROM transactions ORDER BY position;
   INSERT INTO meta (key, value) VALUES ('ledger_id', lower(hex(randomblob(16))));
+
+  -- A random mark for each rebuild that changed something. A cursor holds the newest one, so a
+  -- ledger that was put back from an older copy does not know it.
+  CREATE TABLE change_marks (
+    id   INTEGER PRIMARY KEY,
+    mark TEXT NOT NULL
+  );
+  INSERT INTO change_marks (mark) VALUES (lower(hex(randomblob(16))));
   `,
 ];
 

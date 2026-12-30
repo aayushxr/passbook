@@ -324,7 +324,7 @@ describe("errors", () => {
     const { paths } = plain;
     const { token, id: device } = await pair(paths, true);
     const [row] = (await ask(paths, "GET", "/transactions", { token })).body.transactions;
-    const elsewhere = Buffer.from(JSON.stringify([1, "another", 1])).toString("base64url");
+    const elsewhere = Buffer.from(JSON.stringify([1, "another", "Asia/Qatar", 1, "m", 1])).toString("base64url");
     for (const [status, method, path, body] of [
       [400, "GET", "/status?x=1"],
       [400, "GET", "/transactions?limit=0"],

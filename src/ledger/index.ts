@@ -15,7 +15,12 @@ import type {
   RunSummary,
   SkippedPack,
 } from "../types.ts";
-import { type MessageRecord, messageFromRecord } from "./rows.ts";
+import {
+  type MessageRecord,
+  messageFromRecord,
+  TRANSACTION_COLUMNS,
+  type TransactionRecord,
+} from "./rows.ts";
 import { MIGRATIONS, SCHEMA_VERSION } from "./schema.ts";
 
 export { SCHEMA_VERSION } from "./schema.ts";
@@ -352,7 +357,8 @@ export function listMatched(db: Database): MatchedMessage[] {
 
 /**
  * Replaces `accounts`, `cards` and `transactions` with a fresh derivation, in one
- * transaction. A reader sees the old tables or the new ones, never a mix.
+ * transaction. A reader sees the old tables or the new ones, never a mix. What differs
+ * between them goes into `changes` (SPEC 21.7).
  */
 export function replaceDerived(db: Database, out: DeriveOutput): void {
   const insertAccount = db.query(
@@ -375,6 +381,7 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
              ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   db.transaction(() => {
+    const before = storedTransactions(db);
     db.run("DELETE FROM transactions");
     db.run("DELETE FROM cards");
     db.run("DELETE FROM accounts");
@@ -437,5 +444,28 @@ export function replaceDerived(db: Database, out: DeriveOutput): void {
         position,
       );
     }
+    recordChanges(db, before, storedTransactions(db));
   }).immediate();
+}
+
+/** Every transaction as it is stored, by id and in order, without its `position`. */
+function storedTransactions(db: Database): Map<string, string> {
+  const records = db
+    .query<TransactionRecord, []>(
+      `SELECT ${TRANSACTION_COLUMNS} FROM transactions ORDER BY position`,
+    )
+    .all();
+  return new Map(records.map(({ position, ...seen }) => [seen.id, JSON.stringify(seen)]));
+}
+
+/** Gives each transaction that is new, different or gone the next `seq`. */
+function recordChanges(
+  db: Database,
+  before: Map<string, string>,
+  after: Map<string, string>,
+): void {
+  // REPLACE deletes the row the transaction had, so the new one gets a number of its own.
+  const record = db.query("INSERT OR REPLACE INTO changes (transaction_id, gone) VALUES (?, ?)");
+  for (const id of before.keys()) if (!after.has(id)) record.run(id, 1);
+  for (const [id, seen] of after) if (before.get(id) !== seen) record.run(id, 0);
 }

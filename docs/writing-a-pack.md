@@ -131,6 +131,7 @@ The keys above `templates` describe the bank:
 | `timezone` | The time zone the bank prints times in |
 | `senders` | Every sender name the bank uses |
 | `labels` | The short names the bank prints for accounts and cards, without the number at the end. Leave it out if the bank prints none |
+| `fees` | Optional. For a bank that sends a separate text for the fee of a transfer. See [Fees](#fees) |
 
 A label's `kind` is `deposit`, `debit_card` or `credit_card`. Here `SAVER1` is a deposit account and `DCARD1` is a debit card.
 
@@ -432,6 +433,17 @@ Use `regex` when `text` cannot describe the wording. Named groups are the fields
 The regex must also match the whole message, and ignores case. Line breaks have already become single spaces. Unlike in `text`, a space in a regex matches exactly one space.
 
 The built-in [QNB pack](../packs/qnb/pack.yaml) has more examples.
+
+### Fees
+
+Some banks charge for a transfer in a text of its own that does not say what it was for. Name the two templates, and passbook links the fee to its transfer:
+
+```yaml
+fees:
+  - { transfer: transfer-out, fee: account-debited, up_to: 5.00 }
+```
+
+The two texts must be about the same account and arrive within a minute of each other. `up_to` is the largest amount that can be the fee, in the pack's currency.
 
 ### Statements
 

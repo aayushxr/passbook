@@ -116,7 +116,8 @@ beforeAll(async () => {
   db.query(
     `UPDATE transactions SET source = 'both', posted_on = '2025-03-10', statement_name = 'Noor',
        text_amount_minor = 4400, text_currency = 'QAR', foreign_amount_minor = 1200,
-       foreign_currency = 'USD', added_minor = -100, value_date = '2025-03-09',
+       foreign_currency = 'USD', added_minor = -100, fee_id = 'tx_fee',
+       fee_minor = 50, fee_of = 'tx_transfer', value_date = '2025-03-09',
        category_id = 'groceries', category_source = 'user', shop = 'Noor', note = 'Lunch'
      WHERE id = ?`,
   ).run(id("a"));

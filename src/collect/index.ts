@@ -199,13 +199,13 @@ function heldPackIds({ skipped, localDirs }: LoadedPacks, known: KnownPack[]): S
  */
 function knownPacks(loaded: LoadedPacks, before: KnownPack[], held: Set<string>): KnownPack[] {
   const known = new Map(before.map((pack) => [pack.id, pack]));
-  for (const { id, currency, labels } of loaded.packs) {
+  for (const { id, currency, labels, fees } of loaded.packs) {
     const old = held.has(id) ? known.get(id) : undefined;
     const dir = loaded.localDirs.get(id) ?? null;
     const added = labels.filter(({ prefix }) => !old?.labels.some((l) => l.prefix === prefix));
     known.set(
       id,
-      old ? { ...old, labels: [...old.labels, ...added] } : { id, currency, labels, dir },
+      old ? { ...old, labels: [...old.labels, ...added] } : { id, currency, labels, fees, dir },
     );
   }
   return [...known.values()];

@@ -235,6 +235,12 @@ export const MIGRATIONS: readonly string[] = [
   );
   INSERT INTO change_marks (mark) VALUES (lower(hex(randomblob(16))));
   `,
+  // 7: a transfer and its fee (SPEC 10.5). The next rebuild fills them in.
+  `
+  ALTER TABLE transactions ADD COLUMN fee_id TEXT;
+  ALTER TABLE transactions ADD COLUMN fee_minor INTEGER;
+  ALTER TABLE transactions ADD COLUMN fee_of TEXT;
+  `,
 ];
 
 /** The schema this build reads and writes. */

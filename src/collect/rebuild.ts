@@ -3,6 +3,7 @@
 
 import type { Database } from "bun:sqlite";
 import { categorise } from "../categories/index.ts";
+import { linkFees } from "../derive/fees.ts";
 import { derive } from "../derive/index.ts";
 import { explainGaps, listNotes } from "../gaps/index.ts";
 import { listMatched } from "../ledger/index.ts";
@@ -23,8 +24,9 @@ export function sinceFilter(
 }
 
 /**
- * Reads the matched messages, lays the statements over what they give, and then what the user
- * said about gaps, and gives each row its category. Writes nothing.
+ * Reads the matched messages, lays the statements over what they give, links fees to their
+ * transfers, lays over what the user said about gaps, and gives each row its category. Writes
+ * nothing.
  */
 export function rebuild(
   db: Database,
@@ -37,6 +39,6 @@ export function rebuild(
   const explained = new Map(notes.map(({ gapId, amountMinor }) => [gapId, amountMinor]));
   const derived = derive({ messages, packs, config, explained });
   const { output, results } = reconcile(derived, statements, config.timezone, explained);
-  const explainedOutput = explainGaps(output, notes, config.timezone);
+  const explainedOutput = explainGaps(linkFees(output, packs), notes, config.timezone);
   return { output: categorise(db, explainedOutput), results };
 }

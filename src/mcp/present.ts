@@ -94,6 +94,12 @@ export function presentTransaction(t: Transaction, timezone: string) {
       added_amount: toMajor(t.addedMinor, t.currency),
       added_amount_minor: t.addedMinor,
     }),
+    ...(t.feeMinor !== null && {
+      fee_amount: toMajor(t.feeMinor, t.currency),
+      fee_amount_minor: t.feeMinor,
+      fee_id: t.feeId,
+    }),
+    ...(t.feeOf !== null && { fee_of: t.feeOf }),
     ...(t.textCurrency !== null && {
       text_amount: toMajorOrNull(t.textAmountMinor, t.textCurrency),
       text_amount_minor: t.textAmountMinor,

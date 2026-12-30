@@ -1,6 +1,6 @@
 {
   "name": "passbook-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server and API for your bank transactions, made from the texts your bank sends to your Mac",
   "license": "MIT",
   "type": "module",
